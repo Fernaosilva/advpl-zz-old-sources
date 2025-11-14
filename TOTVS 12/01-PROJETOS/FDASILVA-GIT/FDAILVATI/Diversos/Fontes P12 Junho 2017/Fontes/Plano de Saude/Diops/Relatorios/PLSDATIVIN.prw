@@ -1,0 +1,359 @@
+#INCLUDE "PROTHEUS.CH"
+#Include "TopConn.ch"
+#INCLUDE "PLSDATIVIN.CH"
+
+#DEFINE APLCONTR	1	// Número do Contrato
+#DEFINE APLBANCO	2	// Número do Banco
+#DEFINE APLAGENC	3	// Número da Agência
+#DEFINE APLCOTVR	4	// Valor da Cota Contrato
+#DEFINE APLSALDO	5	// Saldo do Contrato
+#DEFINE APLVCDIA	6	// Valor da Cota em determinada data
+#DEFINE APLCONTA	7	// Número da Conta 
+                               
+/*/{Protheus.doc} PLSDATIVIN
+Diops Ativos Garantidores
+
+@author Karine Riquena Limp
+@since 24/02/2017
+@version 12
+
+/*/
+Function PLSDATIVIN()
+LOCAL aReg := {} 	
+
+	/*	Parâmetros:
+		MV_PAR01: Data de referência
+		MV_PAR02: Cod Conf Livro	
+		MV_PAR03: Tipo de ativo: 1=Investimento; 2=Imóvel
+	*/
+	
+	If Pergunte("PLSDATIVIN", .T.)
+					
+		
+		//Faz busca dos registros
+		
+		if MV_PAR03 == 1
+			processa({|| aReg := PLSATGARIN(MV_PAR01, MV_PAR02)}, STR0001/*"Aguarde"*/, STR0002 /*"Gerando dados..."*/, .t.)
+		else
+			processa({|| aReg := PLSATGARIM(MV_PAR01, MV_PAR02)}, STR0001/*"Aguarde"*/, STR0002 /*"Gerando dados..."*/, .t.)
+		endIf
+		
+		if len(aReg) > 0
+			
+			//Monta esquema CSV
+			aReg := AtGToArray(aReg, MV_PAR03)
+			
+			If Len(aReg) > 0
+				PLSCSVATVIN(aReg, MV_PAR03)
+			EndIf	
+			
+		Else
+			msgAlert(STR0003)/*"Não foram encontrados registros para gerar o quadro DIOPS de Ativos Garantidores"*/
+		EndIf	
+			
+	EndIf
+	
+Return
+
+/*/{Protheus.doc} PLSATGARIN
+Query Ativos Garantidores - Investimentos
+
+@author Karine Riquena Limp
+@since 24/02/2017
+@version 12
+
+/*/
+Function PLSATGARIN(dDtRef, cCodLivro)
+
+Local aRet := {} 
+Local cQuery := "" 
+Local cAplCotas   := GetMv("MV_APLCAL4")
+Local aAplic := {}
+Local aCalculo := {}
+Local aInvestimentos := {}
+Local nValLiq := 0
+Local cTpCust := ""
+Local cVincAns := ""
+Local nQuotas := 0
+
+cQuery += " SELECT "
+cQuery += " SEH.R_E_C_N_O_ AS SEH_RECNO "
+cQuery += " FROM " + RetSqlName("CTN") + " CTN "
+cQuery += " INNER JOIN " + RetSqlName("CTS") + " CTS "
+cQuery += " ON(CTN_PLAGER = CTS_CODPLA) "
+cQuery += " INNER JOIN " + RetSqlName("CT2") + " CT2 "
+cQuery += " ON(CT2_DEBITO >= CTS_CT1INI AND CT2_DEBITO <= CTS_CT1FIM) "
+cQuery += " INNER JOIN " + RetSqlName("CV3") + " CV3 "
+cQuery += " ON(CV3_RECDES = CAST(CT2.R_E_C_N_O_ AS CHAR(17))) "
+cQuery += " INNER JOIN " + RetSqlName("SE5") + " SE5 "
+cQuery += " ON(CV3_TABORI = 'SE5' AND CV3_RECORI = CAST(SE5.R_E_C_N_O_ AS CHAR(17)) AND SE5.R_E_C_N_O_ = CV3_RECORI) "
+cQuery += " INNER JOIN " + RetSqlName("SEH") + " SEH "
+cQuery += " ON(E5_DOCUMEN = (EH_NUMERO || EH_REVISAO)) "
+cQuery += " WHERE "
+cQuery += " CTN.CTN_FILIAL = '" + xFilial("CTN") + "' "
+cQuery += " AND CTN_CODIGO = '" + cCodLivro + "' "
+cQuery += " AND CTN.D_E_L_E_T_ = ' ' "
+cQuery += " AND CTS.CTS_FILIAL = '" + xFilial("CTS") + "' "
+cQuery += " AND CT2.CT2_DATA <= '" + DtoS(dDtRef) + "' "
+cQuery += " AND CT2.D_E_L_E_T_ = ' ' "
+cQuery += " AND CT2.CT2_FILIAL = '" + xFilial("CT2") + "' "
+cQuery += " AND CT2.D_E_L_E_T_ = ' ' "
+cQuery += " AND CV3.CV3_FILIAL = '" + xFilial("CV3") + "' "
+cQuery += " AND CV3.D_E_L_E_T_ = ' ' "
+cQuery += " AND SE5.E5_FILIAL = '" + xFilial("SE5") + "' "
+cQuery += " AND SE5.D_E_L_E_T_ =  ' ' "
+cQuery += " AND SEH.EH_FILIAL = '" + xFilial("SEH") + "' "
+cQuery += " AND SEH.EH_DATA <= '" + DtoS(dDtRef) + "' "
+cQuery += " AND SEH.EH_DATVENC >= '" + DtoS(dDtRef) + "' "
+cQuery += " AND SEH.EH_STATUS = 'A' "
+cQuery += " AND SEH.D_E_L_E_T_ =  ' ' "
+ 
+cQuery += " GROUP BY "
+cQuery += " SEH.R_E_C_N_O_ "
+
+//Recebo o Sql e converto para a base corrento com ChangeQuery
+cQuery := ChangeQuery(cQuery)
+
+If Select("ATINV") > 0    
+	ATINV->(dbSelectArea("ATINV"))
+	ATINV->(dbCloseArea())
+EndIf
+		
+TCQUERY cQuery New Alias "ATINV"
+
+ATINV->(dbSelectArea("ATINV"))
+ATINV->(dbGoTop())
+
+//While percorrendo o resultado da query acima
+While ATINV->(!EOF())
+	
+	IncProc(STR0004) /*"Processando registros de investimentos.."*/
+   	 
+    SEH->(MsGoto(ATINV->SEH_RECNO))
+    
+    cTpCust  := ""
+    cVincAns := ""
+    nQuotas := 0
+    
+    aCalculo := Fr820Calc(cAplCotas,@aAplic, dDtRef)
+    nValLiq := xMoeda(aCalculo[1],1,1) - (xMoeda(aCalculo[2]+aCalculo[3]+aCalculo[4],1,1))
+    
+    aRetBox := RetSx3Box( X3CBox( Posicione('SX3',2,"EH_TPCUSTD",'X3_CBOX') ),,,1 )
+	If (nPos := AsCan( aRetBox , {|x| AllTrim(x[2]) == SEH->EH_TPCUSTD } ))>0
+		cTpCust := alltrim(aRetBox[nPos,3])
+	EndIf
+	
+	 aRetBox := RetSx3Box( X3CBox( Posicione('SX3',2,"EH_VINCANS",'X3_CBOX') ),,,1 )
+	If (nPos := AsCan( aRetBox , {|x| AllTrim(x[2]) == SEH->EH_VINCANS } ))>0
+		cVincAns := alltrim(aRetBox[nPos,3])
+	EndIf
+	
+	nQuotas := iif(SEH->EH_QUOTAS > 0, SEH->EH_QUOTAS, 1)
+
+    aADD(aRet, {;
+        cTpCust ,;
+        SEH->EH_NUMERO,;
+        dtoc(SEH->EH_DATA),;
+        dtoc(SEH->EH_DATVENC),;
+        alltrim(SEH->EH_TPOUTR),;
+        alltrim(SEH->EH_TPBEM),;
+        alltrim(TRANSFORM(ROUND(nQuotas,2),"@E 999,999,999.99")),;
+        alltrim(TRANSFORM(ROUND(nValLiq/nQuotas,2),"@E 999,999,999.99")),;
+        alltrim(TRANSFORM(ROUND(nValLiq,2),"@E 999,999,999.99")),;
+        alltrim(SEH->EH_NBANCO),;
+        TRANSFORM(Posicione("SA6", 1, xFilial("SA6")+SEH->(EH_BANCO+EH_AGENCIA+EH_CONTA), "A6_CGC"),"@R 99.999.999/9999-99"),;
+        cVincAns } )
+        
+    ATINV->(dbSkip())
+     
+EndDo
+
+Return aRet
+
+/*/{Protheus.doc} PLSATGARIM
+Query Ativos Garantidores - Imóveis
+@author Karine Riquena Limp
+@since 24/02/2017
+@version 12
+
+/*/
+Static Function PLSATGARIM(dDtRef, cCodLivro)
+		
+Local aRet := {}
+
+Local aRet := {} 
+Local cQuery := "" 
+Local cAplCotas   := GetMv("MV_APLCAL4")
+Local aAplic := {}
+Local aCalculo := {}
+Local aInvestimentos := {}
+Local nValLiq := 0
+Local cTpCust := ""
+Local cTpBem  := ""
+Local cVincAns := ""
+Local nQuotas := 0
+Local nMoeda := 0
+
+cQuery := " SELECT " 
+
+cQuery += " N1_FILIAL,N1_CBASE,N1_GRUPO,N1_ITEM,N1_AQUISIC,N1_DESCRIC,N1_BAIXA,N1_CHAPA,N1_PATRIM, "
+cQuery += " N3_TIPO,N3_SEQREAV, " 
+cQuery += " N3_CCONTAB CONTA , N3_CUSTBEM CCUSTO , N3_SUBCCON SUBCTA , N3_CLVLCON, "
+cQuery += " N3_ATFCPR "
+
+cQuery += " FROM " + RetSqlName("CTN") + " CTN "
+cQuery += " INNER JOIN " + RetSqlName("CTS") + " CTS "
+cQuery += " ON(CTN_PLAGER = CTS_CODPLA) "
+cQuery += " INNER JOIN " + RetSQLTab("SN3") + " SN3 
+cQuery += " ON(N3_CCONTAB  BETWEEN CTS_CT1INI AND CTS_CT1INI) " 
+cQuery += " INNER JOIN " + RetSQLTab("SN1") + "SN1 "
+cQuert += " ON(N1_FILIAL = N3_FILIAL AND N1_CBASE = N3_CBASE  AND N1_ITEM = N3_ITEM "
+cQuery += " WHERE "
+cQuery += " N1_AQUISIC  <= '" + DTOS(dDtRef) + "' AND "
+cQuery += " N3_TPSALDO = '1' AND "
+cQuery += " ( N3_DTBAIXA > '" + DTOS(dDtRef) + "'  OR N3_DTBAIXA = '') AND "
+cQuery += " (N1_BAIXA   > '" + DTOS(dDtRef) + "' OR N1_BAIXA = '')  AND "     
+cQuery += " SN1.D_E_L_E_T_ = '' AND "
+cQuery += " SN3.D_E_L_E_T_ = '' "
+	
+cQuery += " GROUP BY "
+cQuery += " N1_FILIAL,N1_CBASE,N1_GRUPO,N1_ITEM,N1_AQUISIC,N1_DESCRIC,N1_BAIXA,N1_CHAPA,N1_PATRIM, "
+cQuery += " N3_TIPO,N3_SEQREAV, "
+cQuery += " N3_CCONTAB, N3_CUSTBEM, N3_SUBCCON, N3_CLVLCON, "
+cQuery += " N3_ATFCPR "	
+
+If Select("ATIMO") > 0    
+	ATIMO->(dbSelectArea("ATIMO"))
+	ATIMO->(dbCloseArea())
+EndIf
+		
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),"ATIMO",.T.,.F.)
+ATIMO->(dbSelectArea("ATIMO"))
+ATIMO->(dbGoTop())
+
+//While percorrendo o resultado da query acima
+While ATIMO->(!EOF())
+	
+	IncProc(STR0005) /*"Processando registros de imóveis.."*/
+	
+	aValor := SaldoSN4( (ATIMO)->N1_FILIAL,(ATIMO)->N1_CBASE,(ATIMO)->N1_ITEM,(ATIMO)->N3_TIPO,"",(ATIMO)->N3_SEQREAV,{"01"},dDtRef,.t.,,'1')
+	
+	For nMoeda := 1 to Len(aValor)
+	
+		nOriginal  := aValor[nMoeda][2][POS_VLR_ORGINIAL]
+		nAmpliacao := aValor[nMoeda][2][POS_AMPLIACAO]
+		nCorrecAcm := aValor[nMoeda][2][POS_CORREC_BEM]
+		nVlrBaixas := aValor[nMoeda][2][POS_BAIXAS]
+		nDeprecAcm := aValor[nMoeda][2][POS_DEPR_FISCAL]
+	
+		If ! ((ATIMO)->N3_TIPO $ '07/08/09')
+			nAtualiz	:= nOriginal + nAmpliacao + nCorrecAcm - nVlrBaixas
+			nResidual	:= nAtualiz - nDeprecAcm
+		Else
+			nAtualiz	:= 0
+			nResidual	:= 0
+		EndIf
+		
+	Next nI
+	
+	ATIMO->(dbSkip())
+
+EndDo 
+
+Return aRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} AtGToArray
+Converte o arquivo temporário em array de dados para posterior criação do arquivo CSV.
+
+@author	Karine Riquena Limp
+@since		24/02/2017
+@version	P12
+/*/
+//-------------------------------------------------------------------
+Static Function AtGToArray(aReg, nTp)
+
+	Local aDados := {} 
+	Local nI := 0
+	
+	if(nTp == 1)
+		for nI := 1 to len(aReg)
+			aadd(aDados, aReg[nI][1] + ";" + aReg[nI][2] + ";" + aReg[nI][3] + ";" + aReg[nI][4] + ";" + aReg[nI][5] + ";" + aReg[nI][6] + ";" + aReg[nI][7] + ";" + aReg[nI][8] + ";" + aReg[nI][9] + ";" + aReg[nI][10] + ";" + aReg[nI][11] + ";" + aReg[nI][12])
+		next nI
+	else
+		for nI := 1 to len(aReg)
+			aadd(aDados, aReg[nI][1] + ";" + aReg[nI][2] + ";" + aReg[nI][3] + ";" + aReg[nI][4])
+		next nI
+	endIf
+	
+	
+Return aDados    
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} PLSCSVATVIN
+Monta arquivo CSV com o layout definido a partir da busca dos ativos garantidores
+
+@author	Karine Riquena Limp
+@since		24/02/2017
+@version	P12
+/*/
+//-------------------------------------------------------------------
+Function PLSCSVATVIN(aReg, nTp)
+
+	Local cDirCsv 	:= ""
+	Local nFileCsv 	:= 0
+	Local cTitulo 	:= ""
+	Local nI 			:= 1
+	Local cFileName	:= STR0021 + iif(nTp == 1, STR0022, STR0023) + "_" +  DTOS(MV_PAR01) + ".csv"
+	Local cCabec		:= ""
+	
+	if(nTp == 1)
+		cCabec := STR0006+";"+STR0007+";"+STR0008+";"+STR0009+";"+STR0010+";"+STR0011+";"+STR0012+";"+STR0013+";"+STR0014+";"+STR0015+";"+STR0016+";"+STR0017
+		//"Custódia" "Código Ativo" "Data Emissão" "Data Vencimento" "Tipo Outros" "Tipo do Bem" "Quantidade" "Preço Unitário" "Valor Contábil" "Nome do Emissor" "CNPJ do Emissor" "Vinculado"
+	else
+		cCabec := STR0018+";"+STR0019+";"+STR0020+";"+STR0014
+		//"RGI" "Rede Própria" "Assistencial" "Valor Contábil"
+	endIf
+	
+	//Gera arquivo CSV
+	PLSGerCSV(cFileName, cCabec, aReg)	
+	
+Return                
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} PLSCSVATVIN
+Cálculo dos valores - função copiada do fonte do financeiro (FINR820) por ser static
+
+@author	Karine Riquena Limp
+@since		24/02/2017
+@version	P12
+/*/
+//-------------------------------------------------------------------
+Static Function Fr820Calc(cAplCotas,aAplic, dDtRef)
+Local aRet := {0,0,0,0,0,0,0}
+Local nAscan
+If ! SEH->EH_TIPO $ cAplCotas
+	aRet	:= Fa171Calc(dDtRef,SEH->EH_SALDO,.T.,,SEH->EH_ULTAPR,,,,,,,.T.)
+Else
+	aRet := {0,0,0,0,0,0,0}
+	SE9->(DbSetOrder(1))
+	SE9->(MsSeek(xFilial()+SEH->(EH_CONTRAT+EH_BCOCONT+EH_AGECONT+EH_CTACONT)))
+	
+	
+	dbSelectArea("SE0")
+	SE0->(dbSetOrder(2))
+	If SE0->(dbSeek(xFilial("SE0")+SE9->(E9_BANCO+E9_AGENCIA+E9_CONTA+E9_NUMERO+Dtos(IIf(!Empty(dDtRef),dDtRef,dDatabase)))))
+		Aadd(aAplic,{	SEH->EH_CONTRAT,SEH->EH_BCOCONT,SEH->EH_AGECONT, SE0->E0_VALOR,0,0,SEH->EH_CTACONT})
+	ElseIf SE0->(dbSeek(xFilial("SE0")+SE9->(E9_BANCO+E9_AGENCIA+E9_CONTA+E9_NUMERO)))
+		Aadd(aAplic,{	SEH->EH_CONTRAT,SEH->EH_BCOCONT,SEH->EH_AGECONT, SE0->E0_VALOR,0,0,SEH->EH_CTACONT})			
+	Endif
+
+	nAscan := Ascan(aAplic, {|e|e[APLCONTR] == SEH->EH_CONTRAT .And.;
+									e[APLBANCO] == SEH->EH_BCOCONT .And.;
+									e[APLAGENC] == SEH->EH_AGECONT .AND.;
+									e[APLCONTA] == SEH->EH_CTACONT})
+	If nAscan > 0
+		aRet	:=	Fa171Calc(dDtRef,SEH->EH_SLDCOTA,,,,SEH->EH_VLRCOTA,aAplic[nAscan][APLCOTVR],(SEH->EH_SLDCOTA * aAplic[nAscan][APLCOTVR]),,,,.T.)
+	Endif
+EndIf
+Return aRet

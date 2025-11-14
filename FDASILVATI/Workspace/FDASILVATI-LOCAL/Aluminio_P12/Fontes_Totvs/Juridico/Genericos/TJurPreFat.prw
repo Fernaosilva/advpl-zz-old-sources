@@ -1,0 +1,3886 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "TJurPreFat.CH"
+#INCLUDE "FWEVENTVIEWCONSTS.CH"
+
+/**************************
+Classes: 	TJPREFATPARAM 	- Valida e agrupa os parâmetros passados para as rotinas
+			TJPREFAT       	- Chama as rotinas de emissão de pré
+**************************/
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} Class TJPREFATPARAM
+
+Classe usada para agrupar e validar os parâmetros de pré-faturamento
+
+@cCodUser		Código do usuário.
+
+@lFltrHH		Considera contratos com cobrança de honorários "Por hora" para faturar os honorários: '.T.' - Considera; '.F.' - Não Considera.
+@lFltrHO		Considera contratos com cobrança de honorários com Outros Tipos para faturar os honorários: '.T.' - Considera; '.F.' - Não Considera.
+@dDIniH			Data inicial de referência para Honorários.
+@dDFinH			Data final de referência para honorários.
+@lFltrDH		Considera contratos com cobrança de honorários "Por Hora" para faturar as Despesas: '.T.' - Considera; '.F.' - Não Considera.
+@lFltrDO		Considera Despesas para faturamento Fixo: '.T.' - Considera; '.F.' - Não Considera.
+@dDIniD			Data inicial de referência da Despesa.
+@dDFinD			Data final de referência da Despesa.
+@lFltrTH		Considera Lançamento Tabelado para faturamento por hora: '.T.' - Considera; '.F.' - Não Considera.
+@lFltrTO		Considera Lançamento Tabelado para faturamento Fixo: '.T.' - Considera; '.F.' - Não Considera.
+@dInitLT		Data inicial de referência do Lançamento Tabelado.
+@dFinLT			Data final de referência do Lançamento Tabelado.
+@lFltrFA		Considera Fatura Adicional: '.T.' - Considera; '.F.' - Não Considera.
+@dInIfA			Data inicial de referência da Fatura Adicional.
+@dFinFA			Data final de referência da Fatura Adicional.
+@cSocio			Código do Sócio.
+@cMoeda			Código da Moeda.
+@cContrato		Código do contrato.
+@lTdContr		Todos os Contrados? '.T.' - Todos os Contratos Vinculados '.F.' - Somente o Contrato Filtrado
+@cGrpCli		Código do grupo de cliente.
+@cCliente		Código do Cliente.
+@cloja			Código da Loja.
+@cCasos			Variável que recebe a lista de casos há serem pré-faturados.
+@lTdCasos		Todos os Casos? '.T.' - Todos os Casos Vinculados '.F.' - Somente o Caso Filtrado
+
+@cExceto		Variável que recebe a lista de Cliente+Loja que será exclusa do processo de pré-fatura.
+@cEscrit		Código do Escritório.
+@cTipoDP		Código de Tipo de desconto.
+@lChkPend  		Emitir tudo que for pendente: '.T.' - Emite; '.F.' - Não Emite.
+
+@cTipoHon		Codigo do Tipo de honorário.
+@cSituac		Situação: 1 - Conferência; 2 - Pré-Fatura; 3 - Emitir Fatura;  4 - Emitir Minuta.
+@cTipoRel		Código do tipo de relatório.
+@lChkApaga		Apagar fatura anterior?: '.T.' - Sim; '.F.' - Não.
+
+@cTpExec		Tipo de Execução: 1 - Pré-Fatura; 2 - Reemissão Pré-fatura; 3 - Minuta Pré; 4 - Minuta Fatura; 5 - Emissão de Fatura; 6 - Reemissão de Fatura; 7 - Conferência.
+@dDAtual		Data de atual.
+
+
+@cPreFat		Código da Pré-fatura.	(para reeimpressão de pré)
+@lTodosVinc		Pré-faturar Todos casos ou contratos vinculados? '.T.' - Sim; '.F.' - Não.
+
+@cCodFilaImp	Código da fila de impressão (para emissão de Fatura ou Minuta)
+
+@cFatura		Código da Fatura para Reemitir a Pré
+@cEscr			Código do Escritório da Fatura para Reemitir a Pré
+@lConsist		Indica se a pré-fatura sendo emitida está consistente. .T. - sim / .F. - Não
+
+
+@Return aRet    Retorna variavél logica de: '.T.' - Commit Trasaction; '.F.' - Rollback Trasaction.
+
+@author David G. Fernandes
+
+@since 12/07/11
+
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+
+Function __TJPREFATPARAM() // Function Dummy
+ApMsgInfo( 'TJPREFATPARAM -> Utilizar Classe ao inves da funcao' )
+Return NIL
+
+Class TJPREFATPARAM From FWSerialize
+	Data	cCodUser
+
+	Data	lFltrHH
+	Data	lFltrHO
+	Data	dDIniH
+	Data	dDFinH
+
+	Data	lFltrDH
+	Data	lFltrDO
+	Data	dDIniD
+	Data	dDFinD
+
+	Data	lFltrTH
+	Data	lFltrTO
+	Data	dDIniT
+	Data	dDFinT
+
+	Data	lFltrFA
+	Data	dDInIfA
+	Data	dDFinFA
+
+	Data	cSocio
+	Data	cMoeda
+	Data	cContrato
+	Data	aContratos
+	Data	lTDContr
+	Data	cGrpCli
+	Data	cCliente
+	Data	cloja
+	Data	cCasos
+	Data	lTDCasos
+
+	Data	cExceto
+	Data	cEscrit
+	Data	cTipoDP
+	Data	lChkPend
+
+	Data	cTipoHon
+	Data	cSituac
+	Data	cTipoRel
+	Data	lChkApaga
+
+	Data	cTpExec
+	Data	dDAtual
+
+	Data	cTipoFat
+	Data	cPreFat
+	Data	lTodosVinc
+	Data	cMarkEsc
+	Data	cMarkFat
+	Data	cCodFilaImp
+
+	Data	cFatura
+	Data	cEscr
+
+	Data	aParams
+
+	Data	cMoedaFt
+
+	Data	lIsThread
+
+	Data	aMsgs
+
+	Data	cQueryPre
+
+	Data	cNameFunction
+
+	Data	lMarkInvert
+	Data	lConsist
+
+	Data	cFatSub
+	Data	cEscSub
+
+	Data	lTsZero
+	Data	nTsZero
+
+	Data	lResomaFt
+
+	Method New() Constructor
+	Method Destroy()
+	Method ValidInf()
+
+ 	Method GetCodUser()
+ 	Method SetCodUser(cCdUser)
+
+ 	Method GetMarkEsc()
+ 	Method GetMarkFat()
+ 	Method SetMark(cMark)
+
+ 	Method GetFltrHH()
+ 	Method SetFltrHH(lFltrHH)
+	Method GetFltrHO()
+ 	Method SetFltrHO(lFltrHO)
+	Method GetDIniH()
+	Method SetDIniH(dDIniH)
+ 	Method GetDFinH()
+	Method SetDFinH(dDIniH)
+
+	Method GetFltrDH()
+ 	Method SetFltrDH(lFltrDH)
+	Method GetFltrDO()
+ 	Method SetFltrDO(lFltrDO)
+	Method GetDIniD()
+	Method SetDIniD(dDIniD)
+ 	Method GetDFinD()
+	Method SetDFinD(dDIniD)
+
+	Method GetFltrTH()
+ 	Method SetFltrTH(lFltrTH)
+	Method GetFltrTO()
+ 	Method SetFltrTO(lFltrTO)
+	Method GetDIniT()
+	Method SetDIniT(dDIniT)
+ 	Method GetDFinT()
+	Method SetDFinT(dDFinT)
+
+	Method GetFltrFA()
+ 	Method SetFltrFA(lFltrFA)
+	Method GetDInIFA()
+	Method SetDInIFA(dDInIFA)
+ 	Method GetDFinFA()
+	Method SetDFinFA(dDInIFA)
+
+	Method GetSocio()
+	Method SetSocio(cSocio)
+
+ 	Method GetMoeda()
+	Method SetMoeda(cMoeda)
+
+	Method GetContrato()
+	Method SetContrato(cContrato)
+	Method GetTDContr()
+	Method SetTDContr(lTDContr)
+
+	Method GetCliente()
+	Method SetCliente(cCliente)
+
+	Method GetLoja()
+	Method SetLoja(cLoja)
+
+	Method GetCasos()
+	Method SetCasos(cCasos)
+	Method GetTDCasos()
+	Method SetTDCasos(lTDCasos)
+
+	Method GetGrpCli()
+	Method SetGrpCli(cGrpCli)
+
+	Method GetExceto()
+	Method SetExceto(cExceto)
+
+	Method GetEscrit()
+	Method SetEScrit(cEscrit)
+
+	Method GetTipoDP()
+	Method SetTipoDP(cTipoDP)
+
+	Method GetChkPend()
+	Method SetChkPend(lChkPend)
+
+	Method GetTipoHon()
+	Method SetTipoHon(cTipoHon)
+
+	Method GetSituac()
+	Method SetSituac(cSituac)
+
+	Method GetTipRel()
+	Method SetTipRel(cTipoRel)
+
+	Method GetChkApaga()
+	Method SetChkApaga(lChkApaga)
+
+	Method GetTpExec()
+	Method SetTpExec(cTpExec)
+
+	Method GetDEmi()
+	Method SetDEmi(dDAtual)
+
+	Method GetcTipoFat()
+	Method SetcTipoFat(cTipoFat)
+
+	Method GetPreFat()
+	Method SetPreFat(cPreFat)
+
+	Method GetCFilaImpr()
+	Method SetCFilaImpr(cCodFilaImp)
+
+	Method GetCodFatur()
+	Method SetCodFatur(cFatura)
+	Method GetCodEscr()
+	Method SetCodEscr(cEscr)
+
+	Method GetParams()
+	Method SetParams(aParams)
+
+	Method GetMoedaFt()
+	Method SetMoedaFt(cMoedaFt)
+
+	Method EventInsert()
+
+	Method SetIsThread()
+	Method IsThread()
+
+	Method AddLog(cNewMsg)
+	Method GetLog()
+	Method ShowLog()
+
+	Method GetQueryPre()
+	Method GetCONTRS()
+	Method LockContratos()
+	Method UnLockContratos()
+
+	Method SetNameFunction()
+	Method GetNameFunction()
+	Method PtInternal()
+	Method SetMarkInvert()
+	Method GetMarkInvert()
+	Method GetConsist()
+	Method SetConsist(lConsist)
+
+	Method GetFatSub()
+	Method SetFatSub(cFatSub)
+	Method GetEscSub()
+	Method SetEscSub(cEscSub)
+	Method GetMsgErro(cCodErro)
+
+	Method GetTsZero(nTsZero)
+	Method SetTsZero(lTsZero)
+
+	Method GetResomaFt()
+	Method SetResomaFt(lResomaFt)
+
+EndClass
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} New()
+
+Construtor da Classe TJPREFATPARAM
+
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method New() Class TJPREFATPARAM
+	self:cCodUser := __cUserID
+	self:lFltrHH  := .F.
+	self:lFltrHO	:= .F.
+	self:dDIniH	  := CToD( '  /  /    ' )
+	self:dDFinH	  := Date()
+
+	self:lFltrDH := .F.
+	self:lFltrDO := .F.
+	self:dDIniD	 := CToD( '  /  /    ' )
+	self:dDFinD  := Date()
+
+	self:lFltrTH := .F.
+	self:lFltrTO := .F.
+	self:dDIniT	 := CToD( '  /  /    ' )
+	self:dDFinT	 := Date()
+
+	self:lFltrFA := .F.
+	self:dDInIfA := CToD( '  /  /    ' )
+	self:dDFinFA := Date()
+
+	self:cSocio    := " "
+	self:cMoeda    := " "
+	self:cCliente  := " "
+	self:cloja     := " "
+	self:cCasos    := " "
+	self:lTDCasos  := .F.
+	self:cGrpCli   := " "
+	self:cContrato := " "
+	Self:aContratos:= {}
+	self:lTDContr	 := .F.
+	self:cExceto   := " "
+	self:cEscrit   := " "
+	self:cTipoDP   := " "
+	self:lChkPend  := .F.
+
+	self:cTipoHon  := " "
+	self:cSituac   := "2"
+	self:cTipoRel	 := " "
+	self:lChkApaga := .F.
+
+	self:cTpExec := " "
+	self:dDAtual := Date()
+
+	self:cTipoFat	 := ""
+	self:cPreFat     := " "
+	self:cMarkEsc	 := RandMark(TamSX3("NS7_COD")[1]) //Marca temporário para escritório
+	self:cMarkFat	 := RandMark(TamSX3("NXA_COD")[1]) //Marca temporário para o número da Fatura
+	self:cCodFilaImp := " "
+
+	self:cFatura := " "
+	self:cEscr	 := " "
+
+	self:aParams := {}
+
+	self:lIsThread := .F.
+
+	self:aMsgs := {}
+
+	self:cQueryPre := " " // inicializa a variavel para poder concatenar as querys
+
+	self:cNameFunction := ""
+
+	self:lMarkInvert := .F.
+	self:lConsist	 := .T. // o padrão é estar consistente.
+
+	self:lTsZero   := .F. // Ativa JA201ATS para verificar se existem timesheet com participantes se valor na tabela de honorários
+
+	self:lResomaFt  := .F.
+
+Return self
+
+Method Destroy() Class TJPREFATPARAM
+Local lRet := .T.
+
+	lRet := Self:UnLockContratos()
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetCodUser()
+
+	Método Get do Parâmetro cCodUser
+
+@Return cCodUser	 	  Código do usuário
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetCodUser()  Class TJPREFATPARAM
+Return (self:cCodUser)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetCodUser(cCdUser)
+
+	Método SET do Parâmetro cCdUser
+
+@param cCdUser	    		Código do usuário
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetCodUser(cCdUser)  Class TJPREFATPARAM
+	Local aRet := {.F.,"SetCodUser"}
+	self:cCodUser := cCdUser
+	aRet := {.T.,"SetCodUser"}
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetMarkEsc()
+
+Método do Parâmetro da chave temporário do escritório
+
+@Return cMarkEsc  Marca do escritório para filtrar as prés emitidas pelo usuário
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetMarkEsc()  Class TJPREFATPARAM
+Return (self:cMarkEsc)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetMarkFat()
+
+Método do Parâmetro da chave temporário do número da Fatura
+
+@Return cMarkEsc  Marca do número da Fatura para filtrar as prés emitidas pelo usuário
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetMarkFat()  Class TJPREFATPARAM
+Return (self:cMarkFat)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetMark(cCdUser)
+
+	Método SET do Parâmetro cMark
+
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+@protect Método descontinuado por segurança
+/*/
+//-------------------------------------------------------------------
+Method SetMark(cpMark)  Class TJPREFATPARAM
+	aRet := {.F.,"SetMark"}
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFltrHH()
+
+	Método Get do Parâmetro lFltrHH
+
+@Return lFltrHH	 	  Filtra Time Sheet? - .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetFltrHH() Class TJPREFATPARAM
+Return self:lFltrHH
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetFltrHH(lFltrHH)
+
+	Método SET do Parâmetro lFltrHH
+
+@param lFltrHH	    		 Filtra Time Sheet? - .T. / .F.
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFltrHH(lFltrHH) Class TJPREFATPARAM
+	Local aRet := {.F.,"SetFltrHH"}
+	If ValType(lFltrHH) == "L"
+		self:lFltrHH := lFltrHH
+		aRet := {.T.,"SetFltrHH"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFltrHO()
+
+	Método Get do Parâmetro lFltrHO
+
+@Return lFltrHO	 	  Filtra Fixo? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+// -- Filtro de Fixo
+Method GetFltrHO() Class TJPREFATPARAM
+Return (self:lFltrHO)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetFltrHO(lFltrHO)
+
+	Método SET do Parâmetro lFltrHO
+
+@param lFltrHO	    		Filtra Fixo? .T. / .F.
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFltrHO(lFltrHO) Class TJPREFATPARAM
+	local aRet := {.F.,"SetFltrHO"}
+	If ValType(lFltrHO) == "L"
+		self:lFltrHO := lFltrHO
+		aRet := {.T., "SetFltrHO"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDIniH()
+
+	Método Get do Parâmetro dDIniH
+
+@Return dDIniH	 	  Data de referência Inicial para Time-Sheets
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDIniH() Class TJPREFATPARAM
+Return (self:dDIniH)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDIniH(dDIniH)
+
+	Método SET do Parâmetro dDIniH
+
+@param dDIniH	    		Data de referência Inicial para Time-Sheets
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDIniH(dDIniH) Class TJPREFATPARAM
+	Local aRet := {.F., "SetDIniH"}
+	If ValType(dDIniH) == "D" .Or. Empty(dDIniH)
+		self:dDIniH := dDIniH
+		aRet := {.T.,"SetDIniH"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDFinH()
+
+	Método Get do Parâmetro dDFinH
+
+@Return dDFinH	 	  Data de referência Final para Time-Sheets
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDFinH() Class TJPREFATPARAM
+Return (self:dDFinH)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDFinH(dDFinH)
+
+	Método SET do Parâmetro dDFinH
+
+@param dDFinH	    		Data de referência Final para Time-Sheets
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDFinH(dDFinH) Class TJPREFATPARAM
+	local aRet := {.F.,	"SetDFinH"}
+	If ValType(dDFinH) == "D" .Or. Empty(dDFinH)
+		self:dDFinH := dDFinH
+		aRet := {.T.,"SetDFinH"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFltrDH()
+
+	Método Get do Parâmetro lFltrDH
+
+@Return lFltrDH	 	  Filtra Despesas? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetFltrDH() Class TJPREFATPARAM
+Return self:lFltrDH
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetFltrDH(lFltrDH)
+
+	Método SET do Parâmetro lFltrDH
+
+@param lFltrDH	    		Filtra Despesas? .T. / .F.
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFltrDH(lFltrDH) Class TJPREFATPARAM
+	local aRet := {.F., "SetFltrDH"}
+	If ValType(lFltrDH) == "L"
+		self:lFltrDH := lFltrDH
+		aRet := {.T., "SetFltrDH"}
+	EndIf
+Return (aRet)
+
+//Despesas de Fixo
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFltrDO()
+
+	Método Get do Parâmetro lFltrDO
+
+@Return lFltrDO	 	  Filtra Despesas do Faturamento Fixo? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetFltrDO() Class TJPREFATPARAM
+Return self:lFltrDO
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetFltrDO(lFltrDO)
+
+	Método SET do Parâmetro lFltrDO
+
+@param lFltrDO	    		Filtra Despesas? .T. / .F.
+@Return aRet	 	  			Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFltrDO(lFltrDO) Class TJPREFATPARAM
+	local aRet := {.F., "SetFltrDO"}
+	If ValType(lFltrDO) == "L"
+		self:lFltrDO := lFltrDO
+		aRet := {.T., "SetFltrDO"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDIniD()
+
+	Método Get do Parâmetro dDIniD
+
+@Return dDIniD	 	  Data de Referência Inicial para Despesas
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDIniD() Class TJPREFATPARAM
+Return (self:dDIniD)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDIniD(dDIniD)
+
+	Método SET do Parâmetro dDIniD
+
+@param dDIniD	    		Data de Referência Inicial para Despesas
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDIniD(dDIniD) Class TJPREFATPARAM
+	local aRet := {.F.,"SetDIniD"}
+	If ValType(dDIniD) == "D" .Or. Empty(dDIniD)
+		self:dDIniD := dDIniD
+		aRet := {.T., "SetDIniD"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDFinD()
+
+	Método Get do Parâmetro dDFinD
+
+@Return dDFinD	 	  Data de Referência Final para Despesas
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDFinD() Class TJPREFATPARAM
+Return (self:dDFinD)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDFinD(dDFinD)
+
+	Método SET do Parâmetro dDFinD
+
+@param dDFinD	    		Data de Referência Final para Despesas
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDFinD(dDFinD) Class TJPREFATPARAM
+	local aRet := {.F., "SetDFinD"}
+	If ValType(dDFinD) == "D" .Or. Empty(dDFinD)
+		self:dDFinD := dDFinD
+		aRet := {.T.,"SetDFinD"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFltrTH()
+
+	Método Get do Parâmetro lFltrTH
+
+@Return lFltrTH	 	  Filtra Lançamento Tabelado? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+// -- Filtro de Lançamento tabelado
+Method GetFltrTH() Class TJPREFATPARAM
+Return (self:lFltrTH)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetFltrTH(lFltrTH)
+
+	Método SET do Parâmetro lFltrTH
+
+@param lFltrTH	    		Filtra Lançamento Tabelado? .T. / .F.
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFltrTH(lFltrTH) Class TJPREFATPARAM
+	local aRet := {.F.,"SetFltrTH"}
+	If ValType(lFltrTH) == "L"
+		self:lFltrTH := lFltrTH
+		aRet := {.T., "SetFltrTH"}
+	EndIf
+Return (aRet)
+
+//Serviços do Faturamento Fixo
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFltrTO()
+
+	Método Get do Parâmetro lFltrTO
+
+@Return lFltrTO	 	  Filtra Lançamento Tabelado do faturamento fixo? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+// -- Filtro de Lançamento tabelado
+Method GetFltrTO() Class TJPREFATPARAM
+Return (self:lFltrTO)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetFltrTO(lFltrTO)
+
+	Método SET do Parâmetro lFltrTO
+
+@param lFltrTO	    		Filtra Lançamento Tabelado do faturamento fixo? .T. / .F.
+@Return aRet		 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFltrTO(lFltrTO) Class TJPREFATPARAM
+	local aRet := {.F.,"SetFltrTO"}
+	If ValType(lFltrTO) == "L"
+		self:lFltrTO := lFltrTO
+		aRet := {.T., "SetFltrTO"}
+	EndIf
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDIniT()
+
+	Método Get do Parâmetro dDIniT
+
+@Return dDIniT	 	  Data de referência Inicial para Lançamento Tabelado
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDIniT() Class TJPREFATPARAM
+return (self:dDIniT)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDIniT(dDIniT)
+
+	Método SET do Parâmetro dDIniT
+
+@param dDIniT	    		Data de referência Inicial para Lançamento Tabelado
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDIniT(dDIniT) Class TJPREFATPARAM
+	local aRet := {.F., "SetDIniT"}
+	If ValType(dDIniT) == "D" .Or. Empty(dDIniT)
+		self:dDIniT := dDIniT
+		aRet := {.T., "SetDIniT"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDFinT()
+
+	Método Get do Parâmetro dDFinT
+
+@Return dDFinT	 	  Data de referência Final para Lançamento Tabelado
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDFinT() Class TJPREFATPARAM
+Return (self:dDFinT)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDFinT(dDFinT)
+
+	Método SET do Parâmetro dDFinT
+
+@param dDFinT	    		Data de referência Final para Lançamento Tabelado
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDFinT(dDFinT) Class TJPREFATPARAM
+	local aRet := {.F., "SetDFinT"}
+	If ValType(dDFinT) == "D" .Or. Empty(dDFinT)
+		self:dDFinT := dDFinT
+		aRet := {.T.,"SetDFinT"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFltrFA()
+
+	Método Get do Parâmetro lFltrFA
+
+@Return lFltrFA	 	  Filtra Fatura Adicional? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+// -- Filtro de Fatura Adicional
+Method GetFltrFA() Class TJPREFATPARAM
+Return (self:lFltrFA)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDInIfA(dDInIfA)
+
+	Método SET do Parâmetro lFltrFA
+
+@param lFltrFA	    		Filtra Fatura Adicional? .T. / .F.
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFltrFA(lFltrFA) Class TJPREFATPARAM
+	local aRet := {.F., "SetFltrFA"}
+	If ValType(lFltrFA) == "L"
+		self:lFltrFA := lFltrFA
+		aRet := {.T., "SetFltrFA"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDInIFA()
+
+	Método Get do Parâmetro dDInIfA
+
+@Return dDInIfA	 	  Data de referência Inicial para Fatura Adicional
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDInIFA() Class TJPREFATPARAM
+Return (self:dDInIFA)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDInIfA(dDInIfA)
+
+	Método SET do Parâmetro dDInIfA
+
+@param dDInIfA	    		Data de referência Inicial para Fatura Adicional
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDInIfA(dDInIfA) Class TJPREFATPARAM
+	Local aRet := {.F.,"SetDInIfA"}
+	If ValType(dDInIfA) == "D" .Or. Empty(dDInIfA)
+		self:dDInIfA := dDInIfA
+		aRet := {.T., "SetDInIfA"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDFinFA()
+
+	Método Get do Parâmetro dDFinFA
+
+@Return dDFinFA	 	  Data de referência Final para Fatura Adicional
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDFinFA() Class TJPREFATPARAM
+Return (self:dDFinFA)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDFinFA(dDFinFA)
+
+	Método SET do Parâmetro dDFinFA
+
+@param dDFinFA	    		Data de referência Final para Fatura Adicional
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDFinFA(dDFinFA) Class TJPREFATPARAM
+	Local aRet := {.F., "SetDFinFA"}
+	If ValType(dDFinFA) == "D" .Or. Empty(dDFinFA)
+		self:dDFinFA := dDFinFA
+		aRet := {.T., "SetDFinFA"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetSocio()
+
+	Método Get do Parâmetro cSocio
+
+@Return cSocio	 	  Sócio responsável
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetSocio() Class TJPREFATPARAM
+Return (self:cSocio)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetSocio(cSocio)
+
+	Método SET do Parâmetro cSocio
+
+@param cSocio	    		Sócio responsável
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetSocio(cSocio) Class TJPREFATPARAM
+	Local aRet := {.F., "SetSocio"}
+	//If Empty( cSocio ) .Or. ExistCpo( 'RD0', cSocio ) // Retirado o ExistCpo pois está dando msg na rotina de faturamento
+		self:cSocio := cSocio
+		aRet := {.T., "SetSocio"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetMoeda()
+
+	Método Get do Parâmetro cMoeda
+
+@Return cMoeda	 	  Moeda
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetMoeda() Class TJPREFATPARAM
+Return (self:cMoeda)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetMoeda(cMoeda)
+
+	Método SET do Parâmetro cMoeda
+
+@param cMoeda	    		Moeda
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetMoeda(cMoeda) Class TJPREFATPARAM
+	Local aRet := {.F., "SetMoeda"}
+	//If (Empty(cMoeda) .OR.  ExistCPO( 'CTO', cMoeda))  // Retirado o ExistCpo pois está dando msg na rotina de faturamento
+		self:cMoeda := cMoeda
+		aRet := {.T., "SetMoeda"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetCliente()
+
+	Método Get do Parâmetro cCliente
+
+@Return cCliente	 	  Cliente
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetCliente()Class TJPREFATPARAM
+Return (self:cCliente)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetCliente(cCliente)
+
+	Método SET do Parâmetro cCliente
+
+@param cCliente	    		Cliente
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetCliente(cCliente) Class TJPREFATPARAM
+	Local aRet := {.F., "SetCliente"}
+	//If Empty( cCliente ) .Or. (ExistCPO( 'SA1',(cCliente)+alltrim(Self:cLoja)))
+		self:cCliente := cCliente
+		aRet := {.T., "SetCliente"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetLoja()
+
+	Método Get do Parâmetro cLoja
+
+@Return cLoja	 	  Loja
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetLoja() Class TJPREFATPARAM
+Return (self:cLoja)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetLoja(cLoja)
+
+	Método SET do Parâmetro cLoja
+
+@param cLoja	    		Loja
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetLoja(cLoja) Class TJPREFATPARAM
+	Local aRet := {.F., "SetLoja"}
+	//If (ExistCPO( 'SA1', (Self:cCliente)+(cLoja))) // Retirado o ExistCpo pois está dando msg na rotina de faturamento
+		self:cLoja := cLoja
+		aRet := {.T., "SetLoja"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetCasos()
+
+	Método Get do Parâmetro cCasos
+
+@Return cCasos	 	  Lista de Casos separados por ';'
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetCasos() Class TJPREFATPARAM
+Return (self:cCasos)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetCasos(cCasos)
+
+	Método SET do Parâmetro cCasos
+
+@param cCasos	    		Lista de Casos separados por ';'
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetCasos(cCasos) Class TJPREFATPARAM
+	Local aRet := {.F., "SetCasos"}
+	cCasos := AllTrim (cCasos)
+	If Empty(cCasos)
+			self:cCasos := ""
+			aRet := {.T., "SetCasos"}
+	Else
+		If Right(cCasos, 1) == ";"
+			cCasos := SUBSTR(cCasos, 1, Len(cCasos)-1)
+		Else
+			cCasos := SUBSTR(cCasos, 1, Len(cCasos)  )
+		EndIf
+
+		self:cCasos := "'"+StrTran(cCasos, ";", "','")+"'"
+		aRet := {.T., "SetCasos"}
+	EndIf
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTDCasos()
+
+	Método Get do Parâmetro lTDCasos
+
+@Return lTDCasos	 	  Transfere todos os Casos Vinculados?
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetTDCasos() Class TJPREFATPARAM
+Return (self:lTDCasos)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetCasos(cCasos)
+
+	Método SET do Parâmetro cCasos
+
+@param cCasos	    		Transfere todos os Casos vinculados?
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetTDCasos(lTDCasos) Class TJPREFATPARAM
+	Local aRet := {.F., "SetTDCasos"}
+	If ValType(lTDCasos) == "L"
+		self:lTDCasos := lTDCasos
+		aRet := {.T., "SetTDCasos"}
+	EndIf
+Return (aRet)
+
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetGrpCli()
+
+	Método Get do Parâmetro cGrpCli
+
+@Return cGrpCli	 	  Grupo de Cliente
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetGrpCli() Class TJPREFATPARAM
+Return (self:cGrpCli)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetGrpCli(cGrpCli)
+
+	Método SET do Parâmetro cGrpCli
+
+@param cGrpCli	    		Grupo de Cliente
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetGrpCli(cGrpCli) Class TJPREFATPARAM
+	Local aRet := {.F., "SetGrpCli"}
+	//If Empty(cGrpCli) .Or. ExistCpo( 'ACY', cGrpCli)  // Retirado o ExistCpo pois está dando msg na rotina de faturamento
+		self:cGrpCli := cGrpCli
+		aRet := {.T., "SetGrpCli" }
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetContrato()
+
+	Método Get do Parâmetro cContrato
+
+@Return cContrato	 	  Contrato
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetContrato() Class TJPREFATPARAM
+Return (self:cContrato)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetContrato(cContrato)
+
+	Método SET do Parâmetro cContrato
+
+@param cContrato	    	Contrato
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetContrato(cContrato) Class TJPREFATPARAM
+	Local aRet := {.F., "SetContrato"}
+	cContrato := AllTrim (cContrato)
+	If Empty(cContrato)
+			self:cContrato := ""
+			aRet := {.T., "SetContrato"}
+	Else
+		If Right(cContrato, 1) == ";"
+			cContrato := SUBSTR(cContrato, 1, Len(cContrato)-1)
+		Else
+			cContrato := SUBSTR(cContrato, 1, Len(cContrato)  )
+		EndIf
+		self:cContrato := "'"+StrTran(cContrato, ";", "','")+"'"
+		aRet := {.T., "SetContrato"}
+	EndIf
+
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTDContr()
+
+	Método Get do Parâmetro lTDContr
+
+@Return cContrato	 	  lTDContr
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetTDContr() Class TJPREFATPARAM
+Return (self:lTDContr)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetContrato(cContrato)
+
+	Método SET do Parâmetro cContrato
+
+@param cContrato	    	Todos os contratos vinculados?
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetTDContr(lTDContr) Class TJPREFATPARAM
+	Local aRet := {.F., "SetTDContr"}
+	If ValType(lTDContr) == "L"
+		self:lTDContr := lTDContr
+		aRet := {.T., "'"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetExceto()
+
+	Método Get do Parâmetro cExceto
+
+@Return cExceto	 	  Lista de excessão de casos, separados por ';'
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetExceto() Class TJPREFATPARAM
+Return (self:cExceto)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetExceto(cExceto)
+
+	Método SET do Parâmetro cExceto
+
+@param cExceto	    		Lista de excessão de casos, separados por ';'
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetExceto(cExceto) Class TJPREFATPARAM
+	Local aRet := {.F., "SetExceto"}
+	If Empty(cExceto) .or. (len(alltrim(cExceto))>=(TamSX3('A1_COD')[1]))
+		If !Empty (cExceto)
+			self:cExceto := "'"+alltrim(StrTran(cExceto, ";", "','"))+"'"
+		EndIf
+		aRet := {.T., "SetExceto"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetEscrit()
+
+	Método Get do Parâmetro cEscrit
+
+@Return cEscrit	 	  Escritório
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetEscrit() Class TJPREFATPARAM
+Return (self:cEscrit)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetTipoDP(cTipoDP)
+
+	Método SET do Parâmetro cTipoDP
+
+@param cEscrit	    		Tipo de Despesa
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetEScrit(cEscrit) Class TJPREFATPARAM
+	Local aRet := {.F., "SetEScrit"}
+	//If Empty( cEscrit ) .OR. ExistCpo( 'NS7', cEscrit ) // Retirado o ExistCpo pois está dando msg na rotina de faturamento
+		self:cEscrit := cEscrit
+		aRet := {.T., "SetEScrit"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTipoDP()
+
+	Método Get do Parâmetro cTipoDP
+
+@Return cTipoDP	 	  Tipo de Despesa
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetTipoDP() Class TJPREFATPARAM
+Return (self:cTipoDP)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetTipoDP(cTipoDP)
+
+	Método SET do Parâmetro cTipoDP
+
+@param cTipoDP	    		Tipo de Despesa
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetTipoDP(cTipoDP) Class TJPREFATPARAM
+	Local aRet := {.F., "SetTipoDP"}
+	If Empty(cTipoDP) .or. (len(alltrim(cTipoDP))>=(TamSX3('NRH_COD')[1]))
+		self:cTipoDP := cTipoDP
+		aRet := {.T., "SetTipoDP"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetChkPend()
+
+	Método Get do Parâmetro lChkPend
+
+@Return lChkPend	 	  Emitir Tudo pendente? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetChkPend() Class TJPREFATPARAM
+Return (self:lChkPend)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetChkPend(lChkPend)
+
+	Método SET do Parâmetro lChkPend
+
+@param lChkPend	    		Emitir Tudo pendente? .T. / .F.
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetChkPend(lChkPend) Class TJPREFATPARAM
+	Local aRet := {.F., "SetChkPend"}
+	If ValType(lChkPend) == "L"
+		self:lChkPend := lChkPend
+		aRet := {.T., "SetChkPend"}
+	EndIf
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTipoHon()
+
+	Método Get do Parâmetro cTipoHon
+
+@Return cTipoHon	 	  Tipo de Honorários
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetTipoHon() Class TJPREFATPARAM
+Return (self:cTipoHon)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetTipoHon(cTipoHon)
+
+	Método SET do Parâmetro cTipoHon
+
+@param cTipoHon	    	Tipo de Honorários
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetTipoHon(cTipoHon) Class TJPREFATPARAM
+	Local aRet := {.F., "SetSituac"}
+	//If Empty(cTipoHon) .Or. ExistCpo( 'NRA', cTipoHon )
+		self:cTipoHon := cTipoHon
+		aRet := {.T., "SetSituac"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetSituac(
+
+	Método Get do Parâmetro cSituac
+
+@Return cSituac	 	  Situação que será emitida a pré
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetSituac() Class TJPREFATPARAM
+Return (self:cSituac)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetSituac(cSituac)
+
+	Método SET do Parâmetro cSituac
+
+@param cSituac	    	Situação que será emitida a pré
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetSituac(cpSituac) Class TJPREFATPARAM
+Local aRet := {.F., "SetSituac"}
+Local cSituac := cpSituac
+
+	If ValType(cSituac) == "N"
+		cSituac := Strzero(cSituac,1)
+	EndIf
+
+	If Empty(cSituac) .Or. cSituac $ '123456'
+		self:cSituac := cSituac
+		aRet := {.T., "SetSituac"}
+	EndIf
+
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTipRel()
+
+	Método Get do Parâmetro cTipoRel
+
+@Return cTipoRel	 	  Tipo do relatório que será emitida a pré
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetTipRel() Class TJPREFATPARAM
+Return (self:cTipoRel)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc}  SetTipRel(cTipoRel)
+
+	Método SET do Parâmetro cTipoRel
+
+@param cTipoRel	    	Tipo do relatório que será emitida a pré
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetTipRel(cTipoRel) Class TJPREFATPARAM
+	Local aRet := {.F., "SetTipRel"}
+	//If ExistCpo( 'NRJ',(cTipoRel))  // Retirado o ExistCpo pois está dando msg na rotina de faturamento
+		self:cTipoRel := cTipoRel
+		aRet := {.T., "SetTipRel"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetChkApaga()
+
+	Método Get do Parâmetro lChkApaga
+
+@Return lChkApaga	 	  Apagar / Substituir Pré-Faturas existentes? .T. / .F.
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetChkApaga() Class TJPREFATPARAM
+Return (self:lChkApaga)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetChkApaga(lChkApaga)
+
+	Método SET do Parâmetro lChkApaga
+
+@param lChkApaga	    Apagar / Substituir Pré-Faturas existentes? .T. / .F.
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetChkApaga(lChkApaga) Class TJPREFATPARAM
+	Local aRet := {.F., "SetChkApaga"}
+	If ValType(lChkApaga) == "L"
+		self:lChkApaga := lChkApaga
+		aRet := {.T., "SetChkApaga"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTpExec()
+
+	Método Get do Parâmetro cTpExec
+
+@param cTpExec	 	  Tipo de execução da rotina de faturamento:
+						1 - Emissão de Pré-Fatura
+						2 - Reemissão Pré-fatura
+						3 - Emissão de Minuta Pré
+						4 - Emissão de Minuta Fatura
+						5 - Emissão de Fatura
+						6 - Reemissão de Fatura
+						**7 - Emissão de Relatório de Conferência (não existe isso)
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetTpExec() Class TJPREFATPARAM
+Return (self:cTpExec)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetTpExec(cTpExec)
+
+	Método SET do Parâmetro cTpExec
+
+@param 	cTpExec		  	Tipo de execução da rotina de faturamento:
+						1 - Emissão de Pré-Fatura
+						2 - Reemissão Pré-fatura
+						3 - Emissão de Minuta Pré
+						4 - Emissão de Minuta Fatura
+						5 - Emissão de Fatura
+						6 - Reemissão da Pré ao Cancelar a Fatura
+						MS - Minuta Sócio
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetTpExec(cTpExec) Class TJPREFATPARAM
+	Local aRet := {.F., "SetTpExec"}
+	If Empty(cTpExec) .Or. Pertence('1|2|3|4|5|6|7|MS',cTpExec)
+		self:cTpExec := cTpExec
+		aRet := {.T., "SetTpExec"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetDEmi()
+
+	Método Get do Parâmetro dDAtual
+
+@Return dDAtual	 	  Data da emissão
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetDEmi() Class TJPREFATPARAM
+Return (self:dDAtual)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetDEmi(dDAtual)
+
+	Método SET do Parâmetro dDAtual
+
+@param 	dDAtual		  	Data da emissão
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetDEmi(dDAtual) Class TJPREFATPARAM
+	Local aRet := {.F., "SetDEmi"}
+	If ValType(dDAtual) == "D"
+		self:dDAtual := dDAtual
+		aRet := {.T., "SetDEmi"}
+	EndIf
+	If Empty(dDAtual)
+		self:dDAtual := Date()
+		aRet := {.T., "SetDEmi"}
+	EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTipoFat()
+
+Método Get do Parâmetro cTipoFat
+
+@Return cTipoFat	 	  1 - Fatura / 2 - Minuta de Fatura / 3 - Minuta de Pré-fatura
+
+@author Luciano Pereira dos Santos
+@since 01/12/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetcTipoFat() Class TJPREFATPARAM
+Return (self:cTipoFat)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetTipoFat(cTipoFat)
+
+Método SET do Parâmetro cTipoFat
+
+@param cTipoFat	    		1 - Fatura / 2 - Minuta de Fatura / 3 - Minuta de Pré-fatura
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+
+@author Luciano Pereira dos Santos
+@since 01/12/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetcTipoFat(cTipoFat) Class TJPREFATPARAM
+	Local aRet := {.F., "SetTipoFat"}
+	If Empty(cTipoFat) .or. (cTipoFat $ "1|2|3|4" )
+		self:cTipoFat := cTipoFat
+		aRet := {.T., "SetTipoFat"}
+	EndIf
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetPreFat()
+
+	Método Get do Parâmetro cPreFat
+
+@Return cPreFat	 	  Número da pré-fatura (para reemissão)
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetPreFat() Class TJPREFATPARAM
+Return (self:cPreFat)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetPreFat(cPreFat)
+
+	Método SET do Parâmetro cPreFat
+
+@param 	cPreFat		  	Número da pré-fatura (para reemissão)
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetPreFat(cPreFat) Class TJPREFATPARAM
+	Local aRet := {.F., "SetPreFat"}
+	//If Empty(cPreFat) .Or. ExistCpo( 'NX0',cPreFat)
+		self:cPreFat := cPreFat
+		aRet := {.T., "SetPreFat"}
+	//EndIf
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetPreFat()
+
+	Método Get do Parâmetro cCodFilaImp
+
+@Return cPreFat	 	  Código da Fila de emissão (para Emissão de Fatura ou minuta)
+@author David G. Fernandes
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetCFilaImpr() Class TJPREFATPARAM
+Return (self:cCodFilaImp)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetPreFat(cPreFat)
+
+	Método SET do Parâmetro cCodFilaImp
+
+@param 	cPreFat		  	Código da Fila de emissão (para Emissão de Fatura ou minuta)
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetCFilaImpr(cCodFilaImp) Class TJPREFATPARAM
+	Local aRet := {.F., "SetPreFat"}
+	//If Empty(cPreFat) .Or. ExistCpo( 'NX0',cPreFat)
+		self:cCodFilaImp := cCodFilaImp
+		aRet := {.T., "SetPreFat"}
+	//EndIf
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetCodFatur()
+
+	Método SET do Parâmetro cFatura
+
+@param 	cFatura		  	Código da Fatura que será
+						utilizada como base para reemitir a pré-fatura
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetCodFatur() Class TJPREFATPARAM
+Return (self:cFatura)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetCodFatur(cFatura)
+
+	Método SET do Parâmetro cFatura
+
+@param 	cFatura		  	Código da Fatura que será
+						utilizada como base para reemitir a pré-fatura
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetCodFatur(cFatura) Class TJPREFATPARAM
+	Local aRet := {.F., "SetCodFatur"}
+
+	self:cFatura := cFatura
+	aRet := {.T., "SetCodFatur"}
+
+Return (aRet)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetCodEscr()
+
+	Método Get do Parâmetro cEscr
+
+@param 	cEscr		  	Código do Escritório da Fatura que será
+						utilizada como base para reemitir a pré-fatura
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetCodEscr() Class TJPREFATPARAM
+Return (self:cEscr)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetCodEscr(cEscr)
+
+	Método SET do Parâmetro cEscr
+
+@param 	cEscr		  	Código do Escritório da Fatura que será
+						utilizada como base para reemitir a pré-fatura
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetCodEscr(cEscr) Class TJPREFATPARAM
+	Local aRet := {.F., "SetCodEscr"}
+
+	self:cEscr := cEscr
+	aRet := {.T., "SetCodEscr"}
+
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetaParams()
+
+@author Felipe Bonvicini Conti
+@since 12/09/11
+/*/
+//-------------------------------------------------------------------
+Method GetParams() Class TJPREFATPARAM
+Return self:aParams
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetParams(aParams)
+
+@author Felipe Bonvicini Conti
+@since 12/09/11
+/*/
+//-------------------------------------------------------------------
+Method SetParams(aParams) Class TJPREFATPARAM
+Local aRet := {.T., "SetParams"}
+
+	If ValType(aParams) == "A"
+		self:aParams := aParams
+	Else
+		aRet := {.F., "SetParams"}
+	EndIf
+
+Return aRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetFatSub()
+
+Método GET do Parâmetro cFatSub
+
+@param 	cFatSub		  	Código da Fatura Substituida
+
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+
+@author Luciano Pereira dos Santos
+@since 04/05/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetFatSub() Class TJPREFATPARAM
+Return (self:cFatSub)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetFatSub(cFatSub)
+
+	Método SET do Parâmetro cFatura
+
+@param 	cFatSub		  	Código da Fatura Substituida
+
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+
+@author Luciano Pereira dos Santos
+@since 04/05/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetFatSub(cFatSub) Class TJPREFATPARAM
+	Local aRet := {.F., "SetFatSub"}
+
+	self:cFatSub := cFatSub
+	aRet := {.T., "SetFatSub"}
+
+Return (aRet)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetCodEscr()
+
+	Método Get do Parâmetro cEscr
+
+@param 	cEscSub		  	Código do Escritório da Fatura Substituida
+
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+
+@author Luciano Pereira dos Santos
+@since 04/05/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetEscSub() Class TJPREFATPARAM
+Return (self:cEscSub)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetEscSub(cEscSub)
+
+	Método SET do Parâmetro cEscr
+
+@param 	cEscSub		  	Código do Escritório da Fatura que será
+						utilizada como base para reemitir a pré-fatura
+@Return aRet	 	  	Parâmetro setado com sucesso? .T. / .F.
+
+@author Luciano Pereira dos Santos
+@since 04/05/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetEscSub(cEscSub) Class TJPREFATPARAM
+	Local aRet := {.F., "SetEscSub"}
+
+	self:cEscSub := cEscSub
+	aRet := {.T., "SetEscSub"}
+
+Return (aRet)
+
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ValidInf()
+
+	Método de validação dos parâmetros
+
+@Return aRet	 	 Validação OK? .T. / .F.
+@author Luciano Pereira
+@since 13/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+//Confirmar com a TudoOk da Jura201
+Method ValidInf() Class TJPREFATPARAM
+	Local aRet := {.T., "ValidInf"}
+
+	If aRet[1] .AND. ((Self:GetFltrHH()).Or.(Self:GetFltrTH()).Or.(Self:GetFltrDH()).Or.(Self:GetFltrHO())) .and. (Self:GetFltrFA())
+		//MsgStop(STR0001)  //"Não é possivel gerar pré-fatura adicional com outros tipos de lançamentos!"
+		aRet := {.F., "ValidInf - " + STR0001}
+	EndIf
+
+	/*
+	If aRet[1] .AND. Empty(self:GetCasos()) .and. Empty(Self:GetContrato())
+		MsgStop(STR0002)  //"Informe o código do caso ou contrato!"
+	    aRet := {.F., "ValidInf - " + STR0002}
+	EndIf
+
+	If aRet[1] .AND. !Empty(self:GetCasos()) .and. !Empty(Self:GetContrato())
+		MsgStop(STR0002)  //"Informe o código do caso ou contrato!"
+		aRet := {.F., "ValidInf - " + STR0002}
+	EndIf
+	*/
+	If  aRet[1] .AND. !Empty(Self:GetLoja()) .and. Empty(self:GetCliente())
+		MsgStop(STR0003)  //"Informe o código do cliente!"
+		aRet := {.F., "ValidInf - " + STR0003}
+	EndIf
+
+	If  aRet[1] .AND. !Empty(self:GetCliente()) .and. Empty(Self:GetLoja())
+		MsgStop(STR0004)  //"Informe o código da loja!"
+		aRet := {.F., "ValidInf - " + STR0004}
+	EndIF
+
+	If aRet[1] .AND. (SuperGetMV("MV_JCASO1",, "1") == "1") .and. Empty(self:GetCasos()) .and. Empty(Self:GetLoja())
+		MsgStop(STR0005)  //"Informe o código do cliente e loja!"
+		aRet := {.F., "ValidInf - " + STR0005}
+	EndIf
+
+
+
+	If aRet[1] .AND. !Empty(self:GetExceto()) .and. !Empty(self:GetCliente()) .and. !Empty(Self:GetLoja())
+		MsgStop(STR0010)  //"Não é possivel usar ao mesmo tempo os filtros de cliente e exceção de cliente!"
+		aRet := {.F., "ValidInf - " + STR0010}
+	EndIf
+
+
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} EventInsert()
+Método de inserção de evento.
+
+@Return aRet	 	 Validação OK? .T. / .F.
+@author Felipe Bonvicini Conti
+@since 06/11/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method EventInsert(nEventID, cpMsg, nLevel) Class TJPREFATPARAM
+Local aRet     := {.T., "EventInsert"}
+Local cChannel := FW_EV_CHANEL_ENVIRONMENT
+Local cCateg   := FW_EV_CATEGORY_MODULES
+Local cEventID := ""
+Local cTitle   := ""
+Local cMessage := ""
+Local lPublic  := .F.
+
+Default nEventID := 1
+Default cpMsg    := ""
+Default nLevel   := 1 // 1 = FW_EV_LEVEL_INFO // 2 = FW_EV_LEVEL_WARNING // 3 = FW_EV_LEVEL_ERROR
+
+	cEventID := IIF(nEventID == 1, "054", "055")
+	cTitle   := IIF(cEventID == "054", STR0012, STR0013) //"Emissão de Pré-Fatura" e "Emissão de fatura"
+
+	If Empty(cpMsg)
+		cMessage := STR0014 //"Processando"
+	Else
+		cMessage := cpMsg
+	endIf
+
+	EventInsert( cChannel, cCateg, cEventID, nLevel, Self:GetMarkEsc(), cTitle, cMessage, lPublic )
+
+Return aRet
+
+
+Method SetIsThread(lIsThread) Class TJPREFATPARAM
+Return ::lIsThread := lIsThread
+
+Method IsThread() Class TJPREFATPARAM
+Return ::lIsThread
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} RandMark()
+Gera uma marca aleatória por meio da função Randomize()
+
+@Param	nMarkTam	Tamanho da marca
+
+@Retun	cMark		Marca gerada por número aleatório
+
+@author Luciano Pereira dos Santos
+@since 23/11/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static function RandMark(nMarkTam)
+Local cMark 	 := ""
+Local ni		 := 0
+Default nMarkTam := 2
+
+For ni := 1 to nMarkTam
+	If (Randomize(0,100)%2 == 0)
+		cMark := cMark + chr(Randomize(97,123))
+	Else
+		cMark := cMark + chr(Randomize(48,58) )
+	EndIf
+Next ni
+
+Return cMark
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} AddLog()
+Metodo para alimentar o Log da emissao da Pre/Fatura
+
+@Param	cNewMsg		Mensagem a ser adicionada ao log
+
+@Retun	lRet		Mensagem adicionada? T/F
+
+@author Daniel Magalhaes
+@since 12/12/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method AddLog(cNewMsg) Class TJPREFATPARAM
+Local lRet := .F.
+
+If ValType(cNewMsg) == "C"
+
+	AAdd(self:aMsgs,cNewMsg)
+	lRet := .T.
+
+EndIf
+
+Return lRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetLog()
+Metodo para recuperar o array com o Log da emissao da Pre/Fatura
+
+@Param	nil
+
+@Retun	aRet	Array com as mensagens de log gravadas
+
+@author Daniel Magalhaes
+@since 12/12/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetLog() Class TJPREFATPARAM
+Local aRet := {}
+
+aRet := self:aMsgs
+
+Return aRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetLog()
+Metodo para apresentar uma tela apresentando o conteudo do log
+
+@Param	nil
+
+@Retun	lRet	Existem itens no log? T/F
+
+@author Daniel Magalhaes
+@since 12/12/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method ShowLog() Class TJPREFATPARAM
+Local lRet     := .F.
+Local aPages   := {}
+Local cPageTmp := ""
+Local nIdx     := 0
+
+lRet := Len(self:aMsgs) > 0
+
+If lRet
+
+	For nIdx := 1 To Len(self:aMsgs)
+		If Len(cPageTmp) + Len(self:aMsgs[nIdx]) > 1048575 //tamanho maximo de string alocado pelo Protheus
+			AAdd(aPages,cPageTmp)
+			cPageTmp := self:aMsgs[nIdx]
+		Else
+			cPageTmp += If(Len(cPageTmp) > 0, CRLF, "") + self:aMsgs[nIdx]
+		EndIf
+
+	Next nIdx
+
+	If Len(cPageTmp) > 0
+		AAdd(aPages,cPageTmp)
+		cPageTmp := ""
+	EndIf
+
+	PreFtMsgDlg("Log da emissão",aPages)
+
+EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetQueryPre() Class TJPREFATPARAM
+Metodo para montar a query da emissão de préfatura
+
+@Param	nil
+
+@Retun	cRet	Query
+
+@author Felipe Bonvicini Conti
+@since 22/12/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetQueryPre() Class TJPREFATPARAM
+	::cQueryPre := ""
+
+	If self:GetFltrHH() //.OR. self:GetFltrHO()
+		::cQueryPre := JA201ATS(self)
+	EndIF
+
+	If self:GetFltrTH() .OR. self:GetFltrTO()
+		If !Empty(::cQueryPre)
+			::cQueryPre := ::cQueryPre + " UNION ALL " + CRLF
+		EndIf
+		::cQueryPre := ::cQueryPre + JA201ALT(self)
+
+	EndIF
+	If self:GetFltrDH() .OR. self:GetFltrDO()
+		If !Empty(::cQueryPre)
+			::cQueryPre := ::cQueryPre + " UNION ALL " + CRLF
+		EndIf
+		::cQueryPre := ::cQueryPre + JA201ADP(self)
+	EndIF
+
+	//If self:GetFltrHH()  .OR. self:GetFltrHO() .OR. self:GetFltrDH() .OR. self:GetFltrDO() .OR. self:GetFltrTH() .OR.  self:GetFltrTO()
+	If self:GetFltrHO()
+		If !Empty(::cQueryPre)
+			::cQueryPre := ::cQueryPre + " UNION ALL " + CRLF
+		EndIf
+		::cQueryPre := ::cQueryPre + JA201AFX(self)
+	EndIF
+	If self:GetFltrFA()
+		If !Empty(::cQueryPre)
+			::cQueryPre := ::cQueryPre + " UNION ALL " + CRLF
+		EndIf
+		::cQueryPre := ::cQueryPre + JA201AFA(self)
+	EndIF
+Return ::cQueryPre
+
+Method GetCONTRS() Class TJPREFATPARAM
+Local aSQL  := {}
+Local nI    := 0
+Local nQtd  := 0
+Local aAUX  := aClone(Self:aContratos)
+
+	If Empty(aAUX)
+
+		aSQL := JurSQL(::GetQueryPre(), {"NT0_COD"})
+		If !Empty(aSQL)
+
+			nQtd := Len(aSQL)
+			For nI := 1 to nQtd
+				If aScan(aAUX, aSQL[nI][1]) == 0
+					aAdd(aAUX, aSQL[nI][1])
+				EndIf
+			Next
+
+			Self:aContratos := aClone(aAUX)
+
+	  EndIf
+
+  EndIf
+
+Return Self:aContratos
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} LockContratos() Class TJPREFATPARAM
+Metodo para bloquear os contratos da emissão para que mais ninguem emita ao mesmo tempo.
+
+@author Felipe Bonvicini Conti
+@since 23/12/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method LockContratos() Class TJPREFATPARAM
+Local lRet  := .T.
+Local nI    := 0
+Local nQtd  := 0
+
+	If !Empty(Self:GetCONTRS())
+
+		nQtd := Len(Self:aContratos)
+		For nI := 1 to nQtd
+			lRet := LockName(Self:aContratos[nI], Self)
+			If !lRet
+				Exit
+			EndIf
+		Next
+
+		If !lRet
+
+			nQtd := Len(Self:aContratos)
+			For nI := 1 to nQtd
+				UnLockName(Self:aContratos[nI], Self)
+			Next
+
+		EndIf
+
+	Else
+		lRet := .F.
+	EndIf
+
+Return {lRet, Self:aContratos}
+
+Method UnLockContratos() Class TJPREFATPARAM
+Local lRet  := .T.
+Local nQtd  := 0, nI := 0
+
+	if !Empty(Self:aContratos)
+		nQtd := Len(Self:aContratos)
+		For nI := 1 to nQtd
+
+			lRet := UnLockName(Self:aContratos[nI], self)
+			If !lRet
+				Exit
+			EndIf
+
+		Next
+	EndIf
+
+Return lRet
+
+Method SetNameFunction(cNameFunction) Class TJPREFATPARAM
+Local aRet := {.F., "SetNameFunction"}
+
+	self:cNameFunction := cNameFunction
+	aRet := {.T., "SetNameFunction"}
+
+Return (aRet)
+
+Method GetNameFunction() Class TJPREFATPARAM
+Return IIF(empty(::cNameFunction), "Emissão", ::cNameFunction)
+
+Method PtInternal(cTexto) Class TJPREFATPARAM
+Local lRet := .F.
+
+Default cTexto := "Working"
+
+	If ::IsThread()
+		PtInternal(1, ::GetNameFunction()+": "+cTexto)
+		lRet := .T.
+	EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetMarkInvert()
+
+	Método Get do Parâmetro lMarkInvert
+
+@author Felipe Bonvicini Conti
+@since 18/04/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetMarkInvert()  Class TJPREFATPARAM
+Return (self:lMarkInvert)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetMarkInvert(cCdUser)
+
+	Método SET do Parâmetro lMarkInvert
+
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author Felipe Bonvicini Conti
+@since 18/04/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetMarkInvert(lpMarkInvert)  Class TJPREFATPARAM
+Local aRet := {.F.,"SetMarkInvert"}
+	self:lMarkInvert := lpMarkInvert
+	aRet := {.T.,"SetMarkInvert"}
+Return (aRet)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetConsist()
+
+	Método Get do Parâmetro lConsist
+
+@author David G. Fernandes
+@since 18/04/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetConsist()  Class TJPREFATPARAM
+Return (self:lConsist)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetConsist(lConsist)
+
+	Método SET do Parâmetro lConsist
+
+@Return aRet	 	  		Parâmetro setado com sucesso? .T. / .F.
+@author David G. Fernandes
+@since 18/04/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetConsist(lConsist)  Class TJPREFATPARAM
+Local aRet := {.F.,"SetConsist"}
+	self:lConsist := lConsist
+	aRet := {.T.,"SetConsist"}
+Return (aRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetMsgErro()
+
+	Método Get para as mesnagens de erro em CH
+
+@author David G. Fernandes
+@since 18/04/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetMsgErro(cCodErro)  Class TJPREFATPARAM
+Local cMsgErro
+
+	Do case
+		Case cCodErro == "STR0015" // "Erro ao recuperar informações dos Time Sheets para o caso"
+			cMsgErro := STR0015
+		Case cCodErro == "STR0016" // "Erro ao recuperar informações das Despesas para o caso"
+			cMsgErro := STR0016
+		Case cCodErro == "STR0017" // "Erro ao recuperar informações de Serviços Tabelados para o caso"
+			cMsgErro := STR0017
+		Case cCodErro == "STR0019" // "Valor de Time-Sheets não pode ser negativo na fatura"
+			cMsgErro := STR0019
+		Case cCodErro == "STR0020" // "Valor de Despesas não pode ser negativo na fatura"
+			cMsgErro := STR0020
+		Case cCodErro == "STR0021" // "Valor de Serviços Tabelados não pode ser negativo na fatura"
+			cMsgErro := STR0021
+		Case cCodErro == ""
+			cMsgErro :=  STR0018 // Cód Erro não cadastrado
+
+		OtherWise
+			cMsgErro :=  "Cód Erro não cadastrado"
+	EndCase
+
+
+Return (cMsgErro)
+
+Static Function LockName(cContrato, oObj)
+Local lRet  := .T.
+
+	If oObj:GetFltrHH()
+		lRet := LockByName("SIGAPFS_CONTR_"+cContrato+"_TIMESHEET", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+	If lRet .And. oObj:GetFltrHO()
+		lRet := LockByName("SIGAPFS_CONTR_"+cContrato+"_TIMESHEET_PARCELA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+	If lRet .And. oObj:GetFltrDH()
+		lRet := LockByName("SIGAPFS_CONTR_"+cContrato+"_DESPESA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+	If lRet .And. oObj:GetFltrDO()
+		lRet := LockByName("SIGAPFS_CONTR_"+cContrato+"_DESPESA_PARCELA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+	If lRet .And. oObj:GetFltrTH()
+		lRet := LockByName("SIGAPFS_CONTR_"+cContrato+"_TABELADO", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+	If lRet .And. oObj:GetFltrTO()
+		lRet := LockByName("SIGAPFS_CONTR_"+cContrato+"_TABELADO_PARCELA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+	If lRet .And. oObj:GetFltrFA()
+		lRet := LockByName("SIGAPFS_CONTR_"+cContrato+"_FATADICIONAL", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+Return lRet
+
+Static Function UnLockName(cContrato, oObj)
+Local lRet  := .T.
+
+	If oObj:GetFltrHH()
+		lRet := UnLockByName("SIGAPFS_CONTR_"+cContrato+"_TIMESHEET", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+	If lRet .And. oObj:GetFltrHO()
+		lRet := UnLockByName("SIGAPFS_CONTR_"+cContrato+"_TIMESHEET_PARCELA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+	If lRet .And. oObj:GetFltrDH()
+		lRet := UnLockByName("SIGAPFS_CONTR_"+cContrato+"_DESPESA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+	If lRet .And. oObj:GetFltrDO()
+		lRet := UnLockByName("SIGAPFS_CONTR_"+cContrato+"_DESPESA_PARCELA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+	If lRet .And. oObj:GetFltrTH()
+		lRet := UnLockByName("SIGAPFS_CONTR_"+cContrato+"_TABELADO", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+	If lRet .And. oObj:GetFltrTO()
+		lRet := UnLockByName("SIGAPFS_CONTR_"+cContrato+"_TABELADO_PARCELA", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+	If lRet .And. oObj:GetFltrFA()
+		lRet := UnLockByName("SIGAPFS_CONTR_"+cContrato+"_FATADICIONAL", .T., .T., /*lMayIUseDisk*/)
+	EndIf
+
+Return lRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetTsZero()
+
+Método Get do Parâmetro lTsZero
+
+@Param  nTsZero Se 0 - Retorna lTsZero
+				Se 1 - Retorna os joins do filtro
+				Se 2 - Retorna as clausulas where do filtro
+				Se 3 - Retorna os relacionamentos para calculo do TS - NOT EXISTS
+
+@Return xValor  Ver paramentro nTsZero
+
+@author Luciano Pereira dos Santos
+@since 28/10/15
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetTsZero(nTsZero)  Class TJPREFATPARAM
+Local xValor    := self:lTsZero
+Local cQueryTS  := ''
+
+Default nTsZero := 0
+
+Do Case
+	Case nTsZero == 0
+		xValor := self:lTsZero
+
+	Case nTsZero == 1
+		cQueryTS :=   " LEFT JOIN " + RetSqlName("NUU") + " NUU ON (NUU.NUU_FILIAL = '" + xFilial("NUU") + "' AND "+CRLF //histórico do caso
+		cQueryTS +=                                                   " NUU.NUU_CCLIEN = NUE.NUE_CCLIEN AND "+CRLF
+		cQueryTS +=                                                   " NUU.NUU_CLOJA = NUE.NUE_CLOJA AND "+CRLF
+		cQueryTS +=                                                   " NUU.NUU_CCASO = NUE.NUE_CCASO AND "+CRLF
+		cQueryTS +=                                                   " ((NUE.NUE_ANOMES >= NUU.NUU_AMINI AND NUU.NUU_AMFIM = '"+Space(TamSx3('NUU_AMFIM')[1])+"') OR "+CRLF
+		cQueryTS +=                                                   " (NUE.NUE_ANOMES BETWEEN NUU.NUU_AMINI AND NUU.NUU_AMFIM)) AND "+CRLF
+		cQueryTS +=                                                   " NUU.D_E_L_E_T_ = ' ') "+CRLF
+
+		cQueryTS +=   " LEFT JOIN " + RetSqlName("NTV") + " NTV ON (NTV.NTV_FILIAL = '" + xFilial("NTV") + "' AND "+CRLF //histórico da tabela de honorários
+		cQueryTS +=                                                  " NTV.NTV_CTAB = NUU.NUU_CTABH AND "+CRLF
+		cQueryTS +=                                                  " ((NUE.NUE_ANOMES >= NTV.NTV_AMINI AND NTV.NTV_AMFIM = '"+Space(TamSx3('NTV_AMFIM')[1])+"') OR "+CRLF
+		cQueryTS +=                                                  " (NUE.NUE_ANOMES BETWEEN NTV.NTV_AMINI AND NTV.NTV_AMFIM)) AND "+CRLF
+		cQueryTS +=                                                   " NTV.D_E_L_E_T_ = ' ') "+CRLF
+
+		cQueryTS +=   " LEFT JOIN " + RetSqlName("NUS") + " NUS ON (NUS.NUS_FILIAL = '" + xFilial("NUS") + "' AND "+CRLF //histórico do participante
+		cQueryTS +=                                                  " ((NUE.NUE_ANOMES >= NUS.NUS_AMINI AND NUS.NUS_AMFIM = '"+Space(TamSx3('NUS_AMFIM')[1])+"') OR "+CRLF
+		cQueryTS +=                                                  " (NUE.NUE_ANOMES BETWEEN NUS.NUS_AMINI AND NUS.NUS_AMFIM)) AND "+CRLF
+		cQueryTS +=                                                  " NUS.NUS_CPART = NUE.NUE_CPART2 AND "+CRLF
+		cQueryTS +=                                                  " NUS.D_E_L_E_T_ = ' ') "+CRLF
+
+		cQueryTS +=   " LEFT JOIN " + RetSqlName("NTU") + " NTU ON (NTU.NTU_FILIAL = '" + xFilial("NTU") + "' AND "+CRLF //histórico de honorários por categoria
+		cQueryTS +=                                                  " NTU.NTU_CCAT = NUS.NUS_CCAT AND "+CRLF
+		cQueryTS +=                                                  " NTU.NTU_CTAB = NTV.NTV_CTAB AND "+CRLF
+		cQueryTS +=                                                  " NTU.NTU_CHIST = NTV.NTV_COD AND "+CRLF
+		cQueryTS +=                                                  " NTU.D_E_L_E_T_ = ' ') "+CRLF
+
+		cQueryTS +=   " LEFT JOIN " + RetSqlName("NV0") + " NV0 ON (NV0.NV0_FILIAL = '" + xFilial("NV0") + "' AND "+CRLF //histórico de execessão da tabela de honorários Participante (não obrigatório)
+		cQueryTS +=                                                  " NV0.NV0_CCLIEN = NUE.NUE_CCLIEN AND "+CRLF
+		cQueryTS +=                                                  " NV0.NV0_CLOJA = NUE.NUE_CLOJA AND "+CRLF
+		cQueryTS +=                                                  " NV0.NV0_CCASO = NUE.NUE_CCASO AND "+CRLF
+		cQueryTS +=                                                  " NV0.NV0_CPART = NUE.NUE_CPART2 AND "+CRLF
+		cQueryTS +=                                                  " ((NV0.NV0_AMINI <= NUE.NUE_ANOMES AND NV0.NV0_AMFIM = '"+Space(TamSx3('NV0_AMFIM')[1])+"') OR "+CRLF
+		cQueryTS +=                                                  " (NV0.NV0_AMINI <= NUE.NUE_ANOMES AND NV0.NV0_AMFIM >= NUE.NUE_ANOMES)) AND "+CRLF
+		cQueryTS +=                                                  " NV0.D_E_L_E_T_ = ' ') "+CRLF
+
+		cQueryTS +=   " LEFT JOIN " + RetSqlName("NUW") + " NUW ON (NUW.NUW_FILIAL = '" + xFilial("NUW") + "' AND "+CRLF //histórico de execessão da tabela de honorários Categoria (não obrigatório)
+		cQueryTS +=                                                  " NUW.NUW_CCLIEN = NUE.NUE_CCLIEN AND "+CRLF
+		cQueryTS +=                                                  " NUW.NUW_CLOJA = NUE.NUE_CLOJA AND "+CRLF
+		cQueryTS +=                                                  " NUW.NUW_CCASO = NUE.NUE_CCASO AND "+CRLF
+		cQueryTS +=                                                  " ((NUW.NUW_AMINI <= NUE.NUE_ANOMES AND NUW.NUW_AMFIM = '"+Space(TamSx3('NV0_AMFIM')[1])+"') OR "+CRLF
+		cQueryTS +=                                                  " (NUW.NUW_AMINI <= NUE.NUE_ANOMES AND NUW.NUW_AMFIM >= NUE.NUE_ANOMES)) AND "+CRLF
+		cQueryTS +=                                                  " NUW.D_E_L_E_T_ = ' ') "+CRLF
+		xValor   := cQueryTS
+
+	Case nTsZero == 2
+		cQueryTS :=   " AND (Isnull(NUU.R_E_C_N_O_, 0) = 0 "+CRLF //histórico do caso
+		cQueryTS +=         " OR Isnull(NTV.R_E_C_N_O_, 0) = 0  "+CRLF //histórico da tabela de honorários
+		cQueryTS +=         " OR (Isnull(NTU.R_E_C_N_O_, 0) = 0 AND Isnull(NUW.R_E_C_N_O_, 0) = 0 ) "+CRLF //histórico de honorários por categoria / execessão
+		cQueryTS +=         " OR (Isnull(NUS.R_E_C_N_O_, 0) = 0 AND Isnull(NV0.R_E_C_N_O_, 0) = 0 ) "+CRLF //histórico do participante / execessão
+		cQueryTS +=        ")" +CRLF
+		xValor   := cQueryTS
+	
+	Case nTsZero == 3
+		cQueryTS :=   " AND NOT EXISTS ( "+CRLF //histórico do caso
+		cQueryTS +=                   " SELECT NUU.R_E_C_N_O_ "+CRLF // VERIFICA SE ESTÁ APTO PARA O CALCULO COM BASE NA TABELA DE HONORÁRIOS 
+		cQueryTS +=                     " FROM " + RetSqlName("NUU") + " NUU "+CRLF // HISTÓRICO DO CASO
+		cQueryTS +=										   " INNER JOIN " + RetSqlName("NTV") + " NTV "+CRLF // HISTÓRICO DA TABELA DE HONORÁRIOS
+		cQueryTS +=                       " ON NTV.NTV_FILIAL = '" + xFilial("NTV") + "' "+CRLF
+		cQueryTS +=                      " AND NTV.NTV_CTAB = NUU.NUU_CTABH "+CRLF 
+		cQueryTS +=                      " AND ((NUE.NUE_ANOMES >= NTV.NTV_AMINI AND NTV.NTV_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR (NUE.NUE_ANOMES BETWEEN NTV.NTV_AMINI AND NTV.NTV_AMFIM)) "+CRLF 
+		cQueryTS +=                      " AND NTV.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                    " INNER JOIN " + RetSqlName("NUS") + " NUS "+CRLF // HISTÓRICO DO PARTICIPANTE
+		cQueryTS +=                       " ON NUS.NUS_FILIAL = '" + xFilial("NUS") + "' "+CRLF
+		cQueryTS +=                      " AND NUE.NUE_CPART2 = NUS.NUS_CPART "+CRLF
+		cQueryTS +=                      " AND ((NUE.NUE_ANOMES >= NUS.NUS_AMINI AND NUS.NUS_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR (NUE.NUE_ANOMES BETWEEN NUS.NUS_AMINI AND NUS.NUS_AMFIM)) "+CRLF
+		cQueryTS +=                      " AND NUS.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                    " INNER JOIN " + RetSqlName("NTU") + " NTU "+CRLF // HISTÓRICO POR CATEGORIA DA TABELA DE HONORÁRIOS
+		cQueryTS +=                       " ON NTU.NTU_FILIAL = '" + xFilial("NTU") + "' "+CRLF
+		cQueryTS +=                      " AND NTU.NTU_CCAT = NUS.NUS_CCAT "+CRLF
+		cQueryTS +=                      " AND NTU.NTU_CTAB = NTV.NTV_CTAB AND NTU.NTU_CHIST = NTV.NTV_COD "+CRLF 
+		cQueryTS +=                      " AND NTU.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                    " WHERE NUU.NUU_FILIAL = '" + xFilial("NUU") + "' "+CRLF 
+		cQueryTS +=                      " AND NUU.NUU_CCLIEN = NUE.NUE_CCLIEN "+CRLF
+		cQueryTS +=                      " AND NUU.NUU_CLOJA = NUE.NUE_CLOJA "+CRLF
+		cQueryTS +=                      " AND NUU.NUU_CCASO = NUE.NUE_CCASO "+CRLF
+		cQueryTS +=                      " AND ((NUE.NUE_ANOMES >= NUU.NUU_AMINI AND NUU.NUU_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR (NUE.NUE_ANOMES BETWEEN NUU.NUU_AMINI AND NUU.NUU_AMFIM)) "+CRLF
+		cQueryTS +=                      " AND NUU.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                    " UNION "+CRLF
+		cQueryTS +=                   " SELECT NUU.R_E_C_N_O_ "+CRLF // VERIFICA SE EXISTE EXCEÇÃO PARA O PARTICIPANTE NA TABELA DE HONORÁRIOS 
+		cQueryTS +=                     " FROM " + RetSqlName("NUU") + " NUU "+CRLF // HISTÓRICO DO CASO
+		cQueryTS +=                    " INNER JOIN " + RetSqlName("NTV") + " NTV "+CRLF // HISTÓRICO DA TABELA DE HONORÁRIOS
+		cQueryTS +=                       " ON NTV.NTV_FILIAL = '" + xFilial("NTV") + "' "+CRLF
+		cQueryTS +=                      " AND NTV.NTV_CTAB = NUU.NUU_CTABH "+CRLF
+		cQueryTS +=                      " AND ((NUE.NUE_ANOMES >= NTV.NTV_AMINI AND NTV.NTV_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR (NUE.NUE_ANOMES BETWEEN NTV.NTV_AMINI AND NTV.NTV_AMFIM)) "+CRLF
+		cQueryTS +=                      " AND NTV.D_E_L_E_T_ = ' '	"+CRLF			           
+		cQueryTS +=                    " INNER JOIN " + RetSqlName("NTT") + " NTT "+CRLF // HISTÓRICO DE EXCEÇÃO POR PARTICIPANTE DA TABELA DE HONORÁRIOS - NÃO OBRIGATÓRIO
+		cQueryTS +=                       " ON NTT.NTT_FILIAL = '" + xFilial("NTT") + "' "+CRLF                     
+		cQueryTS +=                      " AND NTT.NTT_CHIST = NTV.NTV_COD "+CRLF
+		cQueryTS +=                      " AND NTT.NTT_CPART = NUE.NUE_CPART2 "+CRLF
+		cQueryTS +=                      " AND NTT.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                    " WHERE NUU.NUU_FILIAL = '" + xFilial("NUU") + "' "+CRLF 
+		cQueryTS +=                      " AND NUU.NUU_CCLIEN = NUE.NUE_CCLIEN "+CRLF
+		cQueryTS +=                      " AND NUU.NUU_CLOJA = NUE.NUE_CLOJA "+CRLF
+		cQueryTS +=                      " AND NUU.NUU_CCASO = NUE.NUE_CCASO "+CRLF
+		cQueryTS +=                      " AND ((NUE.NUE_ANOMES >= NUU.NUU_AMINI AND NUU.NUU_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR (NUE.NUE_ANOMES BETWEEN NUU.NUU_AMINI AND NUU.NUU_AMFIM)) "+CRLF
+		cQueryTS +=                      " AND NUU.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                    " UNION "+CRLF
+		cQueryTS +=                   " SELECT NUS.R_E_C_N_O_ "+CRLF // VERIFICA SE EXISTE EXCEÇÃO PARA A CATEGORIA NO CASO
+		cQueryTS +=                     " FROM " + RetSqlName("NUS") + " NUS "+CRLF // HISTÓRICO DO PARTICIPANTE
+		cQueryTS +=                    " INNER JOIN " + RetSqlName("NUW") + " NUW "+CRLF // HISTÓRICO DE EXCEÇÃO POR CATEGORIA DA TABELA DE HONORÁRIOS NO CASO - NÃO OBRIGATÓRIO
+		cQueryTS +=                       " ON (NUW.NUW_FILIAL = '" + xFilial("NUW") + "' "+CRLF
+		cQueryTS +=                      " AND NUW.NUW_CCLIEN = NUE.NUE_CCLIEN "+CRLF
+		cQueryTS +=                      " AND NUW.NUW_CLOJA = NUE.NUE_CLOJA "+CRLF
+		cQueryTS +=                      " AND NUW.NUW_CCASO = NUE.NUE_CCASO "+CRLF
+		cQueryTS +=                      " AND NUW.NUW_CCAT = NUS.NUS_CCAT "+CRLF
+		cQueryTS +=                      " AND ((NUW.NUW_AMINI <= NUE.NUE_ANOMES AND NUW.NUW_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR (NUW.NUW_AMINI <= NUE.NUE_ANOMES AND NUW.NUW_AMFIM >= NUE.NUE_ANOMES)) "+CRLF
+		cQueryTS +=                      " AND NUW.D_E_L_E_T_ = ' ') "+CRLF
+		cQueryTS +=                    " WHERE	NUS.NUS_FILIAL = '" + xFilial("NUS") + "' "+CRLF
+		cQueryTS +=                      " AND NUE.NUE_CPART2 = NUS.NUS_CPART "+CRLF
+		cQueryTS +=                      " AND ((NUE.NUE_ANOMES >= NUS.NUS_AMINI AND NUS.NUS_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR (NUE.NUE_ANOMES BETWEEN NUS.NUS_AMINI AND NUS.NUS_AMFIM)) "+CRLF
+		cQueryTS +=                      " AND NUS.D_E_L_E_T_ = ' ' "+CRLF 
+		cQueryTS +=                    " UNION "+CRLF
+		cQueryTS +=                   " SELECT NV0.R_E_C_N_O_ "+CRLF // VERIFICA SE EXISTE EXCEÇÃO PARA O PARTICIPANTE NO CASO
+		cQueryTS +=                     " FROM " + RetSqlName("NV0") + " NV0 "+CRLF // HISTÓRICO DE EXCEÇÃO POR PARTICIPANTE DA TABELA DE HONORÁRIOS NO CASO - NÃO OBRIGATÓRIO
+		cQueryTS +=                    " WHERE NV0.NV0_FILIAL = '" + xFilial("NV0") + "' "+CRLF 
+		cQueryTS +=                      " AND NV0.NV0_CCLIEN = NUE.NUE_CCLIEN "+CRLF
+		cQueryTS +=                      " AND NV0.NV0_CLOJA = NUE.NUE_CLOJA "+CRLF
+		cQueryTS +=                      " AND NV0.NV0_CCASO = NUE.NUE_CCASO "+CRLF
+		cQueryTS +=                      " AND NV0.NV0_CPART = NUE.NUE_CPART2 "+CRLF
+		cQueryTS +=                      " AND ((NUE.NUE_ANOMES >= NV0.NV0_AMINI AND NV0.NV0_AMFIM = '      ') "+CRLF 
+		cQueryTS +=                       " OR  (NUE.NUE_ANOMES >= NV0.NV0_AMINI AND NV0.NV0_AMFIM >= NUE.NUE_ANOMES)) "+CRLF 
+		cQueryTS +=                      " AND NV0.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                  " ) "+CRLF
+		xValor   := cQueryTS
+
+EndCase
+
+Return xValor
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetTsZero(lTsZero)
+
+Método SET do Parâmetro lTsZero para identificar timesheets com problemas de valorização
+
+@Return aRet Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira dos Santos
+@since 28/10/15
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+
+Method SetTsZero(lTsZero)  Class TJPREFATPARAM
+Local aRet := {.F.,"SetTsZero"}
+	self:lTsZero := lTsZero
+	aRet := {.T.,"SetTsZero"}
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SetResomaFt(lResomaFt)
+
+Método SET do Parâmetro lResomaFt que diz se a fatura pode ser resomada por Buttom up
+
+@Return aRet Parâmetro setado com sucesso? .T. / .F.
+@author Luciano Pereira dos Santos
+@since 02/05/16
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method SetResomaFt(lResoma)  Class TJPREFATPARAM
+Local aRet := {.F.,"SetResomaFt"}
+	self:lResomaFt := lResoma
+	aRet := {self:lResomaFt, "SetResomaFt"}
+Return (aRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} GetResomaFt(lResomaFt)
+
+Método GET do Parâmetro lResomaFt que diz se a fatura pode ser resomada por Buttom up
+
+@Return self:lResomaFt
+@author Luciano Pereira dos Santos
+@since 02/05/16
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Method GetResomaFt()  Class TJPREFATPARAM
+Return self:lResomaFt
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} PreFtMsgDlg
+Dialogo para exibicao do historico do processamento
+
+@author Daniel Magalhaes
+@since 10/08/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function PreFtMsgDlg(cTitulo, aMsgPages)
+
+Local oDlgResumo
+Local oFont1
+Local nInd
+Local nYnd
+Local cMensagem		:= ""
+Local cMsgAux		:= ""
+Local cMsgDisplay	:= ""
+Local cNoPage		:= ""
+Local cLastPage		:= ""
+Local nContPedido	:= 0
+Local nPage			:= 1
+Local nLastPage		:= 0
+
+nPage		:= 1
+cMsgDisplay := aMsgPages[nPage]
+nLastPage	:= Len(aMsgPages)
+cLastPage	:= AllTrim(Str(nLastPage))
+cNoPage		:= PadL( AllTrim(Str(nPage)), Len(cLastPage) )
+
+Define MsDialog oDlgResumo Title cTitulo From 7,2 To 26,78 Of oMainWnd
+
+Define FONT oFont1 NAME "Courier New" Bold Size 0,14
+
+oDlgResumo:SetFont(oFont1)
+
+@ 06.5,03 Get cMsgDisplay MEMO HSCROLL READONLY SIZE 295,120 OF oDlgResumo Pixel
+
+Define SButton From 130,140 Type 1 Action (oDlgResumo:End()) Enable Of oDlgResumo Pixel
+
+@ 130,260 Get cNoPage Picture "@9" SIZE 15,10 ON CHANGE (nPage:=VldPage(cNoPage,nLastPage),RefreshMsg(@cMsgDisplay,@cNoPage,aMsgPages[nPage],nPage)) WHEN {|| nLastPage > 1} OF oDlgResumo Pixel
+@ 132,274 Say "/"+cLastPage OF oDlgResumo Pixel
+
+@ 130,175 BUTTON "<<" SIZE 40 ,11 ACTION (nPage-=1,RefreshMsg(@cMsgDisplay,@cNoPage,aMsgPages[nPage],nPage) ) WHEN {|| nPage > 1 } OF oDlgResumo PIXEL
+@ 130,215 BUTTON ">>" SIZE 40 ,11 ACTION (nPage+=1,RefreshMsg(@cMsgDisplay,@cNoPage,aMsgPages[nPage],nPage) ) WHEN {|| nPage < nLastPage } OF oDlgResumo PIXEL
+
+Activate MSdialog oDlgResumo Centered
+oFont1:End()
+
+Return
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} RefreshMsg
+Funcao para atualizar o conteudo campo Memo conforme a pagina
+selecionada
+
+@author Daniel Magalhaes
+@since 10/08/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function RefreshMsg(cCpoMemo,cCpoPage,cNewMsg,nNewPage)
+
+cCpoMemo := ""
+cCpoMemo := cNewMsg
+
+cCpoPage := ""
+cCpoPage := AllTrim(Str(nNewPage))
+
+Return
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} VldPage
+Funcao para validar a pagina recebida por digitacao direta no campo
+
+@author Daniel Magalhaes
+@since 10/08/2011
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function VldPage(cNoPage,nLastPage)
+Local nNewPage		:= 1
+Local nPageInput	:= Val(cNoPage)
+
+If nPageInput < 1
+	nNewPage:= 1
+ElseIf nPageInput > nLastPage
+	nNewPage:= nLastPage
+Else
+	nNewPage:= nPageInput
+EndIf
+
+Return nNewPage
+
+//TIPO EXEC = 1 (EMISSÃO DE PRÉ)
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA201ATS(oParams)
+
+Rotina para filtrar os Time-Sheets que atendam aos parâmetros na
+	emissão da pré-fatura
+
+@author David G. Fernandes
+@since 19/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA201ATS(oParams)
+	//Local aRet := {.T.,"JAFATTS"}
+	Local cQueryTS := ""
+	Local cMvCaso := GETMV("MV_JCASO1",,'1')  //1 – Por Cliente; 2 – Independente de cliente
+	Local lAtivNaoC	:= SuperGetMV( 'MV_JURTS4',, .F. ) //Zera a hora revisada dos TS com atividade não cobrável
+
+	cQueryTS := "SELECT DISTINCT ' ' NVV_COD, "+CRLF
+	cQueryTS +=        " CASE WHEN NW2.NW2_COD IS NULL THEN '' ELSE NW2.NW2_COD END NW2_COD,"+CRLF
+	cQueryTS +=        " NT0.NT0_COD,"+CRLF
+	cQueryTS +=        " NT0.NT0_CRELAT,"+CRLF
+	cQueryTS +=        " NVE.NVE_CCLIEN,"+CRLF
+	cQueryTS +=        " NVE.NVE_LCLIEN,"+CRLF
+	cQueryTS +=        " NVE.NVE_NUMCAS,"+CRLF
+	cQueryTS +=        " '1' TEMTS,"+CRLF
+	cQueryTS +=        " '2' TEMLT,"+CRLF
+	cQueryTS +=        " '2' TEMDP,"+CRLF
+	cQueryTS +=        " '2' TEMFX,"+CRLF
+	cQueryTS +=        " '2' TEMFA,"+CRLF
+	cQueryTS +=        " '2' SEPARA"+CRLF
+	cQueryTS +=     " FROM " + RetSqlName("NT0") + " NT0 (NOLOCK) "+CRLF
+	cQueryTS +=     " LEFT OUTER JOIN " + RetSqlName("NW3") + " NW3 ON (NW3.NW3_FILIAL = '" + xFilial("NW3") + "' AND "+CRLF
+	cQueryTS +=                                                       " NT0.NT0_COD = NW3.NW3_CCONTR AND "+CRLF
+	cQueryTS +=                                                       " NW3.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=     " LEFT OUTER JOIN " + RetSqlName("NW2") + " NW2 ON (NW2.NW2_FILIAL = '" + xFilial("NW2") + "' AND "+CRLF
+	cQueryTS +=                                                       " NW3.NW3_CJCONT = NW2.NW2_COD AND "+CRLF
+	cQueryTS +=                                                       " NW2.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=          " INNER JOIN " + RetSqlName("NRA") + " NRA ON (NRA.NRA_FILIAL = '" + xFilial("NRA") + "' AND "+CRLF
+	cQueryTS +=                                                       " NRA.NRA_COD = NT0.NT0_CTPHON AND "+CRLF
+	cQueryTS +=                                                       " NRA.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=          " INNER JOIN " + RetSqlName("NUT") + " NUT ON (NUT.NUT_FILIAL = '" + xFilial("NUT") + "' AND "+CRLF
+	cQueryTS +=                                                       " NUT.NUT_CCONTR = NT0.NT0_COD AND "+CRLF
+	cQueryTS +=                                                       " NUT.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=          " INNER JOIN " + RetSqlName("NVE") + " NVE ON (NVE.NVE_FILIAL = '" + xFilial("NVE") + "' AND "+CRLF
+	cQueryTS +=                                                       " NVE.NVE_CCLIEN = NUT.NUT_CCLIEN AND "+CRLF
+	cQueryTS +=                                                       " NVE.NVE_LCLIEN = NUT.NUT_CLOJA AND "+CRLF
+	cQueryTS +=                                                       " NVE.NVE_NUMCAS = NUT.NUT_CCASO AND "+CRLF
+	cQueryTS +=                                                       " NVE.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=          " INNER JOIN " + RetSqlName("NUE") + " NUE ON (NUE.NUE_FILIAL = '" + xFilial("NUE") + "' AND "+CRLF
+	cQueryTS +=                                                       " NUE.NUE_CCLIEN = NVE.NVE_CCLIEN AND "+CRLF
+	cQueryTS +=                                                       " NUE.NUE_CLOJA  = NVE.NVE_LCLIEN AND "+CRLF
+	cQueryTS +=                                                       " NUE.NUE_CCASO  = NVE.NVE_NUMCAS AND "+CRLF
+	cQueryTS +=                                                       " NUE.NUE_COBRAR = '1' AND "+CRLF
+	cQueryTS +=                                                       " NUE.NUE_SITUAC = '1' AND "+CRLF
+	If !Empty(oParams:GetDIniH()) .AND. !Empty(oParams:GetDFinH())
+		cQueryTS +=                                                   " NUE.NUE_DATATS >= '" + dtos(oParams:GetDIniH()) +"' AND "+CRLF
+		cQueryTS +=                                                   " NUE.NUE_DATATS <= '" + dtos(oParams:GetDFinH()) +"' AND "+CRLF
+	EndIf
+	cQueryTS +=                                                       " NUE.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=     " LEFT OUTER JOIN " + RetSqlName("NV4") + " NV4 ON (NV4.NV4_FILIAL = '" + xFilial("NV4") + "' AND "+CRLF
+	cQueryTS +=                                                       " NV4.NV4_COD = NUE_CLTAB AND "+CRLF
+	cQueryTS +=                                                       " NV4.NV4_SITUAC = '1' AND "+CRLF
+	cQueryTS +=                                                       " NV4.NV4_COBRAR = '1' AND "+CRLF
+	cQueryTS +=                                                       " NV4.NV4_CONC = '1' AND "+CRLF
+	cQueryTS +=                                       IiF(oParams:GetFltrTH(),"'1'","'2'" )+ " = '1' AND "+CRLF
+	cQueryTS +=                                                       " NV4.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=     " LEFT OUTER JOIN " + RetSqlName("NX0") +" NX0A ON (NX0A.NX0_FILIAL = '" +xFilial("NX0") +"' AND "+CRLF
+	cQueryTS +=                                                       " NX0A.NX0_COD = NUE.NUE_CPREFT AND "+CRLF
+	cQueryTS +=                                                       " NX0A.NX0_SITUAC IN ('2', '3') AND "+CRLF
+	cQueryTS +=                                                       " NX0A.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryTS +=     " LEFT OUTER JOIN " + RetSqlName("NXG") + " NXG ON (NXG.NXG_FILIAL  = '" +xFilial("NXG") +"' AND "+CRLF
+	cQueryTS +=                                                       " NXG.NXG_CPREFT  = NUE.NUE_CPREFT AND "+CRLF
+	cQueryTS +=                                                       " NXG.NXG_CPREFT > '' AND "+CRLF
+	cQueryTS +=                                                       " NXG.NXG_CFATUR > '' AND "+CRLF
+	cQueryTS +=                                                       " NXG.NXG_CESCR  > '' AND "+CRLF
+	cQueryTS +=                                                       " NXG.D_E_L_E_T_  = ' ') "+CRLF
+	cQueryTS +=     " LEFT OUTER JOIN " + RetSqlName("NTJ") + " NTJ ON (NTJ.NTJ_FILIAL = '" +xFilial("NTJ") +"' AND "+CRLF
+	cQueryTS +=                                                       " NTJ.NTJ_CCONTR = NT0.NT0_COD AND "+CRLF
+	cQueryTS +=                                                       " NTJ.NTJ_CTPATV = NUE.NUE_CATIVI AND "+CRLF
+	cQueryTS +=                                                       " NTJ.D_E_L_E_T_ = ' ') "+CRLF
+	If !lAtivNaoC
+		cQueryTS +=   " INNER JOIN " + RetSqlName("NRC") + " NRC ON (NRC.NRC_FILIAL = '" + xFilial("NRC") + "' AND "+CRLF
+		cQueryTS +=                                                     " NRC.NRC_COD = NUE.NUE_CATIVI AND "+CRLF
+		cQueryTS +=                                                     " NRC.NRC_TEMPOZ  = '1' AND "+CRLF
+		cQueryTS +=                                                     " NRC.D_E_L_E_T_  = ' ') "+CRLF
+	EndIf
+	cQueryTS +=    " WHERE NT0.NT0_FILIAL = '" + xFilial("NT0") +"' "+CRLF
+	cQueryTS +=      " AND NT0.NT0_ENCH	= '2' "+CRLF
+	cQueryTS +=      " AND NT0.NT0_SIT = '2' "+CRLF
+	cQueryTS +=      " AND NT0.NT0_ATIVO = '1' "+CRLF
+	cQueryTS +=      " AND NT0.NT0_COD = NUT.NUT_CCONTR "+CRLF
+	cQueryTS +=      " AND NVE.NVE_ENCHON = '2' "+CRLF
+	cQueryTS +=      " AND (NUE.NUE_CLTAB = '"+ Space(TamSx3('NUE_CLTAB')[1]) + "' OR Isnull(NV4.R_E_C_N_O_, 0) <> 0) "+CRLF
+	cQueryTS +=      " AND (IsNull(NXG.R_E_C_N_O_, 0) = 0) "+CRLF
+	cQueryTS +=      " AND (IsNull(NTJ.R_E_C_N_O_, 0) = 0) "+CRLF
+
+	// tabelas de join do filtro de participantes com tabela de honorarios zerada
+	If oParams:GetTsZero()
+		cQueryTS += oParams:GetTsZero(3)
+	EndIf
+
+	If oParams:GetSituac() <> "1"  .AND. !oParams:GetChkApaga() //se for conferência usa o que tiver, senão só os pendentes
+		cQueryTS +=  " AND NUE.NUE_CPREFT = '"+ Space(TamSx3('NUE_CPREFT')[1]) + "' "+CRLF
+	Else
+		cQueryTS +=  " AND (NUE.NUE_CPREFT = '"+ Space(TamSx3('NUE_CPREFT')[1]) + "' OR IsNull(NX0A.R_E_C_N_O_, 0) <> 0) "+CRLF
+	EndIF
+
+/****************************************************
+	Este bloco deve ser comum para os lançamentos
+	Verificar se dá para separar
+*****************************************************/
+
+	//oParams:GetSituac() <> '1'
+	If oParams:GetSituac() <> '1'
+		cQueryTS +=  " AND NRA.NRA_NCOBRA = '2' " + CRLF
+		If oParams:GetFltrHH()
+			cQueryTS += " AND NRA.NRA_COBRAH = '1' "+CRLF
+		Else
+			cQueryTS += " AND ( NRA.NRA_COBRAF = '1' AND NT0.NT0_FIXEXC = '1' ) " + CRLF
+		EndIf
+	Else
+		If oParams:GetFltrHH()
+			cQueryTS += " AND NRA.NRA_COBRAH = '1' "+CRLF
+		Else
+			cQueryTS += " AND ( NRA.NRA_COBRAF = '1' AND NT0.NT0_FIXEXC = '1' ) " + CRLF
+		EndIf
+	EndIf
+
+	If !Empty(oParams:GetTipoHon())
+		cQueryTS +=  " AND NT0.NT0_CTPHON = '" + oParams:GetTipoHon() +"'  "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetExceto())
+		cQueryTS +=  " AND NT0.NT0_CCLIEN NOT IN ("+ oParams:GetExceto() +") "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetGrpCli())
+		cQueryTS +=  " AND EXISTS ( SELECT SA1a.R_E_C_N_O_ "+CRLF
+		cQueryTS +=                " FROM " + RetSqlName("SA1") + " SA1a  (NOLOCK) "+CRLF
+		cQueryTS +=                " WHERE SA1a.A1_FILIAL  = '" + xFilial("SA1") +"' "+CRLF
+		cQueryTS +=                  " AND SA1a.A1_GRPVEN  = '" + oParams:GetGrpCli() +"' "+CRLF
+		cQueryTS +=                  " AND SA1a.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                  " AND SA1a.A1_COD = NT0.NT0_CCLIEN "+CRLF
+		cQueryTS +=                  " AND SA1a.A1_LOJA = NT0.NT0_CLOJA " +CRLF
+		cQueryTS +=             ") "+CRLF
+
+	EndIf
+
+	If !Empty(oParams:GetContrato())
+		If oParams:GetTDContr()
+			cQueryTS += " AND ( NT0.NT0_COD IN ("+  oParams:GetContrato() +") "+CRLF
+			cQueryTS += " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+			cQueryTS +=                 " FROM " + RetSqlName("NW3") + " NW3B (NOLOCK) "+CRLF
+			cQueryTS +=                 " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"' "+CRLF
+			cQueryTS +=                   " AND NW3B.NW3_CCONTR IN ("+ oParams:GetContrato() +") "+CRLF
+			cQueryTS +=                   " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryTS +=                   " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+			cQueryTS +=             ") "+CRLF
+			cQueryTS +=       ") "+CRLF
+		Else
+			cQueryTS += " AND NT0.NT0_COD IN ("+  oParams:GetContrato() +")  "+CRLF
+		EndIf
+	EndiF
+
+	If !Empty(oParams:GetCliente()) .AND. Empty(oParams:GetCasos())
+		If oParams:GetTDCasos()
+			If cMvCaso == "1"
+				cQueryTS += " AND NUT.NUT_CCLIEN||NUT.NUT_CLOJA||NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			ElseIf cMvCaso == "2"
+				cQueryTS += " AND NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			EndIf
+		Else
+			cQueryTS += " AND NUT.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF
+			If !Empty(oParams:GetLoja())
+				cQueryTS += " AND NUT.NUT_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+			EndIf
+		EndIf
+
+	ElseIf !Empty(oParams:GetCasos())
+		If oParams:GetTDCasos()
+			If cMvCaso == "1"
+				cQueryTS += " AND NUT.NUT_CCLIEN||NUT.NUT_CLOJA||NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			ElseIf cMvCaso == "2"
+				cQueryTS += " AND NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			EndIf
+		Else
+			cQueryTS += " AND NUT.NUT_CCASO IN (" + oParams:GetCasos() + ")" + CRLF
+			If !Empty(oParams:GetCliente())
+				cQueryTS += " AND NUT.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF
+					If !Empty(oParams:GetLoja())
+					cQueryTS += " AND NUT.NUT_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+				EndIf
+			EndIf
+		EndIf
+	EndIf
+
+
+	If !Empty(oParams:GetTipoHon())
+		cQueryTS +=  " AND ( NT0.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryTS +=  " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+		cQueryTS +=               " FROM " + RetSqlName("NW3") + " NW3B "+CRLF
+		cQueryTS +=               " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"'  "+CRLF
+		cQueryTS +=                 " AND EXISTS ( SELECT NT0B.R_E_C_N_O_ "+CRLF
+		cQueryTS +=                               " FROM " + RetSqlName("NT0") + " NT0B "+CRLF
+		cQueryTS +=                               " WHERE NT0B.NT0_FILIAL = '" + xFilial("NT0") +"'  "+CRLF
+		cQueryTS +=                                 " AND NT0B.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryTS +=                                 " AND NT0B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                                 " AND NT0B.NT0_COD = NW3B.NW3_CCONTR "+CRLF
+		cQueryTS +=                             " ) "+CRLF
+		cQueryTS +=                 " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryTS +=                 " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+		cQueryTS +=             " ) "+CRLF
+		cQueryTS +=      " ) "+CRLF
+
+	EndIf
+
+	If !Empty(oParams:GetEscrit())
+		cQueryTS +=  " AND NT0.NT0_CESCR = '"+oParams:GetEscrit()+"' "+CRLF
+	End If
+
+	If !Empty(oParams:GetSocio())
+		cQueryTS +=  " AND ( (NW2.NW2_CPART IS NULL AND NT0.NT0_CPART1 = '"+  oParams:GetSocio() +"') "+CRLF
+		cQueryTS +=          " OR "+CRLF
+		cQueryTS +=          " NW2.NW2_CPART = '"+  oParams:GetSocio() +"' "+CRLF
+		cQueryTS +=      " ) "+CRLF
+	EndiF
+
+	If !Empty(oParams:GetMoeda())
+		cQueryTS +=  " AND ( (NW2.NW2_CMOE IS NULL AND NT0.NT0_CMOE = '"+  oParams:GetMoeda() +"')  "+CRLF
+		cQueryTS +=          " OR "+CRLF
+		cQueryTS +=          " NW2.NW2_CMOE = '"+  oParams:GetMoeda() +"'  "+CRLF
+		cQueryTS +=      " ) "+CRLF
+	EndiF
+
+/****************************************************
+	Fim do bloco comum
+****************************************************/
+
+	cQueryTS +=      " AND NT0.D_E_L_E_T_ = ' ' "+CRLF
+
+Return (cQueryTS)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA201ALT(oParams)
+
+Rotina para filtrar os Lançamentos Tabelados que atendam aos parâmetros na
+	emissão da pré-fatura
+
+@author David G. Fernandes
+@since 20/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+
+Static Function JA201ALT(oParams)
+//Local aRet := {.T.,"JAFATLT"}
+Local cQueryLT := ""
+Local cMvCaso := GETMV("MV_JCASO1",,'1')  //1 – Por Cliente; 2 – Independente de cliente
+
+	cQueryLT := "SELECT DISTINCT ' ' NVV_COD,"+CRLF
+	cQueryLT +=       " CASE WHEN NW2.NW2_COD IS NULL THEN '' ELSE NW2.NW2_COD END NW2_COD,"+CRLF
+	cQueryLT +=       " NT0.NT0_COD,"+CRLF
+	cQueryLT +=       " NT0.NT0_CRELAT,"+CRLF
+	cQueryLT +=       " NVE.NVE_CCLIEN,"+CRLF
+	cQueryLT +=       " NVE.NVE_LCLIEN,"+CRLF
+	cQueryLT +=       " NVE.NVE_NUMCAS,"+CRLF
+	cQueryLT +=       " '2' TEMTS,"+CRLF
+	cQueryLT +=       " '1' TEMLT,"+CRLF
+	cQueryLT +=       " '2' TEMDP,"+CRLF
+	cQueryLT +=       " '2' TEMFX,"+CRLF
+	cQueryLT +=       " '2' TEMFA,"+CRLF
+	cQueryLT +=       " '2' SEPARA"+CRLF
+	cQueryLT +=     " FROM " + RetSqlName("NT0") + " NT0 (NOLOCK) "+CRLF
+	cQueryLT +=     " LEFT OUTER JOIN " + RetSqlName("NW3") + " NW3 ON (NW3.NW3_FILIAL = '" + xFilial("NW3") + "' AND "+CRLF
+	cQueryLT +=                                                       " NW3.NW3_CCONTR = NT0.NT0_COD AND "+CRLF
+	cQueryLT +=                                                       " NW3.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryLT +=     " LEFT OUTER JOIN " + RetSqlName("NW2") + " NW2 ON (NW2.NW2_FILIAL = '" + xFilial("NW2") + "' AND "+CRLF
+	cQueryLT +=                                                       " NW2.NW2_COD = NW3.NW3_CJCONT AND "+CRLF
+	cQueryLT +=                                                       " NW2.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryLT +=          " INNER JOIN " + RetSqlName("NRA") + " NRA ON (NRA.NRA_FILIAL = '" + xFilial("NRA") + "' AND "+CRLF
+   	cQueryLT +=                                                       " NRA.NRA_COD = NT0.NT0_CTPHON AND "+CRLF
+	cQueryLT +=                                                       " NRA.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryLT +=          " INNER JOIN " + RetSqlName("NUT") + " NUT ON (NUT.NUT_FILIAL = '" + xFilial("NUT") + "' AND "+CRLF
+	cQueryLT +=                                                       " NUT.NUT_CCONTR = NT0.NT0_COD AND "+CRLF
+    cQueryLT +=                                                       " NUT.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryLT +=          " INNER JOIN " + RetSqlName("NVE") + " NVE ON (NVE.NVE_FILIAL = '" + xFilial("NVE") + "' AND "+CRLF
+	cQueryLT +=                                                       " NVE.NVE_CCLIEN = NUT.NUT_CCLIEN AND "+CRLF
+	cQueryLT +=                                                       " NVE.NVE_LCLIEN = NUT.NUT_CLOJA AND "+CRLF
+	cQueryLT +=                                                       " NVE.NVE_NUMCAS = NUT.NUT_CCASO AND "+CRLF
+	cQueryLT +=                                                       " NVE.NVE_ENCTAB = '2' AND "+CRLF
+	cQueryLT +=                                                       " NVE.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryLT +=     " LEFT OUTER JOIN " + RetSqlName("NV4") + " NV4 ON (NV4.NV4_FILIAL = '" + xFilial("NV4") + "' AND "+CRLF
+	cQueryLT +=                                                       " NV4.NV4_CCLIEN = NVE.NVE_CCLIEN AND "+CRLF
+	cQueryLT +=                                                       " NV4.NV4_CLOJA  = NVE.NVE_LCLIEN AND "+CRLF
+	cQueryLT +=                                                       " NV4.NV4_CCASO  = NVE.NVE_NUMCAS AND "+CRLF
+	cQueryLT +=                                                       " NV4.NV4_SITUAC = '1' AND "+CRLF
+	cQueryLT +=                                                       " NV4.NV4_COBRAR = '1' AND "+CRLF
+	cQueryLT +=                                                       " NV4.NV4_CONC   = '1' AND "+CRLF
+	If !Empty(oParams:GetDIniT()) .AND. !Empty(oParams:GetDFinT())
+		cQueryLT +=                                                   "	NV4.NV4_DTCONC >= '" + DtoS(oParams:GetDIniT()) +"' AND "+CRLF
+		cQueryLT +=                                                   "	NV4.NV4_DTCONC <= '" + DtoS(oParams:GetDFinT()) +"' AND "+CRLF
+	EndIf
+	cQueryLT +=                                                       " NV4.D_E_L_E_T_  = ' ') "+CRLF
+	cQueryLT +=     " LEFT OUTER JOIN " + RetSqlName("NX0") +" NX0A ON (NX0A.NX0_FILIAL = '" + xFilial("NX0") +"' AND "+CRLF
+	cQueryLT +=                                                       " NX0A.NX0_COD = NV4.NV4_CPREFT AND "+CRLF
+	cQueryLT +=                                                       " NX0A.NX0_SITUAC IN ('2', '3') AND "+CRLF
+	cQueryLT +=                                                       " NX0A.D_E_L_E_T_ = ' ')                        "+CRLF
+	cQueryLT +=     " LEFT OUTER JOIN " + RetSqlName("NXG") + " NXG ON (NXG.NXG_FILIAL  = '" + xFilial("NXG") +"' AND "+CRLF
+	cQueryLT +=                                                       " NXG.NXG_CPREFT  = NV4.NV4_CPREFT AND "+CRLF
+	cQueryLT +=                                                       " NXG.NXG_CPREFT > '' AND "+CRLF
+	cQueryLT +=                                                       " NXG.NXG_CFATUR > '' AND "+CRLF
+	cQueryLT +=                                                       " NXG.NXG_CESCR  > '' AND "+CRLF
+	cQueryLT +=                                                       " NXG.D_E_L_E_T_  = ' ') "+CRLF
+	cQueryLT +=     " WHERE NT0.NT0_FILIAL = '" + xFilial("NT0") +"' "+CRLF
+	cQueryLT +=       " AND NT0.NT0_ATIVO = '1' "+CRLF
+	cQueryLT +=       " AND	NT0.NT0_SERTAB = '1' "+CRLF
+	cQueryLT +=       " AND	NT0.NT0_ENCT = '2' "+CRLF
+	cQueryLT +=       " AND	NT0.NT0_SIT	= '2' "+CRLF
+	cQueryLT +=       " AND IsNull(NXG.R_E_C_N_O_, 0) = 0 "+CRLF
+
+	If oParams:GetSituac() <> "1"  .AND. !oParams:GetChkApaga()
+		cQueryLT +=   " AND NV4.NV4_CPREFT = '"+ Space(TamSx3('NV4_CPREFT')[1]) + "' "+CRLF
+	Else
+		cQueryLT +=   " AND (NV4.NV4_CPREFT = '"+ Space(TamSx3('NV4_CPREFT')[1]) + "' OR IsNull(NX0A.R_E_C_N_O_, 0) <> 0) "+CRLF
+	EndIf
+
+/****************************************************
+	Este bloco deve ser comum para os lançamentos
+	Verificar se dá para separar
+*****************************************************/
+
+	//oParams:GetSituac() <> '1'
+	If oParams:GetFltrTH() .AND. !oParams:GetFltrTO()
+		cQueryLT +=   " AND EXISTS ( SELECT NRAa.R_E_C_N_O_ "+CRLF
+		cQueryLT +=                 " FROM " + RetSqlName("NRA") + " NRAa, " + RetSqlName("NT0") + " NT0a "+CRLF
+		cQueryLT +=                 " WHERE NRAa.NRA_FILIAL  = '" + xFilial("NRA") + "' "+CRLF
+		cQueryLT +=                   " AND NRAa.NRA_COD     = NT0a.NT0_CTPHON "+CRLF
+		cQueryLT +=                   " AND (NRAa.NRA_COBRAH = '1' "+CRLF
+		cQueryLT +=                        " OR NT0a.NT0_FIXEXC = '1' "+CRLF
+		cQueryLT +=                        " OR NT0a.NT0_SERTAB = '1' "+CRLF
+		If oParams:GetSituac() <> '1'
+			cQueryLT +=                    " OR NRAa.NRA_NCOBRA = '1' "+CRLF
+		EndIF
+		cQueryLT +=                        " ) "+CRLF
+		cQueryLT +=                   " AND NRAa.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryLT +=                   " AND NT0a.NT0_COD = NT0.NT0_COD "+CRLF
+		cQueryLT +=               " ) "+CRLF
+	Else
+		If !oParams:GetFltrTH() .AND. oParams:GetFltrTO() //OUTROS TIPOS
+			cQueryLT += "  AND EXISTS ( SELECT NRAa.R_E_C_N_O_ "+CRLF
+			cQueryLT +=                " FROM " + RetSqlName("NRA") + " NRAa, " + RetSqlName("NT0") + " NT0a "+CRLF
+			cQueryLT +=                " WHERE NRAa.NRA_FILIAL = '" + xFilial("NRA") + "' "+CRLF
+			cQueryLT +=                  " AND NRAa.NRA_COD = NT0a.NT0_CTPHON "+CRLF
+			cQueryLT +=                  " AND (NRAa.NRA_COBRAF = '1' "+CRLF
+			cQueryLT +=                       " OR NT0a.NT0_FIXEXC = '1'  "+CRLF
+			If oParams:GetSituac() <> '1'
+				cQueryLT +=                   " OR NRAa.NRA_NCOBRA = '1'  "+CRLF
+			EndIF
+			cQueryLT +=                       " ) "+CRLF
+			cQueryLT +=                  " AND NRAa.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryLT +=                  " AND NT0a.NT0_COD = NT0.NT0_COD "+CRLF
+			cQueryLT +=              " ) "+CRLF
+		EndIf
+	EndIf
+
+	If !Empty(oParams:GetTipoHon())
+		cQueryLT += " AND NT0.NT0_CTPHON = '" + oParams:GetTipoHon() +"'  "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetExceto())
+		cQueryLT +=  " AND NT0.NT0_CCLIEN NOT IN ("+ oParams:GetExceto() +") "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetGrpCli())
+		cQueryLT +=  " AND EXISTS ( SELECT SA1a.R_E_C_N_O_ "+CRLF
+		cQueryLT +=                " FROM " + RetSqlName("SA1") + " SA1a  (NOLOCK)   "+CRLF
+		cQueryLT +=                " WHERE SA1a.A1_FILIAL = '" + xFilial("SA1") +"'  "+CRLF
+		cQueryLT +=                  " AND SA1a.A1_GRPVEN =  '" + oParams:GetGrpCli() +"'  "+CRLF
+		cQueryLT +=                  " AND SA1a.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryLT +=                  " AND SA1a.A1_COD = NT0.NT0_CCLIEN "+CRLF
+		cQueryLT +=                  " AND SA1a.A1_LOJA = NT0.NT0_CLOJA " +CRLF
+		cQueryLT +=               " ) "+CRLF
+
+	EndIf
+
+	If  !Empty(oParams:GetContrato())
+		If oParams:GetTDContr()
+			cQueryLT += " AND ( NT0.NT0_COD IN ("+  oParams:GetContrato() +")  "+CRLF
+			cQueryLT +=       " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+			cQueryLT +=                  " FROM " + RetSqlName("NW3") + " NW3B (NOLOCK)  "+CRLF
+			cQueryLT +=                  " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"'  "+CRLF
+			cQueryLT +=                    " AND NW3B.NW3_CCONTR IN ("+ oParams:GetContrato() +") "+CRLF
+			cQueryLT +=                    " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryLT +=                    " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+			cQueryLT +=                 " ) "+CRLF
+			cQueryLT +=      " ) "+CRLF
+		Else
+			cQueryLT += " AND NT0.NT0_COD IN ("+  oParams:GetContrato() +")  "+CRLF
+		EndIF
+	EndiF
+
+	If !Empty(oParams:GetCliente()) .AND. Empty(oParams:GetCasos())
+		If oParams:GetTDCasos()
+			If cMvCaso == "1"
+				cQueryLT += " AND NUT.NUT_CCLIEN||NUT.NUT_CLOJA||NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			ElseIf cMvCaso == "2"
+				cQueryLT += " AND NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			EndIf
+		Else
+			cQueryLT += " AND NUT.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF
+			If !Empty(oParams:GetLoja())
+				cQueryLT += " AND NUT.NUT_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+			EndIf
+		EndIf
+
+	ElseIf !Empty(oParams:GetCasos())
+		If oParams:GetTDCasos()
+			If cMvCaso == "1"
+				cQueryLT += " AND NUT.NUT_CCLIEN||NUT.NUT_CLOJA||NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			ElseIf cMvCaso == "2"
+				cQueryLT += " AND NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			EndIf
+		Else
+			cQueryLT += " AND NUT.NUT_CCASO IN (" + oParams:GetCasos() + ")" + CRLF
+			If !Empty(oParams:GetCliente())
+				cQueryLT += " AND NUT.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF
+					If !Empty(oParams:GetLoja())
+					cQueryLT += " AND NUT.NUT_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+				EndIf
+			EndIf
+		EndIf
+	EndIf
+
+	If !Empty(oParams:GetTipoHon())
+		cQueryLT +=    " AND ( NT0.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryLT +=          " OR EXISTS ( SELECT NW3B.R_E_C_N_O_  "+CRLF
+		cQueryLT +=                       " FROM " + RetSqlName("NW3") + " NW3B "+CRLF
+		cQueryLT +=                       " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"' "+CRLF
+		cQueryLT +=                         " AND EXISTS ( SELECT NT0B.R_E_C_N_O_ "+CRLF
+		cQueryLT +=                                       " FROM " + RetSqlName("NT0") + " NT0B "+CRLF
+		cQueryLT +=                                       " WHERE NT0B.NT0_FILIAL = '" + xFilial("NT0") +"'  "+CRLF
+		cQueryLT +=                                         " AND NT0B.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryLT +=                                         " AND NT0B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryLT +=                                         " AND NT0B.NT0_COD = NW3B.NW3_CCONTR "+CRLF
+		cQueryLT +=                                     " ) "+CRLF
+		cQueryLT +=                        " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryLT +=                        " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+		cQueryLT +=                     " ) "+CRLF
+		cQueryLT +=         " ) "+CRLF
+
+	EndIf
+
+	If !Empty(oParams:GetEscrit())
+		cQueryLT +=   " AND NT0.NT0_CESCR = '"+oParams:GetEscrit()+"' "+CRLF
+	End If
+
+	If !Empty(oParams:GetSocio())
+		cQueryLT +=   " AND ( (NW2.NW2_CPART IS NULL AND NT0.NT0_CPART1 = '"+  oParams:GetSocio() +"')  "+CRLF
+		cQueryLT +=            " OR "+CRLF
+		cQueryLT +=            " NW2.NW2_CPART = '"+  oParams:GetSocio() +"'  "+CRLF
+		cQueryLT +=        " ) "+CRLF
+	EndiF
+
+	If !Empty(oParams:GetMoeda())
+		cQueryLT +=   " AND ( (NW2.NW2_CMOE IS NULL AND NT0.NT0_CMOE = '"+  oParams:GetMoeda() +"')  "+CRLF
+		cQueryLT +=            " OR "+CRLF
+		cQueryLT +=            " NW2.NW2_CMOE = '"+  oParams:GetMoeda() +"'  "+CRLF
+		cQueryLT +=        " ) "+CRLF
+	EndiF
+
+/****************************************************
+	Fim do bloco comum
+****************************************************/
+
+	cQueryLT +=       " AND NT0.D_E_L_E_T_ = ' ' "+CRLF
+
+Return (cQueryLT)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA201ADP(oParams)
+
+Rotina para filtrar as Despesas que atendam aos parâmetros na
+	emissão da pré-fatura
+
+@author David G. Fernandes
+@since 20/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+
+Static Function JA201ADP(oParams)
+//Local aRet := {.T.,"JAFATDP"}
+Local cQueryDP := ""
+Local cMvCaso  := GETMV("MV_JCASO1",,'1')  //1 – Por Cliente; 2 – Independente de cliente
+
+	cQueryDP := "SELECT DISTINCT ' ' NVV_COD,"+CRLF
+	cQueryDP +=         " CASE WHEN NW2.NW2_COD IS NULL THEN '' ELSE NW2.NW2_COD END NW2_COD,"+CRLF
+	cQueryDP +=         " NT0.NT0_COD,"+CRLF
+	cQueryDP +=         " NT0.NT0_CRELAT,"+CRLF
+	cQueryDP +=         " NVE.NVE_CCLIEN,"+CRLF
+	cQueryDP +=         " NVE.NVE_LCLIEN,"+CRLF
+	cQueryDP +=         " NVE.NVE_NUMCAS,"+CRLF
+	cQueryDP +=         " '2' TEMTS,"+CRLF
+	cQueryDP +=         " '2' TEMLT,"+CRLF
+	cQueryDP +=         " '1' TEMDP,"+CRLF
+	cQueryDP +=         " '2' TEMFX,"+CRLF
+	cQueryDP +=         " '2' TEMFA,"+CRLF
+	cQueryDP +=         " '2' SEPARA"+CRLF
+	cQueryDP +=     " FROM " + RetSqlName("NT0") + " NT0  (NOLOCK) "+CRLF
+	cQueryDP +=     " LEFT OUTER JOIN " + RetSqlName("NW3") + " NW3 ON (NW3.NW3_FILIAL = '" + xFilial("NW3") + "' AND "+CRLF
+    cQueryDP +=                                                       " NT0.NT0_COD = NW3.NW3_CCONTR AND "+CRLF
+    cQueryDP +=                                                       " NW3.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=     " LEFT OUTER JOIN " + RetSqlName("NW2") + " NW2 ON (NW2.NW2_FILIAL = '" + xFilial("NW2") + "' AND "+CRLF
+    cQueryDP +=                                                       " NW3.NW3_CJCONT = NW2.NW2_COD AND "+CRLF
+    cQueryDP +=                                                       " NW2.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=          " INNER JOIN " + RetSqlName("NRA") + " NRA ON (NRA.NRA_FILIAL = '" + xFilial("NRA") + "' AND "+CRLF
+   	cQueryDP +=                                                       " NRA.NRA_COD = NT0.NT0_CTPHON AND "+CRLF
+	cQueryDP +=                                                       " NRA.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=          " INNER JOIN " + RetSqlName("NUT") + " NUT ON (NUT.NUT_FILIAL = '" + xFilial("NUT") + "' AND "+CRLF
+	cQueryDP +=                                                       " NUT.NUT_CCONTR = NT0.NT0_COD AND "+CRLF
+    cQueryDP +=                                                       " NUT.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=          " INNER JOIN " + RetSqlName("NVE") + " NVE ON (NVE.NVE_FILIAL = '" + xFilial("NVE") + "' AND "+CRLF
+	cQueryDP +=                                                       " NVE.NVE_CCLIEN = NUT.NUT_CCLIEN AND "+CRLF
+	cQueryDP +=                                                       " NVE.NVE_LCLIEN = NUT.NUT_CLOJA AND "+CRLF
+	cQueryDP +=                                                       " NVE.NVE_NUMCAS = NUT.NUT_CCASO AND "+CRLF
+	cQueryDP +=                                                       " NVE.NVE_ENCDES = '2' AND "+CRLF
+	cQueryDP +=                                                       " NVE.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=     " LEFT OUTER JOIN " + RetSqlName("NVY") + " NVY ON (NVY.NVY_FILIAL = '" + xFilial("NVY") + "' AND "+CRLF
+	cQueryDP +=                                                       " NVY.NVY_CCLIEN = NVE.NVE_CCLIEN AND "+CRLF
+	cQueryDP +=                                                       " NVY.NVY_CLOJA  = NVE.NVE_LCLIEN AND "+CRLF
+	cQueryDP +=                                                       " NVY.NVY_CCASO  = NVE.NVE_NUMCAS AND "+CRLF
+	cQueryDP +=                                                       " NVY.NVY_COBRAR = '1' AND "+CRLF
+	cQueryDP +=                                                       " NVY.NVY_SITUAC = '1' AND "+CRLF
+	If !Empty(oParams:GetDIniD()) .AND. !Empty(oParams:GetDFinD())
+		cQueryDP +=                                                   "	NVY.NVY_DATA >= '" + DtoS(oParams:GetDIniD()) +"' AND "+CRLF
+		cQueryDP +=                                                   "	NVY.NVY_DATA <= '" + DtoS(oParams:GetDFinD()) +"' AND "+CRLF
+	EndIf
+	If !Empty(oParams:GetTipoDP())
+		cQueryDP +=                                                   " NVY.NVY_CTPDSP IN " + oParams:GetTipoDP() +" AND "+CRLF
+	EndIf
+	cQueryDP +=                                                       " NVY.D_E_L_E_T_ = ' ')                         "+CRLF
+	cQueryDP +=     " LEFT OUTER JOIN " + RetSqlName("NTK") + " NTK ON (NTK.NTK_FILIAL = '" + xFilial("NTK") + "' AND "+CRLF
+	cQueryDP +=                                                       " NTK.NTK_CCONTR = NT0.NT0_COD AND "+CRLF
+	cQueryDP +=                                                       " NTK.NTK_CTPDSP = NVY.NVY_CTPDSP AND "+CRLF
+	cQueryDP +=                                                       " NTK.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=     " LEFT OUTER JOIN " +RetSqlName("NX0A") +" NX0A ON (NX0A.NX0_FILIAL = '" + xFilial("NX0")+ "' AND "+CRLF
+	cQueryDP +=                                                       " NX0A.NX0_COD = NVY.NVY_CPREFT AND "+CRLF
+	cQueryDP +=                                                       " NX0A.NX0_SITUAC IN ('2', '3') AND "+CRLF
+	cQueryDP +=                                                       " NX0A.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=     " LEFT OUTER JOIN " + RetSqlName("NXG") + " NXG ON (NXG.NXG_FILIAL = '" + xFilial("NXG") + "' AND "+CRLF
+	cQueryDP +=                                                       " NXG.NXG_CPREFT = NVY.NVY_CPREFT AND "+CRLF
+	cQueryDP +=                                                       " NXG.NXG_CPREFT > '' AND "+CRLF
+	cQueryDP +=                                                       " NXG.NXG_CFATUR > '' AND "+CRLF
+	cQueryDP +=                                                       " NXG.NXG_CESCR  > '' AND "+CRLF
+	cQueryDP +=                                                       " NXG.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryDP +=     " WHERE NT0.NT0_FILIAL = '" + xFilial("NT0") +"' "+CRLF
+	cQueryDP +=       " AND NT0.NT0_ATIVO = '1' "+CRLF
+	cQueryDP +=       " AND NT0.NT0_DESPES = '1' "+CRLF
+	cQueryDP +=       " AND NT0.NT0_ENCD = '2' "+CRLF
+	cQueryDP +=       " AND NT0.NT0_SIT	= '2' "+CRLF
+	cQueryDP +=       " AND IsNull(NTK.R_E_C_N_O_, 0) = 0 "+CRLF
+	cQueryDP +=       " AND IsNull(NXG.R_E_C_N_O_, 0) = 0 "+CRLF
+	If oParams:GetSituac() <> "1"  .AND. !oParams:GetChkApaga()
+		cQueryDP +=   " AND NVY.NVY_CPREFT = '"+ Space(TamSx3('NVY_CPREFT')[1]) + "' "+CRLF
+	Else
+		cQueryDP +=   " AND (NVY.NVY_CPREFT = '"+ Space(TamSx3('NVY_CPREFT')[1]) + "' OR IsNull(NX0A.R_E_C_N_O_, 0) <> 0) "+CRLF
+	EndIf
+
+/****************************************************
+	Este bloco deve ser comum para os lançamentos
+	Verificar se dá para separar
+*****************************************************/
+
+	//oParams:GetSituac() <> '1'
+	If oParams:GetFltrDH() .AND. !oParams:GetFltrDO()
+		cQueryDP +=   " AND EXISTS ( SELECT NRAa.R_E_C_N_O_ "+CRLF
+		cQueryDP +=                 " FROM " + RetSqlName("NRA") + " NRAa, " + RetSqlName("NT0") + " NT0a "+CRLF
+		cQueryDP +=                 " WHERE NRAa.NRA_FILIAL = '" + xFilial("NRA") + "' "+CRLF
+		cQueryDP +=                   " AND NRAa.NRA_COD = NT0a.NT0_CTPHON "+CRLF
+		cQueryDP +=                   " AND (NRAa.NRA_COBRAH = '1' "+CRLF
+		cQueryDP +=                        " OR NT0a.NT0_FIXEXC = '1' "+CRLF
+//		cQueryDP += "									OR NT0a.NT0_DESPES	= '1' "+CRLF
+		If oParams:GetSituac() <> '1'
+			cQueryDP +=                    " OR NRAa.NRA_NCOBRA = '1' "+CRLF
+		EndIF
+		cQueryDP +=                        " ) "+CRLF
+		cQueryDP +=                   " AND NRAa.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryDP +=                   " AND NT0a.NT0_COD = NT0.NT0_COD "+CRLF
+		cQueryDP +=               " ) "+CRLF
+	Else
+		If !oParams:GetFltrDH() .AND. oParams:GetFltrDO() //OUTROS TIPOS
+			cQueryDP += " AND EXISTS ( SELECT NRAa.R_E_C_N_O_ "+CRLF
+			cQueryDP +=               " FROM " + RetSqlName("NRA") + " NRAa, " + RetSqlName("NT0") + " NT0a "+CRLF
+			cQueryDP +=               " WHERE NRAa.NRA_FILIAL = '" + xFilial("NRA") + "' "+CRLF
+			cQueryDP +=                 " AND NRAa.NRA_COD = NT0a.NT0_CTPHON "+CRLF
+			cQueryDP +=                 " AND (NRAa.NRA_COBRAF = '1' "+CRLF
+			cQueryDP +=                      " OR NT0a.NT0_FIXEXC = '1' "+CRLF
+			If oParams:GetSituac() <> '1'
+				cQueryDP +=                  " OR NRAa.NRA_NCOBRA = '1' "+CRLF
+			EndIF
+			cQueryDP +=                      " ) "+CRLF
+			cQueryDP +=                 " AND NRAa.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryDP +=                 " AND NT0a.NT0_COD = NT0.NT0_COD "+CRLF
+			cQueryDP +=             " ) "+CRLF
+		EndIf
+	EndIf
+
+	If !Empty(oParams:GetTipoHon())
+		cQueryDP +=   " AND NT0.NT0_CTPHON = '" + oParams:GetTipoHon() +"'  "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetExceto())
+		cQueryDP +=   " AND NT0.NT0_CCLIEN NOT IN ("+ oParams:GetExceto() +") "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetGrpCli())
+		cQueryDP +=   " AND EXISTS ( SELECT SA1a.R_E_C_N_O_ "+CRLF
+		cQueryDP +=               " FROM " + RetSqlName("SA1") + " SA1a (NOLOCK) "+CRLF
+		cQueryDP +=               " WHERE SA1a.A1_FILIAL = '" + xFilial("SA1") +"' "+CRLF
+		cQueryDP +=                 " AND SA1a.A1_GRPVEN = '" + oParams:GetGrpCli() +"' "+CRLF
+		cQueryDP +=                 " AND SA1a.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryDP +=                 " AND SA1a.A1_COD = NT0.NT0_CCLIEN "+CRLF
+		cQueryDP +=                 " AND SA1a.A1_LOJA = NT0.NT0_CLOJA " +CRLF
+		cQueryDP +=                " ) "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetContrato())
+		If oParams:GetTDContr()
+			cQueryDP += " AND ( NT0.NT0_COD IN ("+ oParams:GetContrato() +") "+CRLF
+			cQueryDP +=       " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+			cQueryDP +=                    " FROM " + RetSqlName("NW3") + " NW3B (NOLOCK)  "+CRLF
+			cQueryDP +=                    " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"'  "+CRLF
+			cQueryDP +=                      " AND NW3B.NW3_CCONTR IN ("+ oParams:GetContrato() +") "+CRLF
+			cQueryDP +=                      " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryDP +=                      " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+			cQueryDP +=                  " ) "+CRLF
+			cQueryDP +=     " ) "+CRLF
+		Else
+			cQueryDP += " AND NT0.NT0_COD IN ("+ oParams:GetContrato() +") "+CRLF
+		EndIf
+	EndiF
+
+	If !Empty(oParams:GetCliente()) .AND. Empty(oParams:GetCasos())
+		If oParams:GetTDCasos()
+			If cMvCaso == "1"
+				cQueryDP += " AND NUT.NUT_CCLIEN||NUT.NUT_CLOJA||NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			ElseIf cMvCaso == "2"
+				cQueryDP += " AND NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			EndIf
+		Else
+			cQueryDP += " AND NUT.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF
+			If !Empty(oParams:GetLoja())
+				cQueryDP += " AND NUT.NUT_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+			EndIf
+		EndIf
+
+	ElseIf !Empty(oParams:GetCasos())
+		If oParams:GetTDCasos()
+			If cMvCaso == "1"
+				cQueryDP += " AND NUT.NUT_CCLIEN||NUT.NUT_CLOJA||NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			ElseIf cMvCaso == "2"
+				cQueryDP += " AND NUT.NUT_CCASO IN (" + JA201Casos(oParams:GetCasos(),oParams:GetCliente(),oParams:GetLoja(),.F.,cMvCaso) + ")" + CRLF
+			EndIf
+		Else
+			cQueryDP += " AND NUT.NUT_CCASO IN (" + oParams:GetCasos() + ")" + CRLF
+			If !Empty(oParams:GetCliente())
+				cQueryDP += " AND NUT.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF
+					If !Empty(oParams:GetLoja())
+					cQueryDP += " AND NUT.NUT_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+				EndIf
+			EndIf
+		EndIf
+	EndIf
+
+	If !Empty(oParams:GetTipoHon())
+		cQueryDP +=   " AND ( NT0.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryDP +=           " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+		cQueryDP +=                        " FROM " + RetSqlName("NW3") + " NW3B "+CRLF
+		cQueryDP +=                        " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"' "+CRLF
+		cQueryDP +=                          " AND EXISTS ( SELECT NT0B.R_E_C_N_O_ "+CRLF
+		cQueryDP +=                                        " FROM " + RetSqlName("NT0") + " NT0B "+CRLF
+		cQueryDP +=                                        " WHERE NT0B.NT0_FILIAL = '" + xFilial("NT0") +"'  "+CRLF
+		cQueryDP +=                                          " AND NT0B.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryDP +=                                          " AND NT0B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryDP +=                                          " AND NT0B.NT0_COD = NW3B.NW3_CCONTR "+CRLF
+		cQueryDP +=                                      " ) "+CRLF
+		cQueryDP +=                          " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryDP +=                          " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT"+CRLF
+		cQueryDP +=                      " ) "+CRLF
+		cQueryDP +=          " ) "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetEscrit())
+		cQueryDP +=   " AND NT0.NT0_CESCR = '"+oParams:GetEscrit()+"' "+CRLF
+	End If
+
+	If !Empty(oParams:GetSocio())
+		cQueryDP +=   " AND ( (NW2.NW2_CPART IS NULL AND NT0.NT0_CPART1 = '"+  oParams:GetSocio() +"')  "+CRLF
+		cQueryDP +=            " OR "+CRLF
+		cQueryDP +=            " NW2.NW2_CPART = '"+  oParams:GetSocio() +"'  "+CRLF
+		cQueryDP +=       " ) "+CRLF
+	EndiF
+
+	If !Empty(oParams:GetMoeda())
+		cQueryDP +=   " AND ( (NW2.NW2_CMOE IS NULL AND NT0.NT0_CMOE = '"+  oParams:GetMoeda() +"')  "+CRLF
+		cQueryDP +=            " OR "+CRLF
+		cQueryDP +=            " NW2.NW2_CMOE = '"+  oParams:GetMoeda() +"'  "+CRLF
+		cQueryDP +=        " ) "+CRLF
+	EndiF
+
+/****************************************************
+	Fim do bloco comum
+****************************************************/
+
+	cQueryDP +=       "	AND NT0.D_E_L_E_T_ = ' ' "+CRLF
+
+Return (cQueryDP)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA201AFX(oParams)
+
+Rotina para filtrar as Parcelas Fixas que atendam aos parâmetros na
+	emissão da pré-fatura
+
+@author David G. Fernandes
+@since 20/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA201AFX(oParams)
+//Local aRet := {.T.,"JAFATFX"}
+Local cQueryFX := ""
+
+	cQueryFX := "SELECT ' ' NVV_COD, "+CRLF
+	cQueryFX +=        " CASE WHEN NW2.NW2_COD IS NULL THEN '' ELSE NW2.NW2_COD END NW2_COD,"+CRLF
+	cQueryFX +=        " NT0.NT0_COD,"+CRLF
+	cQueryFX +=        " NT0.NT0_CRELAT,"+CRLF
+	cQueryFX +=        " NT0.NT0_CCLIEN as NVE_CCLIEN,"+CRLF
+	cQueryFX +=        " NT0.NT0_CLOJA as NVE_LCLIEN,"+CRLF
+	cQueryFX +=        " ' ' NVE_NUMCAS,"+CRLF
+	cQueryFX +=        " '2' TEMTS,"+CRLF
+	cQueryFX +=        " '2' TEMLT,"+CRLF
+	cQueryFX +=        " '2' TEMDP,"+CRLF
+	cQueryFX +=        " '1' TEMFX,"+CRLF
+	cQueryFX +=        " '2' TEMFA,"+CRLF
+	cQueryFX +=        " CASE WHEN NTH.NTH_VISIV = '1' THEN "+CRLF
+	cQueryFX +=             " (CASE WHEN NT0.NT0_FIXEXC = '2' AND NRA.NRA_COBRAH = '1' "+CRLF
+	cQueryFX +=                   " THEN '1' ELSE '2' END) "+CRLF
+	cQueryFX +=        " ELSE "+ (Iif(oParams:GetFltrHO(), "'2'", "'1'")) +" END SEPARA "+CRLF
+	cQueryFX +=     " FROM " + RetSqlName("NT0") + " NT0  (NOLOCK) "+CRLF
+	cQueryFX +=     " LEFT OUTER JOIN " + RetSqlName("NW3") + " NW3 ON (NW3.NW3_FILIAL = '" + xFilial("NW3") +"' AND "+CRLF
+	cQueryFX +=                                                       " NT0.NT0_COD = NW3.NW3_CCONTR AND "+CRLF
+	cQueryFX +=                                                       " NW3.D_E_L_E_T_ = ' ') "+CRLF
+	cQueryFX +=     " LEFT OUTER JOIN " + RetSqlName("NW2") + " NW2 ON (NW2.NW2_FILIAL = '" + xFilial("NW2") +"' AND "+CRLF
+	cQueryFX +=                                                       " NW3.NW3_CJCONT = NW2.NW2_COD AND "+CRLF
+	cQueryFX +=                                                       " NW2.D_E_L_E_T_ = ' '), "+CRLF
+	cQueryFX +=          " " + RetSqlName("NRA") + " NRA (NOLOCK), "+CRLF
+	cQueryFX +=          " " + RetSqlName("NTH") + " NTH (NOLOCK), "+CRLF
+	cQueryFX +=          " " + RetSqlName("NT1") + " NT1 (NOLOCK)  "+CRLF
+	cQueryFX +=     " WHERE NT0.NT0_FILIAL = '" + xFilial("NT0") +"'  "+CRLF
+	cQueryFX +=       " AND NRA.NRA_FILIAL = '" + xFilial("NRA") +"'  "+CRLF
+	cQueryFX +=       " AND NTH.NTH_FILIAL = '" + xFilial("NTH") +"'  "+CRLF
+	cQueryFX +=       " AND NT1.NT1_FILIAL = '" + xFilial("NT1") +"'  "+CRLF
+	cQueryFX +=       " AND NRA.NRA_COD = NT0.NT0_CTPHON "+CRLF
+	cQueryFX +=       " AND NTH_CTPHON = NRA.NRA_COD "+CRLF
+	cQueryFX +=       " AND NTH_CAMPO = 'NT0_TPCEXC' "+CRLF //
+	cQueryFX +=       " AND NT0.NT0_ATIVO = '1' "+CRLF
+	cQueryFX +=       " AND NT0.NT0_ENCH = '2' "+CRLF
+	cQueryFX +=       " AND NT0.NT0_SIT = '2' "+CRLF
+	cQueryFX +=       " AND NT0.NT0_COD = NT1.NT1_CCONTR  "+CRLF
+	cQueryFX +=       " AND NT1.NT1_SITUAC = '1'  "+CRLF
+
+	If oParams:GetSituac() <> '1'
+		cQueryFX +=   " AND	NRA.NRA_NCOBRA = '2' " + CRLF
+		If oParams:GetFltrHO()
+			cQueryFX += " AND NRA.NRA_COBRAF = '1' "+CRLF
+		Else
+			cQueryFX += " AND (	( NRA.NRA_COBRAF = '1' ) " + CRLF
+			cQueryFX +=      " ) " + CRLF
+		EndIf
+	Else
+		If oParams:GetFltrHO()
+			cQueryFX += " AND NRA.NRA_COBRAF = '1' "+CRLF
+		Else
+			cQueryFX += " AND (	( NRA.NRA_COBRAF = '1' AND NT0.NT0_FIXEXC = '1'	) " + CRLF
+			cQueryFX +=      " ) " + CRLF
+		EndIf
+	EndIf
+
+	If !Empty(oParams:GetExceto())
+		cQueryFX +=   " AND NT0.NT0_CCLIEN NOT IN ("+ oParams:GetExceto() +") "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetGrpCli())
+		cQueryFX +=   " AND EXISTS ( SELECT '1'"+CRLF
+		cQueryFX +=                 " FROM " + RetSqlName("SA1") + " SA1a (NOLOCK) "+CRLF
+		cQueryFX +=                 " WHERE SA1a.A1_FILIAL  = '" + xFilial("SA1") +"' "+CRLF
+		cQueryFX +=                   " AND SA1a.A1_GRPVEN  = '" + oParams:GetGrpCli() +"' "+CRLF
+		cQueryFX +=                   " AND SA1a.D_E_L_E_T_ = ' ' "+CRLF
+    	cQueryFX +=                   " AND SA1a.A1_COD = NT0.NT0_CCLIEN "+CRLF
+		cQueryFX +=                   " AND SA1a.A1_LOJA = NT0.NT0_CLOJA " +CRLF
+		cQueryFX +=               " ) "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetCliente()) .AND. !Empty(oParams:GetLoja()) .AND. Empty(oParams:GetCasos())
+		cQueryFX +=   "	AND	NT0.NT0_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF // SE O PARÂMETRO POR POR CLIENTE, EXIGE CLIENTE /LOJA
+		cQueryFX +=   "	AND	NT0.NT0_CLOJA  = '"+ oParams:GetLoja() +"' "+CRLF
+ 	EndIf
+
+	If  !Empty(oParams:GetCasos())
+		cQueryFX +=   " AND	( EXISTS ( SELECT '1' "+CRLF
+		cQueryFX +=                 " FROM	" + RetSqlName("NUT") + " NUTB  "+CRLF
+		cQueryFX +=                 " WHERE	NUTB.NUT_FILIAL = '" + xFilial("NUT") +"'  "+CRLF
+		cQueryFX +=                   " AND	NUTB.NUT_CCASO IN ("+ oParams:GetCasos() +") "+CRLF 			// SÓ PODE SE O PARÂMETRO DE NUMERAÇÃO DE CASO FOR INDEPENDENTE DE CLIENTE
+		If !Empty(oParams:GetCliente())
+			cQueryFX +=               "	AND	NUTB.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF 	// SE O PARÂMETRO POR POR CLIENTE, EXIGE CLIENTE /LOJA
+		EndIf
+		If !Empty(oParams:GetLoja())
+			cQueryFX +=               "	AND	NUTB.NUT_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+		EndIf
+		cQueryFX +=                   "	AND	NUTB.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryFX +=                   "	AND	NT0.NT0_COD = NUTB.NUT_CCONTR "+CRLF
+		cQueryFX +=        " ) "+CRLF
+
+		If !Empty(oParams:GetCliente())
+			cQueryFX += " AND NT0.NT0_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF // SE O PARÂMETRO POR POR CLIENTE, EXIGE CLIENTE /LOJA
+		EndIf
+		If !Empty(oParams:GetLoja())
+			cQueryFX += " AND NT0.NT0_CLOJA	= '"+ oParams:GetLoja() +"' "+CRLF
+	 	EndIf
+
+	 	If oParams:GetTDCasos()
+			cQueryFX += " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+			cQueryFX +=              " FROM " + RetSqlName("NW3") + " NW3B  "+CRLF
+			cQueryFX +=              " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"'  "+CRLF
+			cQueryFX +=               " AND EXISTS ( SELECT NUTB.R_E_C_N_O_ "+CRLF
+			cQueryFX +=                              " FROM " + RetSqlName("NUT") + " NUTB "+CRLF
+			cQueryFX +=                              " WHERE NUTB.NUT_FILIAL = '" + xFilial("NUT") +"' "+CRLF
+			cQueryFX +=                                " AND NUTB.NUT_CCASO IN ("+ oParams:GetCasos() +") "+CRLF // SÓ PODE SE O PARÂMETRO DE NUMERAÇÃO DE CASO FOR INDEPENDENTE DE CLIENTE
+			If !Empty(oParams:GetCliente())
+				cQueryFX +=                            " AND NUTB.NUT_CCLIEN = '"+ oParams:GetCliente() +"' "+CRLF // SE O PARÂMETRO POR POR CLIENTE, EXIGE CLIENTE /LOJA
+			EndIf
+			If !Empty(oParams:GetLoja())
+				cQueryFX +=                            " AND NUTB.NUT_CLOJA  = '"+ oParams:GetLoja() +"' "+CRLF
+			EndIf
+			cQueryFX +=                                " AND NUTB.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryFX +=                                " AND NUTB.NUT_CCONTR = NW3B.NW3_CCONTR "+CRLF
+			cQueryFX +=                           " ) "+CRLF
+			cQueryFX +=               " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryFX +=               " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+			cQueryFX +=            " ) "+CRLF
+		EndIf
+		cQueryFX +=      " ) "+CRLF
+	EndIf
+
+
+	If  !Empty(oParams:GetContrato())
+		If oParams:GetTDContr()
+			cQueryFX += " AND ( NT0.NT0_COD IN ("+  oParams:GetContrato() +")  "+CRLF
+			cQueryFX +=       " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+			cQueryFX +=                    " FROM " + RetSqlName("NW3") + " NW3B (NOLOCK)  "+CRLF
+			cQueryFX +=                    " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"'  "+CRLF
+			cQueryFX +=                      " AND NW3B.NW3_CCONTR IN ("+ oParams:GetContrato() +") "+CRLF
+			cQueryFX +=                      " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+			cQueryFX +=                      " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+			cQueryFX +=                  " ) "+CRLF
+			cQueryFX +=      " ) "+CRLF
+		Else
+			cQueryFX += " AND NT0.NT0_COD IN ("+ oParams:GetContrato() +") "+CRLF
+		EndIf
+	EndiF
+
+	If !Empty(oParams:GetTipoHon())
+		cQueryFX += " AND ( NT0.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryFX +=       " OR EXISTS ( SELECT NW3B.R_E_C_N_O_ "+CRLF
+		cQueryFX +=                    " FROM " + RetSqlName("NW3") + " NW3B "+CRLF
+		cQueryFX +=                    " WHERE NW3B.NW3_FILIAL = '" + xFilial("NW3") +"' "+CRLF
+		cQueryFX +=                      " AND EXISTS ( SELECT NT0B.R_E_C_N_O_ "+CRLF
+		cQueryFX +=                                    " FROM " + RetSqlName("NT0") + " NT0B "+CRLF
+		cQueryFX +=                                    " WHERE NT0B.NT0_FILIAL = '" + xFilial("NT0") +"' "+CRLF
+		cQueryFX +=                                      " AND NT0B.NT0_CTPHON = '"+ oParams:GetTipoHon() +"' "+CRLF
+		cQueryFX +=                                      " AND NT0B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryFX +=                                      " AND NT0B.NT0_COD = NW3B.NW3_CCONTR"+CRLF
+		cQueryFX +=                                  " ) "+CRLF
+		cQueryFX +=                      " AND NW3B.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryFX +=                      " AND NW3B.NW3_CJCONT = NW3.NW3_CJCONT "+CRLF
+		cQueryFX +=                 " ) "+CRLF
+		cQueryFX +=      " ) "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetEscrit())
+		cQueryFX += " AND NT0.NT0_CESCR = '"+oParams:GetEscrit()+"' "+CRLF
+	End If
+
+	If !Empty(oParams:GetSocio())
+		cQueryFX += " AND (	(NW2.NW2_CPART IS NULL AND NT0.NT0_CPART1 = '"+  oParams:GetSocio() +"')  "+CRLF
+		cQueryFX +=        " OR "+CRLF
+		cQueryFX +=        " NW2.NW2_CPART = '"+  oParams:GetSocio() +"'  "+CRLF
+		cQueryFX +=      " ) "+CRLF
+	EndiF
+
+	If !Empty(oParams:GetMoeda())
+		cQueryFX += " AND (	(NW2.NW2_CMOE IS NULL AND NT0.NT0_CMOE = '"+  oParams:GetMoeda() +"')  "+CRLF
+		cQueryFX +=        " OR "+CRLF
+		cQueryFX +=        " NW2.NW2_CMOE = '"+  oParams:GetMoeda() +"'  "+CRLF
+		cQueryFX +=      " ) "+CRLF
+	EndiF
+
+	If !Empty(oParams:GetDIniH()) .AND. !Empty(oParams:GetDFinH())
+		cQueryFX += " AND NT1.NT1_DATAFI >= '" + DtoS(oParams:GetDIniH()) +"' "+CRLF
+		cQueryFX += " AND NT1.NT1_DATAFI <= '" + DtoS(oParams:GetDFinH()) +"' "+CRLF
+	EndIf
+
+	If oParams:GetSituac() <> "1"  .AND. !oParams:GetChkApaga()
+		cQueryFX += " AND NT1.NT1_CPREFT = '' "+CRLF
+	Else
+		cQueryFX += " AND ( EXISTS ( SELECT NX0a.R_E_C_N_O_ "+CRLF
+		cQueryFX +=                 " FROM " + RetSqlName("NX0") + " NX0a "+CRLF
+		cQueryFX +=                 " WHERE NX0a.NX0_FILIAL = '" + xFilial("NX0") +"' "+CRLF
+		cQueryFX +=                   " AND NX0a.NX0_SITUAC IN ('2','3') "+CRLF
+		cQueryFX +=                   " AND NX0a.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryFX +=                   " AND NX0a.NX0_COD = NT1.NT1_CPREFT "+CRLF
+		cQueryFX +=               " ) "+CRLF
+		cQueryFX +=       " OR NT1.NT1_CPREFT = '"+ Space(TamSx3('NT1_CPREFT')[1]) + "' "+CRLF
+		cQueryFX +=      " ) "+CRLF
+	EndIf
+	cQueryFX +=     " AND NOT EXISTS ( SELECT NXG.NXG_CPREFT  "+CRLF
+	cQueryFX +=                       " FROM " + RetSqlName("NXG") + " NXG  "+CRLF
+	cQueryFX +=                       "	WHERE NXG.NXG_FILIAL = '" + xFilial("NXG") +"' "+CRLF
+	cQueryFX +=                         " AND NXG.NXG_CPREFT = NT1.NT1_CPREFT "+CRLF
+	cQueryFX +=                         " AND NXG.NXG_CPREFT > '' "+CRLF
+	cQueryFX +=                         " AND NXG.NXG_CFATUR > ''  "+CRLF
+	cQueryFX +=                         " AND NXG.NXG_CESCR	> ''  "+CRLF
+	cQueryFX +=                         " AND NXG.D_E_L_E_T_ = ' '  "+CRLF
+	cQueryFX +=                     " ) "+CRLF
+	cQueryFX +=     " AND NT0.D_E_L_E_T_ = ' ' "+CRLF
+	cQueryFX +=     " AND NRA.D_E_L_E_T_ = ' ' "+CRLF
+	cQueryFX +=     " AND NTH.D_E_L_E_T_ = ' ' "+CRLF
+	cQueryFX +=     " AND NT1.D_E_L_E_T_ = ' ' "+CRLF
+
+
+Return (cQueryFX)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA201AFA(oParams)
+
+Rotina para filtrar as Faturas Adicionais que atendam aos parâmetros na
+	emissão da pré-fatura
+
+@author David G. Fernandes
+@since 20/07/11
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA201AFA(oParams)
+	//Local aRet := {.T.,"JAFATFA"}
+	Local cQueryFA := ""
+
+	cQueryFA := "SELECT NVV.NVV_COD,"+CRLF
+	cQueryFA +=       " ' ' NW2_COD,"+CRLF
+	cQueryFA +=       "	NT0.NT0_COD,"+CRLF
+	cQueryFA +=       "	NT0.NT0_CRELAT,"+CRLF
+	cQueryFA +=       "	NVW.NVW_CCLIEN NVE_CCLIEN,"+CRLF
+	cQueryFA +=       " NVW.NVW_CLOJA NVE_LCLIEN,"+CRLF
+	cQueryFA +=       "	NVW.NVW_CCASO NVE_NUMCAS,"+CRLF
+	cQueryFA +=       "	'2' TEMTS,"+CRLF
+	cQueryFA +=       "	'2' TEMLT,"+CRLF
+	cQueryFA +=       "	'2' TEMDP,"+CRLF
+	cQueryFA +=       "	'2' TEMFX,"+CRLF
+	cQueryFA +=       "	'1' TEMFA,"+CRLF
+	cQueryFA +=       "	'2' SEPARA "+CRLF
+	cQueryFA +=     " FROM " + RetSqlName("NT0") + " NT0 (NOLOCK), "+CRLF
+	cQueryFA +=          " " + RetSqlName("NVV") + " NVV (NOLOCK), "+CRLF
+	cQueryFA +=          " " + RetSqlName("NVW") + " NVW (NOLOCK) "+CRLF
+	cQueryFA +=     " WHERE	1 = 1 "+CRLF
+	cQueryFA +=       " AND NVV.NVV_FILIAL = '" + xFilial("NVV") +"' "+CRLF
+	cQueryFA +=       " AND NT0.NT0_FILIAL = '" + xFilial("NT0") +"' "+CRLF
+	cQueryFA +=       " AND NVW.NVW_FILIAL = '" + xFilial("NVW") +"' "+CRLF
+	cQueryFA +=       " AND	NVV.NVV_CCONTR = NT0.NT0_COD "+CRLF
+	cQueryFA +=       " AND NVV.NVV_COD = NVW.NVW_CODFAD "+CRLF
+	cQueryFA +=       "	AND	NVV.NVV_SITUAC = '1' "+CRLF
+	If  !Empty(oParams:GetContrato())
+    	cQueryFA +=   " AND NVV.NVV_CCONTR IN (" + oParams:GetContrato() +") "+CRLF
+	Else
+		cQueryFA +=   " AND NVV.NVV_CCONTR > '' "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetCliente()) .AND. !Empty(oParams:GetLoja()) .AND. Empty(oParams:GetCasos())
+		cQueryFA +=   " AND NVV.NVV_CCLIEN 	= '"+ oParams:GetCliente() +"' "+CRLF // SE O PARÂMETRO POR POR CLIENTE, EXIGE CLIENTE /LOJA
+	   	cQueryFA +=   " AND NVV.NVV_CLOJA	= '"+ oParams:GetLoja() +"' "+CRLF
+ 	EndIf
+
+	If !Empty(oParams:GetExceto())
+		cQueryFA +=   " AND NVV.NVV_CCLIEN NOT IN ("+ oParams:GetExceto() +") "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetGrpCli())
+		cQueryFA +=   " AND EXISTS ( SELECT SA1a.R_E_C_N_O_ "+CRLF
+		cQueryFA +=                 " FROM " + RetSqlName("SA1") + " SA1a (NOLOCK) "+CRLF
+		cQueryFA +=                 " WHERE SA1a.A1_FILIAL = '" + xFilial("SA1") +"' "+CRLF
+		cQueryFA +=                   " AND SA1a.A1_GRPVEN = '" + oParams:GetGrpCli() +"' "+CRLF
+		cQueryFA +=                   " AND SA1a.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryFA +=                   " AND SA1a.A1_COD = NVV.NVV_CCLIEN "+CRLF
+		cQueryFA +=                   " AND SA1a.A1_LOJA = NVV.NVV_CLOJA "+CRLF
+		cQueryFA +=               " ) "+CRLF
+	EndIf
+
+	If  !Empty(oParams:GetCasos())
+		cQueryFA +=   " AND EXISTS ( SELECT NVWa.R_E_C_N_O_ "+CRLF
+		cQueryFA +=                 " FROM " + RetSqlName("NVW") + " NVWa (NOLOCK) "+CRLF
+		cQueryFA +=                 " WHERE NVWa.NVW_FILIAL	= '" + xFilial("NVW") +"' "+CRLF
+		If !Empty(oParams:GetCliente())
+			cQueryFA +=               " AND NVWa.NVW_CCLIEN	= '"+ oParams:GetCliente() +"' "+CRLF
+		EndIf
+		If !Empty(oParams:GetLoja())
+			cQueryFA +=               " AND NVWa.NVW_CLOJA = '"+ oParams:GetLoja() +"' "+CRLF
+		EndIf
+		cQueryFA +=                   " AND NVWa.NVW_CCASO IN ("+ oParams:GetCasos() +") "+CRLF
+		cQueryFA +=                   " AND NVWa.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryFA +=                   " AND NVWa.NVW_CODFAD  = NVV.NVV_COD "+CRLF
+		cQueryFA +=               " ) "+CRLF
+		cQueryFA +=   " AND NVV.D_E_L_E_T_ = ' ' "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetDIniFA()) .AND. !Empty(oParams:GetDFinFA())
+		cQueryFA +=   " AND NVV.NVV_DTBASE BETWEEN '" + DtoS(oParams:GetDIniFA()) + "' AND '" + DtoS(oParams:GetDFinFA()) +"' "+CRLF
+	EndIf
+
+	If !Empty(oParams:GetSocio())
+		cQueryFA +=   " AND NVV.NVV_CPART1 = '"+  oParams:GetSocio() +"' "+CRLF
+	EndiF
+
+	If !Empty(oParams:GetMoeda())
+		cQueryFA +=   " AND NVV.NVV_CMOE3 = '"+  oParams:GetMoeda() +"' "+CRLF
+	EndiF
+
+	If !Empty(oParams:GetEscrit())
+		cQueryFX +=   " AND NVV.NVV_CESCR = '"+oParams:GetEscrit()+"' "+CRLF
+	End If
+
+	If oParams:GetSituac() <> "1"  .AND. !oParams:GetChkApaga()
+		cQueryFA +=   " AND NVV.NVV_CPREFT = '' "+CRLF
+	Else
+		cQueryFA +=   " AND ( EXISTS ( SELECT NX0a.R_E_C_N_O_ "+CRLF
+		cQueryFA +=                   " FROM " + RetSqlName("NX0") + " NX0a "+CRLF
+		cQueryFA +=                   " WHERE NX0a.NX0_FILIAL = '" + xFilial("NX0") +"' "+CRLF
+		cQueryFA +=                     " AND NX0a.NX0_SITUAC IN ('2','3') "+CRLF
+		cQueryFA +=                     " AND NX0a.D_E_L_E_T_ = ' ' "+CRLF
+		cQueryFA +=                     " AND NX0a.NX0_COD = NVV.NVV_CPREFT "+CRLF
+		cQueryFA +=                 " ) "+CRLF
+		cQueryFA +=         " OR NVV.NVV_CPREFT = '"+ Space(TamSx3('NVV_CPREFT')[1]) + "' "+CRLF
+		cQueryFA +=        " ) "+CRLF
+	EndIf
+	cQueryFA +=       " AND NOT EXISTS ( SELECT NXG.R_E_C_N_O_  "+CRLF
+	cQueryFA +=                         " FROM " + RetSqlName("NXG") + " NXG  "+CRLF
+	cQueryFA +=                         " WHERE NXG.NXG_FILIAL = '" + xFilial("NXG") +"' "+CRLF
+	cQueryFA +=                           " AND NXG.NXG_CPREFT = NVV.NVV_CPREFT "+CRLF
+	cQueryFA +=                           " AND NXG.NXG_CPREFT > '' "+CRLF
+	cQueryFA +=                           " AND NXG.NXG_CFATUR > '' "+CRLF
+	cQueryFA +=                           " AND NXG.NXG_CESCR > '' "+CRLF
+	cQueryFA +=                           "	AND	NXG.D_E_L_E_T_ = ' ' "+CRLF
+	cQueryFA +=                       " )  "+CRLF
+	cQueryFA +=       " AND NVV.D_E_L_E_T_ = ' ' "+CRLF
+	cQueryFA +=       " AND NT0.D_E_L_E_T_ = ' ' "+CRLF
+
+Return (cQueryFA)

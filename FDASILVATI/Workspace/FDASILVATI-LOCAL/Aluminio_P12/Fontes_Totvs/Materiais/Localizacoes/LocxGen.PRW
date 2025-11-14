@@ -1,0 +1,2327 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "LOCXGEN.CH"
+
+#Define ScTitulo    1
+#Define ScCampo     2
+#Define ScPicture   3
+#Define SnTamanho   4
+#Define SnDecimal   5
+#Define ScValid     6
+#Define ScUsado     7
+#Define ScTipo      8
+#Define ScArquivo   9
+#Define ScContexto 10
+#Define ScConteudo 11
+#Define SnOrdem    12
+#Define SlObrigat  13                             
+#Define ScObjPai   14
+#Define ScChange   15
+#Define ScF3       16
+#Define ScWhen     17
+#Define SnTop      18
+#Define SnLeft     19
+#Define SlCombo    20
+#Define SaItens    21
+#Define SbRetCpo   22
+#Define SbInitPad  23
+
+#Define nMaxPar    23
+
+STATIC cLastDlg	
+STATIC aCacheSX3
+/*
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o	  ³ LocxMod  ³ Autor ³ Guilherme C. Leal    ³ Data ³ 20010711 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o  ³ Cria Tela de acordo com os parametros passados.			  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso		  ³ Generico										   		  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+ */              //   1         2       3        4        5       6      7       8    9   10    11     12      13     14     15        16        17      18     19      20     21         22       23      24      25       26       27    28     29
+FUNCTION LocxMod(aParHead,aCposCab,aParRod,aCposRod,aParGrid,aCpos,cTitulo,aCordW,lGD,aCGD,aCSbx,nOpcx,cFldOK,cLineOk,cAllOk,__cFunOk,__cFunCanc,cIniLin,aGetsGD,nMax,lDelGetD,__aBotoes,__aTeclas,aObjs,__cDelOk,cOnInit,lEnchBar,lEndWnd,aOrditem)
+
+// DEFINES REFERENTES AOS PARAMETROS QUE SERAO PASSADOS PARA A LOCXHEAD
+#Define SHcAlias    1
+#Define SHlMark     2
+#Define SHaCpos     3
+#Define SHaCposNo   4
+#Define SHaCposExt  5
+#Define SHaPEHeader 6
+#Define SHlConsUso  7
+
+#Define SHnMax      7
+
+// DEFINES REFERENTES AOS PARAMETROS QUE SERAO PASSADOS PARA A LOCXGRID
+#Define SCcAlias    1
+#Define SCcWhile    2
+#Define SCc_CondIf  3
+#Define SClMark     4
+#Define SCcCMarca   5
+#Define SCcSeek     6
+#Define SCnInd      7
+#Define SCaCpos     8
+#Define SCaCposNo   9
+#Define SCaCposExt  10
+#Define SCaPECols   11
+#Define SCaPEHeader 12
+#Define SClConsUso  13
+
+#Define SCnMax      13
+
+Local aArea     := { Alias() , IndexOrd() , RecNo() }
+Local nOpca     := 0,nIaHead,nPosAt, i, c_Campo, nX, nY, cCaption, cPict, cValid, cF3, cWhen, nLargSay, nLargGet, uConteudo, oSay, oGet
+Local nCOunt,cBlkGet,	cBlkWhen,cBlkVld, oSaveGetdad := Nil, aSvRot := Nil
+Local aRetGrid  := {}
+Local bGotFocus := ""
+Local nIaCbo
+Local aCposObrig:= {}
+Local aCposTela := {}
+Local __lOk     := .F.
+Local lCabec    := .F.
+Local lRodape   := .F.
+Local lA465CANC := ExistBlock("A465CANC")
+Local cVar		:= ""
+Local aCache	:= {}
+Local lAutoOk	:= .T.
+Local aGetsAuto	:= {}
+Local nMaxPE    := 0
+Local xTitulo	:= ""
+
+Private Inclui  := ( nOpcx == 3 )
+Private _l_AllOk:= .F.
+Private aCoord	:= {}
+Private __aoGets    := {}
+Private __aCpTela   := {}
+Private __aObjs     := {}
+// Variáveis declaradas para compatibilizacao com outras rotinas do SIGA
+Private Altera:=.t.,lRefresh:=.t.,aTELA:=Array(0,0),aGets:=Array(0),bCampo:={|nCPO|Field(nCPO)},nPosAnt:=9999,nColAnt:=9999
+Private cSavScrVT,cSavScrVP,cSavScrHT,cSavScrHP,CurLen,nPosAtu:=0
+Private __cFldOk
+Private cNomeDlg := "_o_Dlg00"
+Private oGetDados
+Private aRecnos	:=	{}
+If Type(cNomeDlg)!="U"
+	nI:=1
+	cNomeDlg:= "_o_Dlg" + StrZero(nI,2)
+	While Type(cNomeDlg)!="U"
+		nI++
+		cNomeDlg:= "_o_Dlg" + StrZero(nI,2)
+		cLastDlg:=	cNomeDlg
+	EndDo
+EndIf
+
+Iif(Empty(__cFunOk),__cFunOk:=NIL,)
+Iif(Empty(__cFunCanc),__cFunCanc:=NIL,)
+Iif(Empty(cOnInit),cOnInit:=NIL,)
+
+Default aCordW    := {0,0,414,635}
+Default cTitulo   := FunDesc()
+Default lGD		  := aParGrid != NIL .Or.(Type("aCols")!="U" .And. Type("aHeader")!="U" .And. aCols!=NIL .And. aHeader!=NIL)
+lRodape   := aCposRod!=NIL .Or. aParRod!=NIL   // Não tem Default mesmo, é proposital.
+Default aCGD	  := If(lRodape,{65,2,151,317},{100,2,202,317})
+Default aCSbx	  := IIf(lGD .Or. lRodape,{014,002,aCGD[1]-16,Round(aCordW[4]/2,0)-2},{014,002,Round(aCordW[3]/2,0)-14,Round(aCordW[4]/2,0)-2})
+Default nOpcx	  := 3
+Default cFldOK    := ".T."
+Default cLineOk   := "AlwaysTrue()"
+Default cAllOk	  := "AlwaysTrue()"
+Default nCount	  := 0
+Default lDelGetD  := .T.
+Default cIniLin   := NIL
+Default nMax      := 99
+Default __aTeclas := {}
+Default __cFunOk  := "AlwaysTrue()"
+Default __cFunCanc:= "__ModxGenCancel()"
+Default __cDelOk  := "AlwaysTrue()"
+Default cOnInit   := ".T."
+Default lEnchBar  := .T.
+Default lEndWnd   := .T.
+
+
+xTitulo	:= cTitulo + " - " + (	IIf( nOpcx == 2, Upper(STR0020),; 
+								IIf( nOpcx == 3, Upper(STR0019),;
+								IIf( nOpcx == 4, Upper(STR0023),; 
+								IIf( nOpcx == 5, IIf( !IsInCallStack("LocXAnula"), Upper(STR0021), Upper(STR0022) ),;
+													"" ) ) ) ) )
+
+bFunOk    :=&("{||" + __cFunOk   + "}")
+bFunCancel:=&("{||" + __cFunCanc + "}")
+bOnInit   :=&("{||" + cOnInit    + "}")
+
+__cFldOk  := cFldOK
+__cLineOk := cLineOK
+__nOpcx	  := nOpcx
+cFunDelOk := __cDelOk
+If Type("aRotina") == "A"
+	aSvRot := aClone(aRotina)
+	For nX := Len(aSvRot) to 9
+		AADD(aRotina,{"","",0,nOpcx})
+	Next
+Else
+	aRotina := {}
+	For nX := 1 to 10
+		AADD(aRotina,{"","",0,nOpcx})
+	Next
+EndIf
+
+If Len(__aTeclas) > 0
+	AEval(__aTeclas,{|x| SetKey(x[1],x[2])})
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Ponto de Entrada para alterar o numero maximo de itens da GetDados ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If ExistBlock('LOCXITEM')
+	nMaxPE:=ExecBlock("LOCXITEM",.F.,.F.,{nMax,FunName()})
+	If Valtype(nMaxPE)=="N"
+		nMax := nMaxPE
+	EndIf
+Endif	
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Tratamento da Rotina Automatica                 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If ( Type("lLocxAuto") == "U" .Or. !lLocxAuto )
+
+	DEFINE MSDIALOG &(cNomeDlg) TITLE OemToAnsi(xTitulo) FROM aCordW[1],aCordW[2] TO aCordW[3],aCordW[4] PIXEL OF oMainWnd VBX
+	
+	AAdd(__aObjs,&(cNomeDlg))
+	i:=0
+	If aObjs!=NIL
+		For i:=1 to Len(aObjs)
+			If Len(aObjs[i]) < 3 .Or. aObjs[i][3] <> 2
+				oObj:=&(aObjs[i,2])
+				&(aObjs[i,1]):=oObj
+				AAdd(__aObjs,oObj)
+		    Endif
+		Next i
+	EndIf
+	
+	If aParHead!=NIL
+		ASize(aParHead,SHnMax)
+		//Se forem informados Alias + aCpos, passa aCposCab como campos externos para serem adicionados
+		If aParHead[SHaCposExt]==NIL .And. aCposCab!=NIL .And. Len(aCposCab)>0
+			aParHead[SHaCposExt]:=AClone(aCposCab)
+		Endif
+		aCposCab:=LocxHead(aParHead[SHcAlias],aParHead[SHlMark],aParHead[SHaCpos],aParHead[SHaCposNo],aParHead[SHaCposExt],aParHead[SHaPEHeader],aParHead[SHlConsUso])[1]
+	Endif
+	
+	If !Empty(aCposCab) .And. aCGD[1] >= 40 // verifica se existem campos a serem criados, e se a GetDados não vai sobrepo-los.
+		AEval(aCposCab,{|x| If(Len(x) < ScObjPai .Or. Empty(x[ScObjPai]),lCabec:=.T.,)})
+		If lCabec 
+			oSbx:= TScrollBox():New(&(cNomeDlg), aCSbx[1],aCSbx[2],aCSbx[3],aCSbx[4],.T.,.F.,.T.)
+			AAdd(__aObjs,oSbx)
+		EndIf
+		cPai := ""
+		For i:=1 to Len(aCposCab)
+			&("M->" + aCposCab[i][ScCampo]):=NIL
+			_aGet:=LocxGet(aCposCab[i],"oSBx",nOpcx)
+			If ValType(_aGet[1])=="O"
+				AAdd(__aoGets,_aGet[1]) 
+			Endif
+			If ValType(_aGet[2])=="A"
+				AAdd(aCposObrig,_aGet[2])
+			Endif
+		Next
+		If Len(__aoGets) > 0 
+			__aoGets[1]:SetFocus()
+		EndIf
+	EndIf
+
+	If lGD
+		If aParGrid !=NIL
+			aSize(aParGrid,SCnMax)
+			aRetGrid:=LocxGrid(aParGrid[SCcAlias],aParGrid[SCcWhile],aParGrid[SCc_CondIf],aParGrid[SClMark],;
+			aParGrid[SCcCMarca],aParGrid[SCcSeek],aParGrid[SCnInd],aParGrid[SCaCpos],;
+			aParGrid[SCaCposNo],aParGrid[SCaCposExt],aParGrid[SCaPECols],aParGrid[SCaPEHeader],aParGrid[SClConsUso],,aOrdItem)
+			
+			If !Empty(aRetGrid) .And. ValType(aRetGrid)=="A" .And. Len(aRetGrid)>0
+				aCols  :=aRetGrid[5]
+				aHeader:=aRetGrid[1]
+				aRecnos:=aRetGrid[6]
+			EndIf
+			If !Empty(cIniLin)
+				For nIaHead := 1 to Len(aHeader)
+					nPosAt:=At(UPPER(AllTrim(aHeader[nIaHead][2])),cIniLin)
+					If nPosAt>0
+						If Substr(cIniLin,nPosAt-1,1)=="+"
+							AEval(aCols,{|x| x[nIaHead]:=IIf(aHeader[nIaHead][8]=="C",Soma1(x[nIaHead]),x[nIaHead]++)})
+						Endif
+					Endif
+				Next
+			Endif
+		Endif
+		If Type("aCols")!="U" .And. Type("aHeader")!="U"
+			oGetDados:=MSGetDados():New(aCGD[1],aCGD[2],aCGD[3],aCGD[4],nOpcX,"__ModLinOK()","AlwaysTrue()",cIniLin,lDelGetD,aGetsGD,,,nMax,"__ModFldOk()",,,Iif(lDelGetD,"__ModDelOk()",Nil),)
+			AAdd(__aObjs,oGetDados)			
+		   	If IsInCallStack("MATA120") .And. Type('lPasMCV')!="U" .And. ValType(lPasMCV)=="L" .And. lPasMCV
+					N := 1
+			Endif
+		EndIf
+	Endif
+	If aParRod!=NIL
+		ASize(aParRod,SHnMax)
+		//Se forem informados Alias + aCpos, passa aCposRod como campos externos para serem adicionados
+		If aParRod[SHaCposExt]==NIL .And. aCposCab!=NIL .And. Len(aCposCab)>0
+			aParRod[SHaCposExt]:=AClone(aCposCab)
+		Endif
+		aCposRod:=LocxHead(aParRod[SHcAlias],aParRod[SHlMark],aParRod[SHaCpos],aParRod[SHaCposNo],aParRod[SHaCposExt],aParRod[SHaPEHeader],aParRod[SHlConsUso])[1]
+	Endif
+	i:=1
+	If aCposRod!=NIL
+		lSbx:=.F.
+		AEval(aCposRod,{|x| If(Len(x) < ScObjPai .Or. Empty(x[ScObjPai]),lSbx:=.T.,)})
+		If lSbx
+			oSbxRod:= TScrollBox():New(&(cNomeDlg),aCGD[3]+2,aCSbx[2],aCSbx[3],aCSbx[4],.T.,.F.,.T.)
+			AAdd(__aObjs,oSbxRod)
+		EndIf
+		aCoord:={}
+		For i:=1 to Len(aCposRod)
+			&("M->" + aCposRod[i][ScCampo]):=NIL
+			_aGet:=LocxGet(aClone(aCposRod[i]),"oSBxRod",nOpcx)
+			If ValType(_aGet[1])=="O"
+				AAdd(__aoGets,_aGet[1])
+			Endif
+			If ValType(_aGet[2])=="A"
+				AAdd(aCposObrig,_aGet[2])
+			Endif
+		Next
+	EndIf
+	
+	ModxAtuObj()
+	If lEnchBar
+		If aScan(&(cNomeDlg):ACONTROLS,{|x| x:CREADVAR == "M->F2_CLIENTE"}) > 0
+			&(cNomeDlg):ACONTROLS[aScan(&(cNomeDlg):ACONTROLS,{|x| x:CREADVAR == "M->F2_CLIENTE"})]:SetFocus()
+		ElseIf aScan(&(cNomeDlg):ACONTROLS,{|x| x:CREADVAR == "M->F1_FORNECE"}) > 0
+			&(cNomeDlg):ACONTROLS[aScan(&(cNomeDlg):ACONTROLS,{|x| x:CREADVAR == "M->F1_FORNECE"})]:SetFocus()
+		EndIf
+		ACTIVATE MSDIALOG &(cNomeDlg) ON INIT (EnchoiceBar(&(cNomeDlg),{|| __lOk:=Iif ( ValidQtd(),(__ModxOk(bFunOk,cAllOk,aCposObrig,lEndWnd,,aRetGrid)),.F.) },{|| Eval(bFunCancel),&(cNomeDlg):End() },,__aBotoes,,,,.F.),Eval(bOnInit),ModxAtuObj()) CENTERED
+		//	ACTIVATE MSDIALOG &(cNomeDlg) ON INIT (EnchoiceBar(&(cNomeDlg),{||__lOk:=__ModAllOk(cAllOk,aCposObrig),If(__lOk,Eval(bFunOk),),If(__lOk,&(cNomeDlg):End(),)},{||Eval(bFunCancel),&(cNomeDlg):End()},,__aBotoes),Eval(bOnInit),ModxAtuObj()) CENTERED
+	Else
+		ACTIVATE MSDIALOG &(cNomeDlg) ON INIT (Eval(bOnInit),ModxAtuObj()) CENTERED
+	EndIf
+	nNumDlg:=Val(Right(cNomeDlg,2))
+	If nNumDlg >=1
+		cNomeDlg := "_o_Dlg" + StrZero(nNumDlg-1,2)
+	EndIf
+	If Len(__aTeclas) > 0
+		AEval(__aTeclas,{|x| SetKey(x[1],NIL)})
+	EndIf
+	
+	If IsInCallStack("MATA465N") .And. !__lOk .And. lA465CANC
+		lA465CANC:= ExecBlock("A465CANC",.F.,.F.,aCfgnf[8])
+	EndIf	
+Else
+
+	i:=0
+	If aObjs!=NIL
+		For i:=1 to Len(aObjs)
+			If Len(aObjs[i]) < 3 .Or. aObjs[i][3] <> 1
+				oObj:=&(aObjs[i,2])
+				&(aObjs[i,1]):=oObj
+			Endif	
+		Next i
+	EndIf
+
+//	Eval(bOnInit)
+	
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³Acerta o tamanho da aCposCab³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+	If aCposCab!=NIL
+		Aeval(aCposCab,{|x| ASize(x,nMaxPar)})
+	Endif
+	If aParHead!=NIL
+		ASize(aParHead,SHnMax)
+		//Se forem informados Alias + aCpos, passa aCposCab como campos externos para serem adicionados
+		If aParHead[SHaCposExt]==NIL .And. aCposCab!=NIL .And. Len(aCposCab)>0
+			aParHead[SHaCposExt]:=AClone(aCposCab)
+		Endif
+		aCposCab:=LocxHead(aParHead[SHcAlias],aParHead[SHlMark],aParHead[SHaCpos],aParHead[SHaCposNo],aParHead[SHaCposExt],aParHead[SHaPEHeader],aParHead[SHlConsUso])[1]
+	Endif
+
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³Inicializa as variaveis do Cabecalho                    ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If !Empty(aCposCab) // verifica se existem campos a serem criados
+		SX3->(DbSetOrder(2))		
+		For i:=1 to Len(aCposCab)
+			If SX3->(MsSeek(aCposCab[i][ScCampo]))
+				&("M->" + aCposCab[i][ScCampo]):= Criavar( aCposCab[i][ScCampo])
+    		Else
+				&("M->" + aCposCab[i][ScCampo]):= NIL
+			Endif
+		Next
+	Endif	
+
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³Monta, Valida e Executa Gatilhos dos Campos do Cabecalho³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If !Empty(aCposCab) // verifica se existem campos a serem criados
+		SX3->(DbSetOrder(2))		
+		For i:=1 to Len(aCposCab)
+
+			If SX3->(MsSeek(aCposCab[i][ScCampo]))
+				&("M->" + aCposCab[i][ScCampo]):= Criavar( aCposCab[i][ScCampo])
+    		Else
+				&("M->" + aCposCab[i][ScCampo]):= NIL
+			Endif
+
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Executa Incializacao Padrao                      ³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			If Type("aCposCab[i,"+Alltrim(Str(SbInitPad))+"]")=="B"
+				&("M->" + aCposCab[i][ScCampo]):= EVAL(aCposCab[i,SbInitPad],aCposCab[i][ScCampo] )			
+			Endif
+			cVar := Upper(AllTrim(aCposCab[i,ScCampo]))
+			__READVAR := "M->"+cVar
+
+			LocxGet(aCposCab[i],,nOpcx,,.T.)			
+		Next i
+		
+		For i:=1 to Len(aCposCab)
+			If (nPosAuto	:=	Ascan(aAutoCab,{|x| alltrim(x[1]) == Alltrim(aCposCab[i,ScCampo]) })) > 0
+				cVar := Upper(AllTrim(aCposCab[i,ScCampo]))
+				aDadSX3	:= LocxGetSX3(aCposCab[i,ScCampo])
+				__READVAR := "M->"+cVar
+
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Valida o campo se nao for exclusao               ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				If nOpcx <> 5 
+					aDadSX3	:= LocxGetSX3(aCposCab[i,ScCampo])
+					If aCposCab[i,ScWhen] <> NIL 
+                    	cWhen	:=	aCposCab[i,ScWhen]
+                    Else
+						cWhen	:=	aDadSX3[4]
+					Endif
+					//
+					// Campos FORNECE,LOJA,DOCUMENTO E SERIE estao so' para visualizacao
+					// por isso nao entra no IF pela validacao de cWhen e nao grava os valores de 
+					// aAutoCab em aGetsAuto, mesmo aAutoCab possuindo os valores
+					//
+					If Empty(cWhen).Or. &(cWhen) .Or. ;
+					( Type("lLocxAuto")<>"U" .And. lLocxAuto .And. cVar $ ("F1_FORNECE/F1_LOJA/F1_DOC/F1_SERIE") )
+						&(__READVAR) := aAutoCab[nPosAuto,2]
+						If aCposCab[i,ScValid] == NIL
+							If !Empty(aDadSX3[1]+aDadSX3[2])
+								If Empty(aDadSX3[1])
+									cValid	:=	aDadSX3[2]
+								ElseIf Empty(aDadSX3[2])	
+									cValid	:=	aDadSX3[1]
+								Else	
+									cValid	:=	aDadSX3[1]+".And."+aDadSX3[2]
+								Endif
+							Endif
+							If aDadSX3[3] == "S" .And. lAutoOk
+								RunTrigger(1,,,,Padr(cVar,10))
+							Endif							
+						Else
+							cValid := If(Empty(aCposCab[i,ScValid]),".T.",aCposCab[i,ScValid])
+						EndIf
+						
+						If !(lRet := &(cValid))
+							//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+							//³Grava Log - Cabecalho          ³
+							//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+							MsLogLocxM(aAutoCab,cVar,.T.)
+							lAutoOk	:=	.F.
+							Exit
+						EndIf
+					EndIf
+					
+				Else
+					&(__READVAR) := aAutoCab[nPosAuto,2]
+				Endif	
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Executa gatilhos se nao for exclusao             ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				AADD(aGetsAuto, cVar) 
+			Endif
+		Next
+	EndIf
+
+	If lGD .And. lAutoOk
+		If aParGrid !=NIL
+			aSize(aParGrid,SCnMax)
+			aRetGrid:=LocxGrid(aParGrid[SCcAlias],aParGrid[SCcWhile],aParGrid[SCc_CondIf],aParGrid[SClMark],;
+			aParGrid[SCcCMarca],aParGrid[SCcSeek],aParGrid[SCnInd],aParGrid[SCaCpos],;
+			aParGrid[SCaCposNo],aParGrid[SCaCposExt],aParGrid[SCaPECols],aParGrid[SCaPEHeader],aParGrid[SClConsUso],,aOrdItem)
+			
+			If !Empty(aRetGrid) .And. ValType(aRetGrid)=="A" .And. Len(aRetGrid)>0
+				aCols  :=aRetGrid[5]
+				aHeader:=aRetGrid[1]
+				aRecnos:=aRetGrid[6]
+			EndIf
+			If !Empty(cIniLin)
+				For nIaHead := 1 to Len(aHeader)
+					nPosAt:=At(UPPER(AllTrim(aHeader[nIaHead][2])),cIniLin)
+					If nPosAt>0
+						If Substr(cIniLin,nPosAt-1,1)=="+"
+							AEval(aCols,{|x| x[nIaHead]:=IIf(aHeader[nIaHead][8]=="C",Soma1(x[nIaHead]),x[nIaHead]++)})
+						Endif
+					Endif
+				Next
+			Endif
+		Endif
+		If Type("aCols")!="U" .And. Type("aHeader")!="U" .And. !lFacImport
+			If !MsGetDAuto(aAutoItens,"__ModLinOK()",{|| AlwaysTrue()},aAutoCab,nOpcx)
+				lAutoOk	:=	.F.
+			EndIf
+			If !lAutoOk
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Grava Log - Cabecalho/Itens    ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				MsLogLocxM(aAutoCab,cVar,.F.)
+			Endif
+		EndIf
+	Endif
+	If lAutoOk
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Acerta o tamanho da aCposRod³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		If aCposRod!=NIL
+			Aeval(aCposRod,{|x| ASize(x,nMaxPar)})
+ 		Endif
+		If aParRod!=NIL
+			ASize(aParRod,SHnMax)
+			//Se forem informados Alias + aCpos, passa aCposRod como campos externos para serem adicionados
+			If aParRod[SHaCposExt]==NIL .And. aCposCab!=NIL .And. Len(aCposCab)>0
+				aParRod[SHaCposExt]:=AClone(aCposCab)
+			Endif
+			aCposRod:=LocxHead(aParRod[SHcAlias],aParRod[SHlMark],aParRod[SHaCpos],aParRod[SHaCposNo],aParRod[SHaCposExt],aParRod[SHaPEHeader],aParRod[SHlConsUso])[1]
+		Endif
+
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Monta, Valida e Executa Gatilhos dos Campos do Rodape
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		i:=1
+		If aCposRod!=NIL .And.!Empty(aCposRod)
+			SX3->(DbSetOrder(2))		
+			For i:=1 to Len(aCposRod)
+				If SX3->(MsSeek(aCposRod[i][ScCampo]))			
+					&("M->" + aCposRod[i][ScCampo]):= Criavar( aCposRod[i][ScCampo])
+    			Else
+					&("M->" + aCposRod[i][ScCampo]):=NIL
+				Endif
+	
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Executa Incializacao Padrao                      ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				If Type("aCposRod[i,"+Alltrim(Str(SbInitPad))+"]")=="B"
+					&("M->" + aCposRod[i][ScCampo]):= EVAL(aCposRod[i,SbInitPad],aCposRod[i][ScCampo] )			
+				Endif
+
+				cVar := Upper(AllTrim(aCposRod[i,ScCampo]))
+				__READVAR := "M->"+cVar
+				LocxGet(aCposRod[i],,nOpcx,,.T.)							
+			Next                     
+			
+			For i:=1 to Len(aCposRod)
+				If (nPosAuto	:=	Ascan(aAutoCab,{|x| Alltrim(Upper(x[1])) == Alltrim(Upper(aCposRod[i,ScCampo])) })) > 0
+					cVar := Upper(AllTrim(aCposRod[i,ScCampo]))			
+					__READVAR := "M->"+cVar
+					LocxGet(aCposRod[i],,nOpcx,,.T.)							
+					&(__READVAR) := aAutoCab[nPosAuto,2]
+					
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³valida o campo se nao for exclusao               ³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					If nOpcx <> 5 
+						If aCposRod[i,ScValid] == NIL
+							aDadSX3	:= LocxGetSX3(aCposRod[i,ScCampo])
+							If aCposRod[i,ScWhen] <> NIL 
+		                    	cWhen	:=	aCposRod[i,ScWhen]
+		                    Else
+								cWhen	:=	aDadSX3[4]
+							Endif
+							If Empty(cWhen).Or. &(cWhen)
+								&(__READVAR) := aAutoCab[nPosAuto,2]
+								If !Empty(aDadSX3[1]+aDadSX3[2])
+									If Empty(aDadSX3[1])
+										cValid	:=	aDadSX3[2]
+									ElseIf Empty(aDadSX3[2])	
+										cValid	:=	aDadSX3[1]
+									Else	
+										cValid	:=	aDadSX3[1]+".And."+aDadSX3[2]
+									Endif
+								Endif	
+								If aDadSX3[2] == "S" .And. lAutoOk
+									RunTrigger(1,,,,Padr(cVar,10))
+								Endif								
+							Endif
+						Else
+							cValid := If(Empty(aCposRod[i,ScValid]),".T.",aCposRod[i,ScValid])
+						EndIf
+						
+						If !(lRet := &(cValid))
+							//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+							//³Grava Log - Rodape             ³
+							//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+							MsLogLocxM(aAutoCab,cVar,.T.)
+							lAutoOk	:=	.F.
+							Exit
+						EndIf
+					Else
+						&(__READVAR) := aAutoCab[nPosAuto,2]					
+					EndIf
+					
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Executa gatilhos se nao for exclusao             ³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					AADD(aGetsAuto, cVar)
+				Endif
+			Next
+		EndIf
+	Endif	
+	AEval(aGetsAuto,{|x| AAdd(__aCpTela,{x,&("M->"+x) })})
+	
+	Eval(bOnInit)
+	
+	If lAutoOk .And. !Eval({|| __lOk:=__ModxOk(bFunOk,cAllOk,aCposObrig,.F.,.F.) })
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Grava Log - TudOK              ³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		MsLogLocxM(aAutoCab,cVar,.T.)
+		lAutoOk	:= .F.
+	Endif    	
+Endif
+If aSvRot != Nil
+	aRotina := aClone(aSvRot)
+Endif
+dbSelectArea(aArea[1])
+dbSetOrder(aArea[2])
+dbGoto(aArea[3])
+
+Return (__lOk)
+
+Static Function __ModxOk(bFunOk,cAllOk,aCposObrig,lEndWnd,lLineOk)
+Local lOk := .T.
+lOk:=__ModAllOk(cAllOk,aCposObrig,lLineOk)
+If lOk
+	Eval(bFunOk)
+	If lEndWnd
+		&(cNomeDlg):End()
+		If SubStr(cNomeDlg,7,2)	== '00'
+			cLastDlg:=Nil
+		Else
+			cLastDlg:= "_o_Dlg"+StrZero(Val(Substr(cNomeDlg,7,2))-1,2)
+		Endif
+	EndIf
+EndIf
+
+Return lOk
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function __ModLinOK()
+Local lRet:=.t. , ni
+
+If Alltrim(Str(__nOpcx,1,0))$"346" .And. !Empty(__cLineOK)
+	lRet := &(__cLineOK)
+	ModxAtuObj()
+EndIf
+Return lRet
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Static Function __ModAllOk(cAllOk,aCposObrig,lLineOk)
+Local lRet:=.T.
+Local nI :=0
+
+DEFAULT lLineOk	:=	.T.
+
+Private aCpos:=aCposObrig
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³O parametro lLineOk foi criado, porque na rotina automatica e preciso ³
+//³validar os obrigatorios e o TudoOk                                    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lLineOk
+	lRet := __ModLinOK()
+Endif
+	
+If lRet .And. Len(aCposObrig)>0
+	For nI:=1 to Len(aCposObrig)
+		If Len(aCposObrig[nI])>0 .And. Eval(aCposObrig[nI][2]) .And. Empty(&(aCposObrig[nI][1])) .And. __nOpcx <> 5
+			lRet:=.F.
+         Aviso(STR0014,STR0015 + AllTrim(aCposObrig[nI][3]) + STR0016,{STR0013}) //"OK"###"AO"###"O Campo "###" deve ser preenchido."###"OK"
+			Exit
+		EndIF
+	Next nI
+Endif
+If lRet .And. !Empty(cAllOk)
+	lRet := &cAllOk
+EndIf
+Return lRet
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function __ModFldOk()
+Local ni
+Local lRet:=.T.
+Local cFieldEdit	:= SubStr(ReadVar(),4,Len(ReadVar()))
+
+If lRet := &__cFldOk
+	For ni:= 1 to Len(__aoGets)
+		__aoGets[ni]:Refresh()
+	Next
+EndIf
+
+If lRet
+	For ni:= 1 to Len(__aoGets)
+		__aoGets[ni]:Refresh()
+	Next
+EndIf
+
+Return lRet
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function __ModDelOk()
+Local ni
+Local lRet:=.T.
+
+lRet := &(cFunDelOk)
+For ni:= 1 to Len(__aoGets)
+	__aoGets[ni]:Refresh()
+Next
+Return lRet
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function LocxTrigger(cCpoTrigger)
+Iif(ExistTrigger(cCpoTrigger),RunTrigger(1),)
+ModxAtuObj()
+Return .T.
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function LocX3VALID(cCampo)
+Local __cVld := ""
+Local nOrdSX3
+If cCampo!=NIL
+	nOrdSX3:=SX3->(IndexOrd())
+	SX3->(DbSetOrder(2))
+	If !SX3->(MsSeek(cCampo))
+		Return ""
+	Endif
+Endif
+__cVld:=IIf(!Empty(SX3->X3_VALID),Alltrim(SX3->X3_VALID),"")
+__cVld+=IIf(!Empty(__cVld),Iif(!Empty(SX3->X3_VLDUSER)," .And. ",""),"")+ Alltrim(SX3->X3_VLDUSER)
+
+Return __cVld
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function ModxAtuObj(lAtuGetd)
+DEFAULT lAtuGetd	:=	.T.
+__aCpTela:={}
+If Type("oGetDados")!= "U" .And. ValType(oGetDados)=="O" .And. lAtuGetd
+	oGetDados:oBrowse:Refresh()
+Endif
+If Type("__aoGets")!= "U" .And. ValType(__aoGets)=="A" 
+	AEval(__aoGets,{|x| x:Refresh(),AAdd(__aCpTela,{IIf(Left(x:cReadVar,3)=="M->",Substr(x:cReadVar,4),x:cReadVar),IIf(ValType(x:Cargo)=="B",EVAL(x:Cargo,x),&(x:cReadVar))})})
+EndIf
+Return .T.
+
+/*------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³LocxHead  ºAutor  ³Guilherme C. Leal   º Data ³  05/27/01   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Monta Cabecalho                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ Generico                                                   º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function LocxHead(cAlias,lMark,aCposYes,aCposNo,aCposExt,aPEHeader,lConsUso,lNewGetDados)
+
+#Define ScFimAHeader 1
+#Define SnPEHeader 1  // Numero de Pontos de Entrada da Funcao
+
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Parametros Recebidos pela funcao                      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ 1. cAlias 	- Arquivo onde buscar as informacoes.                  										³
+//³ 2. lMark 	- Se usa Marca (somente para ListBox).                 										³
+//³ 3. aCposYes 	- Campos utilizados (somente os validos).              										|
+//³ 4. aCposNo 	- Campos que NAO devem aparecer.		              										|
+//³ 5. aCposExt - Array contendo configuracoes de campos Externos ou Formulas								³
+//³				     [n,1]  = Titulo do campo													            ³
+//³                  [n,2]  = Nome do Campo												    	            ³
+//³				     [n,3]  = Picture															            ³
+//³				     [n,4]  = Tamanho															            ³
+//³				     [n,5]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³				     [n,6]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³                  [n,7]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³				     [n,8]  = Tipo do campo													                ³
+//³			         [n,9]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³                  [n,10] = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader	            ³
+//³                  [n,11] = Formula para o conteudo do campo									            ³
+//³                  [n,12] = Coluna em que o campo sera visualizado							            ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Parametros Devolvidos pela funcao                     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³1. aRet	-	Array contendo 6 arrays como descrito abaixo:												³
+//³				[1] = Array com o aHeader                                                                   ³
+//³				[2] = Array contendo somente campos validos dos que foram passados                          ³
+//³				[3] = Array contendo Titulo dos campos validos                                              ³
+//³				[4] = Array contendo Tamanho dos campos validos												³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Declaracao de variaveis³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Local aSavAHeader := IIf(Type("aHeader")=="A",aClone(aHeader),{})
+Local aRet:= Array(4)		//Retorno da funcao
+Local aTam:= {}			//Tamanho dos campos
+Local aCab:= {}			//Titulo dos campos
+Local aSeq:= {}			//Somente os campos validos
+Local aCposAll:={}		//Campos padrao mais os campos enviados pelo párametro aCposExt
+Local nS:=1			//auxiliar
+Local nA:=1			//auxiliar
+Local nX:=0			//auxliar
+Local nG:=0
+Local nI:=0
+If Empty(cAlias)
+	//	Aviso(FunDesc(),"O Alias do arquivo deve ser informado",{"OK"})
+	Return .F.
+EndIf
+
+Private nSel	:=0			//Conteudo do campo "Marca"
+Private aHeader := {}
+
+Default aPEHeader    := {}
+Default lMark        := .F.
+Default aCposYes     := {}
+Default aCposNo      := {}
+Default aCposExt     := {}
+Default lConsUso     := .T.
+Default lNewGetDados := .F.
+ASize(aPEHeader,SnPEHeader)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Verifica se foram passados campos especificos ou se deve montar de acordo com SX3³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If Len(aCposYes)==0
+	aCposYes:={}
+	If lMark
+		//Adiciona campo de marca
+		Aadd(aHeader, {"","nSel","",0,0,"","","","","","",})
+		Aadd(aCposYes  ,"nSel")
+		AAdd(aSeq	,"nSel")
+		AADD(aCab	,"")
+		AADD(aTam	,5)
+	Endif
+	//Buscando configuracoes do SX3
+	DbSelectArea("SX3")
+	DbSetOrder(1)
+	MsSeek(cAlias,.F.)
+	Do While !EOF() .And. X3_ARQUIVO == Alltrim(cAlias)
+		If (!lConsUso .or. (cPaisLoc == "PTG" .and. cEspecie=="NCC" .and. SubStr(X3_CAMPO,At("_",X3_CAMPO),7)$"_DOCMAN|_SERMAN" ) .Or. ;
+				(x3uso(x3_usado) .And. cNivel >= X3_NIVEL)) .And. AScan(aCposNo,{ |x| Alltrim(x)==AllTrim(X3_CAMPO)}) == 0 .Or. ;
+				(cPaisLoc == "PAR" .and. SubStr(X3_CAMPO,At("_",X3_CAMPO),7)$"_VALFRE|_SEGURO|_DESPESA")
+			AAdd(aCposYes,X3_CAMPO)
+		Endif
+		DbSkip()
+	Enddo
+Else
+	If lMark
+		//Adiciona campo de marca
+		Aadd(aHeader, {"","nSel","",0,0,"","","","","","",})
+		Aadd(aCposYes  ,"")
+		AAdd(aSeq	,"")
+		AADD(aCab	,"")
+		AADD(aTam	,0)
+		//Montando campo de acordo com parametros enviados
+		For nX:= Len(aCposYes) To 2 Step -1
+			aCposYes[nX]:= aCposYes[nX-1]
+		Next nX       
+		aCposYes[1]:= "nSel"	
+		aSeq[1]	:= "nSel"
+		aCab[1]	:= ""
+		aTam[1]	:= 5
+	Endif
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Verifica parametro aCposExt para criacao de novos campos e junta estes campos com os campos ³
+//³padrao dentro de um array so (aCposAll)  												   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+AEval(aCposYes,{|x|AAdd(aCposAll,{"",x,"",0,0,"","","","","","",})})
+If aCposExt!=NIL .And. Len(aCposExt) > 0
+	AEval(aCposExt,{|x,y|aSize(x,nMaxPar),If(x[ScPicture]==NIL,aCposExt[y][ScPicture]:="",)})
+	nI := 0
+	For nI:=1 to Len(aCposExt)
+		If AScan(aCposAll,{|x| Alltrim(Upper(x[2]))==Alltrim(Upper(aCposExt[ni][2]))}) == 0
+			If Empty(aCposExt[nI][12]) .Or. aCposExt[nI][12]>Len(aCposAll)
+				AAdd(aCposAll,aCposExt[nI])
+			Else
+				aSize(aCposAll,Len(aCposAll)+1)
+				AIns(aCposAll,aCposExt[nI][12])
+				aCposAll[aCposExt[nI][12]] := aClone(aCposExt[nI])
+			EndIf
+		EndIf
+	Next nI
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Montando aHeader (aHeader) e suas configuracoes de acordo com os campos do array aCposAll³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+DbSelectArea("SX3")
+DbSetOrder(2)
+
+//No caso de usar marca no list, o primeiro campo não deve ser consistido.
+If lMark
+	nS:=2
+Else
+	nS:=1
+Endif
+For nX:=nS to Len(aCposAll)
+	//Verifica se o campo ja existe ou e um campo externo passado por parametro
+	ASize(aCposAll[nX],nMaxPar)
+	If MsSeek(aCposAll[nX][2],.F.) 
+		If  !lConsUso .or. (cPaisLoc == "PTG" .and. cEspecie=="NCC" .and. SubStr(X3_CAMPO,At("_",X3_CAMPO),7)$"_DOCMAN|_SERMAN" ) .Or. ;
+					(x3uso(x3_usado) .And. cNivel >= X3_NIVEL) .Or. AScan(aCposExt,{ |x| x[2] == aCposAll[nX][2] } ) > 0 .Or. ;
+					(cPaisLoc == "PAR" .and. SubStr(X3_CAMPO,At("_",X3_CAMPO),7)$"_VALFRE|_SEGURO|_DESPESA")
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Se o campo foi encontrado no X3 e esta disponivel, adiciona no aHeader    ³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			cTitCpo:=TRIM(X3TITULO())
+			
+			If !lNewGetDados
+				AAdd(aHeader,{cTitCpo, 	X3_CAMPO, 	X3_PICTURE,	X3_TAMANHO,	;
+				X3_DECIMAL, X3_VALID,	X3_USADO,;
+				X3_TIPO, 	X3_ARQUIVO,	X3_CONTEXT, aCposAll[nX][11]} )
+			Else
+				AAdd(aHeader,{cTitCpo, 	X3_CAMPO, 	X3_PICTURE,	X3_TAMANHO,	;
+				X3_DECIMAL, X3_VALID ,	X3_USADO,;
+				X3_TIPO, 	X3_F3    ,	X3_CONTEXT, aCposAll[nX][11]} )			
+			EndIf
+
+			ASize(aHeader[Len(aHeader)],nMaxPar)
+
+			For nG:=1	To Min(Len(aCposAll[nX]),Len(aHeader[Len(aHeader)]))
+				If !Empty(aCposAll[nX][nG])
+					aHeader[Len(aHeader)][nG]	:=	aCposAll[nX][nG]
+				Endif
+			Next	
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Armazena em um array separado as sequencias do aCpos que realmente serao utilizadas,³
+			//³para depois poder se referenciar aos campos.                                        ³
+			//³Nao foi utilizado diretamente o aHeader pois esta rotina monta aHeader              ³
+			//³e Cabecalho do ListBox, e seriam posicoes distintas do Array.                       ³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			AAdd(aCab,cTitCpo)
+			AAdd(aTam,CalcFieldSize(X3_TIPO,Max(len(cTitCpo),X3_TAMANHO),,X3_PICTURE))
+//			AAdd(aTam,Max(len(cTitCpo),X3_TAMANHO)*4.1)
+			AAdd(aSeq,X3_CAMPO)
+		Endif
+	Else
+		//Para a inclusao de um campo EXTERNO, consiste os campos de configuracao que sao obrigatorios
+		If 	aCposAll[nX][1] != NIL .And. 	aCposAll[nX][1] != ""  .And. aCposAll[nX][4] != 0  .And.;
+			aCposAll[nX][2] != NIL .And. aCposAll[nX][2] != "" .And.;
+			aCposAll[nX][8] != NIL .And. aCposAll[nX][8] != "" .And.;
+			aCposAll[nX][11]!= NIL .And. aCposAll[nX][11]!= ""
+			AAdd(aHeader,aCposAll[nx])
+			AAdd(aCab,aCposAll[nX][1])
+			AAdd(aTam,Max(aCposAll[nX][4],Len(aCposAll[nX][1]))*4.1)
+			AAdd(aSeq,aCposAll[nX][2])
+		EndIf
+	EndIf
+	DbSkip()
+Next nX
+
+// Ponto de entrada a ser executado apos a criacao do aHeader.
+If !Empty(aPEHeader[ScFimAHeader]) .And. ExistBlock(aPEHeader[ScFimAHeader])
+	ExecBlock(aPEHeader[ScFimAHeader],.f.,.f.)
+EndIf
+
+aRet[1]:=aClone(aHeader)		// aHeader
+aRet[2]:=aClone(aSeq)		// Array contendo somente campos validos dos que foram passados.
+aRet[3]:=aClone(aCab)		// Array contendo Titulo dos campos validos.
+aRet[4]:=aClone(aTam)		// Array contendo Tamanho dos campos validos.
+
+aHeader := aClone(aSavAHeader)
+
+Return(aRet)
+
+
+/*------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³LocxGrid  ºAutor  ³Guilherme C. Leal   º Data ³  05/27/01   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Monta Cabecalho e linhas dos Grids                         º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ Generico                                                   º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function LocxGrid(cAlias,cWhile,c_CondIf,lMark,cCMarca,cSeek,nInd,aCpos,aCposNo,aCposExt,aPECols,aPEHeader,lConsUso,lSetM,aOrditem,lNewGetDados,lSdParc)
+
+#Define ScLinACols 1
+#Define ScFimACols 2
+
+#Define SnPECols 2
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Parametros Recebidos pela funcao                      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ 1. cAlias 	- Arquivo onde buscar as informacoes.                  										³
+//³ 2. cWhile 	- Condicao inicial para o While.                       										³
+//³ 3. c_CondIf	- Se .T. o registro sera inserido no aC.               										³
+//³ 4. lMark 	- Se usa Marca (somente para ListBox).                 										³
+//³ 5. cCMarca   - Se .T. o registro vem marcado.                      										³
+//³ 6. cSeek 	- Registro inicial do while (performance).             										³
+//³ 7. nInd     - Indice da Busca.                                     										³
+//³ 8. aCpos 	- Campos utilizados (somente os validos).              										|
+//³ 9. aCposNo 	- Campos que NAO devem aparecer.		              										|
+//³10. aCposExt - Array contendo configuracoes de campos Externos ou Formulas								³
+//³				     [n,1]  = Titulo do campo													            ³
+//³                  [n,2]  = Nome do Campo												    	            ³
+//³				     [n,3]  = Picture															            ³
+//³				     [n,4]  = Tamanho															            ³
+//³				     [n,5]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³				     [n,6]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³                  [n,7]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³				     [n,8]  = Tipo do campo													                ³
+//³			         [n,9]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader              ³
+//³                  [n,10] = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader	            ³
+//³                  [n,11] = Formula para o conteudo do campo									            ³
+//³                  [n,12] = Coluna em que o campo sera visualizado							            ³
+//³ 14. lSetM   	- Indica se deve inicializar as variaveis "M->"										    |
+//³ 15. aOrdItem   	- array para ordenacao do aCols, a gosto do cliente										|
+//³ 16. lNewGetDados- 																					    |
+//³ 17. lSdParc   	- Indica se considera aCols salvo p/ abater saldo da qtde. dos itens de remitos         |
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Parametros Devolvidos pela funcao                     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³1. aRet	-	Array contendo 6 arrays como descrito abaixo:												³
+//³				[1] = Array com o aHeader                                                                   ³
+//³				[2] = Array contendo somente campos validos dos que foram passados                          ³
+//³				[3] = Array contendo Titulo dos campos validos                                              ³
+//³				[4] = Array contendo Tamanho dos campos validos												³
+//³				[5] = Array co o conteudo das linhas (aCols)                                                ³
+//³				[6] = Array contendo os Recnos referentes a cada linha                                      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Declaracao de variaveis³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Local aSavACols  := IIf(Type("aCols")=="A",AClone(aCols),{})
+Local aSavAHeader:= IIf(Type("aHeader")=="A",AClone(aHeader),{})
+Local aRet:= Array(6)		//Retorno da funcao
+Local aTam:= {}			//Tamanho dos campos
+Local aCab:= {}			//Titulo dos campos
+Local aSeq:= {}			//Somente os campos validos
+Local aRetHead:= {}		//Array de retornos da LocxHead
+Local lAchou	:=.F.		//Indica se foram encontrados registros para o Array de dados (aC)
+Local lContinua	:=.T.
+Local aRecno	:={}		//Numero dos registros referentes as linhas
+Local nS		:=1			//auxiliar
+Local nA		:=1			//auxiliar
+Local nX		:=0			//auxliar
+Local cSeekSD1  := ""
+Local nPosItem	:= 0		
+Local cItemX 	:= ""
+Local cItemY 	:= ""
+Local bSorte	:= ""
+Local nOrd		:= 0
+Local nSdRemSv	:= 0
+Local nQuantSv	:= Ascan(aSavAHeader,{|X| Alltrim(X[2]) ==  "D1_QUANT"  } )
+Local nRemitoSv	:= Ascan(aSavAHeader,{|X| Alltrim(X[2]) ==  "D1_REMITO"  } )
+Local nSeriRemSv:= Ascan(aSavAHeader,{|X| Alltrim(X[2]) ==  "D1_SERIREM"  } )
+Local nItemRemSv:= Ascan(aSavAHeader,{|X| Alltrim(X[2]) ==  "D1_ITEMREM"  } )
+Local nTipo		:= If(Type("aCfgNF")=="A",aCfgNF[1],0)
+Local aDocMan	:= {}	// Doc/Serie do documento original
+
+If Empty(cAlias)
+	//	Aviso(Fundesc(),"O Alias do arquivo deve ser informado",{"OK"})
+	Return .F.
+EndIf
+
+Iif(Empty(cWhile)  ,cWhile   := NIL,)
+Iif(Empty(c_CondIf),c_CondIf := NIL,)
+Iif(Empty(cCMarca) ,cCMarca  := NIL,)
+Iif(Empty(cSeek)   ,cSeek    := NIL,)
+
+Default cWhile       := "!EOF()"
+Default c_CondIf     := "AlwaysTrue()"
+Default lMark        := .F.
+Default cCMarca      := ".F."
+Default cSeek        := "'|||'"
+Default nInd         := 1
+Default aPECols      := {}
+Default lSetM	     :=	.T.
+Default lNewGetDados := .F.
+Default lSdParc	 	 :=	.F.
+
+Private nSel  := 0     //Conteudo do campo "Marca"
+Private aCols := {}
+Private aHeader := {}
+
+ASize(aPECols,SnPECols)
+
+aRetHead:=LocxHead(cAlias,lMark,aCpos,aCposNo,aCposExt,aPEHeader,lConsUso,lNewGetDados)
+
+aHeader:=aClone(aRetHead[1])
+aSeq   :=aClone(aRetHead[2])
+aCpos  :=aClone(aRetHead[2])
+aCab   :=aClone(aRetHead[3])
+aTam   :=aClone(aRetHead[4])
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Montando array com o conteudo das linhas aC (aCols)³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+DbSelectArea(cAlias)
+If ValType(nInd) == "C" 
+	DbOrderNickName(nInd)
+Else
+DbSetOrder(nInd)
+EndIf
+DbGotop()
+
+//Verifica se existe chave de pesquisa para posicionar o arquivo em um certo registro inicial
+If !Empty(cSeek)
+	cSeekSD1 := &(cSeek)
+	DbSeek(cSeekSD1,.F.)
+EndIf
+//Efetua varredura(loop) no arquivo de acordo com a condicao passado por parametro (cWhile)
+While &(cWhile)
+	//Verifica condicao para inclusao do registro nas linhas (c_CondIf)
+	If &(c_CondIf) //.And. MsRLock(&(cAlias)->(Recno()))
+		lContinua := .T.
+		nSdRemSv  := 0
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Considera qtdes. de remitos parcialmente ja' selecionados no proprio aCols (origem) ³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		If lSdParc .And. nTipo == 10 .And. cAlias == "SD1" .And. nRemitoSv * nSeriRemSv * nItemRemSv > 0
+			For nA:=1 to Len(aSavACols)
+				If  aSavACols[nA,nRemitoSv]  == SD1->D1_DOC .And.;
+					aSavACols[nA,nSeriRemSv] == SD1->D1_SERIE .And.;
+					aSavACols[nA,nItemRemSv] == SD1->D1_ITEM .And.;
+					!ATail( aSavACols[ nA ] )
+                   nSdRemSv += aSavACols[nA,nQuantSv] 
+				EndIf
+			Next
+			// Nao ha' saldo no item do remito a utilizar
+			If (SD1->D1_QTDACLA - nSdRemSv) <= 0
+				lContinua := .F.
+			EndIf			
+		EndIf
+		If lContinua
+			//Verifica condicao para que o registro venha marcado (cMarca)
+			If lMark .And. Eval(&("{|| " + cCMarca + "}"))
+				nSel:= 1
+			Else
+				nSel:= -1
+			Endif
+			lAchou:=.T.
+			//Grava o registro nas linhas (aCols)
+			AAdd(aCols,Array(Len(aHeader)+1))
+
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Busca numero do documento e serie reacionados ao documento original seleciona para NCC ³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			If ( cPaisLoc == "PTG" .and. cEspecie=="NCC" )
+				aDocMan := PesqDocMan()
+			EndIf	
+
+			For nA:=1 to Len(aHeader)
+				If !Empty(aHeader[nA][11])
+					aCols[Len(aCols)][nA] := Eval(&("{||" + aHeader[nA][11]+ "}"))
+				Else
+					If aHeader[nA][10]!="V"
+						If !Empty(aDocMan) .and. ( aHeader[nA][2] == "D1_DOCMAN" .OR. aHeader[nA][2] =="D1_SERMAN" )
+							aCols[Len(aCols)][nA] := If(aHeader[nA][2] == "D1_DOCMAN",aDocMan[1],aDocMan[2])
+						Else
+							aCols[Len(aCols)][nA] := Eval(&("{||" + aHeader[nA][2] + "}"))
+						EndIf	
+					Else
+						aCols[Len(aCols)][nA] := CriaVar(aHeader[nA][2])
+					Endif
+				EndIf
+				If lSdParc .And. nTipo == 10 .And. cAlias == "SD1" .And. AllTrim(aHeader[nA][2]) == "D1_QTDACLA" .And. nSdRemSv > 0
+					aCols[Len(aCols)][nA] -= nSdRemSv
+				EndIf
+				If lSetM
+					&("M->"+aHeader[nA][2]) := aCols[Len(aCols)][nA]
+				Endif
+			Next
+			aCols[Len(aCols)][nA]:=.F.
+			//Guarda numero do registro refente a linha
+			AAdd(aRecno,Recno())
+			// Ponto de entrada a ser executado apos a criacao de cada linha do aCols.
+			If !Empty(aPECols[ScLinACols]) .And. ExistBlock(aPECols[ScLinACols])
+				ExecBlock(aPECols[ScLinACols],.f.,.f.)
+			EndIf
+		Endif
+	Endif
+	DbSelectArea(cAlias)
+	DbSkip()
+Enddo
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Se nao encontrar nenhum registro, cria linha (aCols) em branco.³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If !lAchou
+	aCols := Array(1,Len(aCpos)+1)
+	If lMark
+		aCols[1][1] := 0
+		nS:=2
+	Else
+		nS:=1
+	Endif
+	SX3->(DBSetOrder(2))
+	For nA:=nS to Len(aHeader)
+		If aHeader[nA][11] != NIL .And. aHeader[nA][11] != ""
+			aCols[Len(aCols)][nA]   := Eval(&("{||" + aHeader[nA][11] + "}"))
+		Else
+			aCols[Len(aCols)][nA]   := CriaVar(aHeader[nA][2])
+		EndIf
+	Next
+	aCols[Len(aCols)][nA]:=.F.
+	
+	// Ponto de entrada a ser executado apos a criacao de cada linha do aCols.
+	If !Empty(aPECols[ScLinACols]) .And. ExistBlock(aPECols[ScLinACols])
+		ExecBlock(aPECols[ScLinACols],.f.,.f.)
+	EndIf
+	
+Endif
+
+// Ponto de entrada a ser executado apos a criacao do aCols.
+If !Empty(aPECols[ScFimACols]) .And. ExistBlock(aPECols[ScFimACols])
+	ExecBlock(aPECols[ScFimACols],.f.,.f.)
+EndIf
+
+/*Opcao para ordenacao do aCols, a gosto do cliente*/
+If ValType(aOrditem) != "U" .And. Len(aOrditem) > 0
+	For nOrd := 1 To Len(aOrdItem)
+		If (nPosItem := aScan(aHeader,{|x| Alltrim(x[2]) == aOrdItem[nOrd]})) > 0
+			Do Case
+				Case aHeader[nPosItem,8] == "D"
+					cItemX += "dToS(x["+Alltrim(STR(nPosItem))+"])"
+					cItemY += "dToS(y["+Alltrim(STR(nPosItem))+"])"
+				Case aHeader[nPosItem,8] == "N"
+					cItemX += "Str(x["+Alltrim(STR(nPosItem))+"],"+Alltrim(Str(aHeader[nPosItem,4]))+ "," + Alltrim(Str(aHeader[nPosItem,5]))+")"
+					cItemY += "Str(y["+Alltrim(STR(nPosItem))+"],"+Alltrim(Str(aHeader[nPosItem,4]))+ "," + Alltrim(Str(aHeader[nPosItem,5]))+")"
+				Case aHeader[nPosItem,8] == "C"
+					cItemX += "x["+Alltrim(STR(nPosItem))+"]"
+					cItemY += "y["+Alltrim(STR(nPosItem))+"]"
+			EndCase
+
+			If nOrd <> Len(aOrditem)
+				cItemX += "+"
+				cItemY += "+"
+			EndIf
+		Endif	
+	Next    
+	bSorte	:=  &("{ |x,y| " + cItemX + " < " + cItemY + "}")
+	aSort(aCols,,,bSorte)
+EndIf	
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Gravando variavel de retorno da funcao³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aRet[1]:= aClone(aHeader)		// aHeader
+aRet[2]:= aClone(aSeq)		// Array contendo somente campos validos dos que foram passados.
+aRet[3]:= aClone(aCab)		// Array contendo Titulo dos campos validos.
+aRet[4]:= aClone(aTam)		// Array contendo Tamanho dos campos validos.
+aRet[5]:= aClone(aCols)		// Array com o conteudo das linhas (aCols)
+aRet[6]:= aClone(aRecno)	// Array contendo o Recno referente a cada linha
+
+aCols:=AClone(aSavACols)
+aHeader:=AClone(aSavAHeader)
+
+Return(aRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³LocxF4    ºAutor  |Leandro C.G.        º Data ³ 17/08/2001  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Monta tela de consulta com selecao de registros            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ Generico                                                   º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Function LocxF4(cAOrig,nIndex,cWhile,cSeek,aCpos,aCposNo,cTitulo,cCondicao,lMarca,xMarcaOk,aCposExt,aButtons,cDblClick,lConsUso,lMultSel,lSdParc)
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Parametros Recebidos pela Funcao³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ 1.cAOrig    - Alias do arquivo que sera consultado                      							    			³
+//³ 2.nIndex    - Indice do arquivo que sera consultado           										    			³
+//³ 3.cWhile    - Condicao(Loop) sobre o arquivo consultado para dimensionar os registros que serao         ³
+//³				  visualizados (passado para LOCXGRID)                                                      	³
+//³ 4.cSeek     - Posiciona o arquivo no registro inicial do while (performance) (passado para LOCXGRID)    ³
+//³ 5.aCpos     - Array apenas com os campos que devem ser visualizados (passado para LOCXGRID)			    	³
+//³ 6.aCposNo   - Array apenas com os campos que NAO devem ser visualizados (passado para LOCXGRID)         ³
+//³ 7.cTitulo   - Titulo da tela de consulta															    						³
+//³ 8.cCondicao - Condicao feita dentro do while. Se .T. o registro sera mostrado (passado para LOCXGRID)   ³
+//³ 9.lMarca    - Indica se havera marca para selecao de registros (passado para LOCXGRID)                  ³
+//³10.xMarcaOk  - Condicao para que o regsitro ja venha marcado. Pode ser Boolean ou um texto condicional   ³
+//³11.aCposExt  - Array contendo configuracoes de campos Externos 														³
+//³				  [n,1]  = Titulo do campo													                					³
+//³               [n,2]  = Nome do Campo													                					³
+//³				  [n,3]  = Picture															                					³
+//³				  [n,4]  = Tamanho															                					³
+//³				  [n,5]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader                 	³
+//³				  [n,6]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader                 	³
+//³               [n,7]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader                 ³
+//³				  [n,8]  = Tipo do campo													                					³
+//³			      [n,9]  = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader                 ³
+//³               [n,10] = Nao utilizado. Criado apenas para conpatibilizacao com o aHeader	               ³
+//³               [n,11] = Formula para o conteudo do campo									                			³
+//³               [n,12] = Coluna em que o campo sera visualizado							           				   ³
+//³																																			³
+//³12.aButtons  - Array contendo configuracoes de botoes que devem ser criados										³
+//³				  [n,1]  = Titulo (Hint) do botao																				³
+//³               [n,2]  = Nome do Bitmap do botao																				³
+//³               [n,3]  = Funcao que sera executada pelo botao															³
+//³14.lConsUso  - Indica se deve ser considerado o uso dos campos.                                          ³
+//³16.lSdParc   - Usada na LocxGrid: Indica se considera aCols salvo p/ abater saldo de itens / remitos     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Parametros Devolvidos pela Funcao³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³NOTA:  Somente existe retorno quando a opcao de marca estiver acionada (lMarca = .T.), senao, retorna NIL³
+//³																																			³
+//³aRet	-	Array que retorna outros 3 arrays conforme descrito abaixo.													³
+//³			[1] = array com o nome dos campos visualizados na mesma sequencia em que aparecem na tela       ³
+//³			[2] = array com o conteudo de todos os registros selecionados de acordo com a sequencia da tela ³
+//³			[3] = array contendo o Recno dos regsitros selecionados.                                        ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Declaracao de variaveis ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Local aRet      := array(3) 	//variavel devolvida pela funcao
+Local nOpcao    := 1			//Indica se a hopuve confirmacao ou cancelamento
+Local cMarcaOk  := ""       	//Espelho do parametro xMarcaOk so que em formato texto
+Local aLinSel   := {}       	//apenas conteudo das linhas selecionadas
+Local aRecnoSel := {}       	//apenas os recnos das linhas selecionadas
+Local aHeader   := {}       	//apenas o aHeader devolvido pela funcao LOCXGRID
+Local aBut		 := {}
+Local nI		:= 0
+Local nX		:= 0
+Private aGrid   := {}  		//retorno da funcao LocxGRID que monta todos os dados para o list box
+Private aTam    := {}       	//apenas o tamanho dos campos que aparecerao no list box
+Private aLinha  := {}      	//conteudo dos campos de todas as linhas do list box
+Private aCabec  := {}      	//apenas os titulos do cabecalho do list box
+Private aCpVd   := {}      	//apenas os campos validos para o arquivo selecionado (considera parametros aCpos e aCposNo)
+Private aRecno  := {}      	//guarda o numero dos registros referentes a todas as linhas do grid
+Private aObtn   := {}
+Private oOk     := LoadBitMap(GetResources(), "LBOK")        	// Bitmap utilizado no Lisbox  (Marcado)
+Private oNo     := LoadBitMap(GetResources(), "LBNO")			// Bitmap utilizado no Lisbox  (Desmarcado)
+Private oNever  := LoadBitMap(GetResources(), "DISABLE")		// Bitmap utilizado no Lisbox  (Desabilitado)
+
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Consiste parametros e atribui padroes ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Default cSeek     := ""
+Default cWhile    := "!Eof()"
+Default lMarca    := .T.
+Default xMarcaOk  := .F.
+Default cCondicao := "AlwaysTrue()"
+Default cMarcaOk  := ".F."
+Default aCposExt  := {}
+Default cTitulo   := FunDesc()
+Default lMultSel  := .T.
+Default lSdParc	  := .F.
+
+If cDblClick == Nil //Alexandre alterado para validacao dos locks em registros.
+	cDblClick	:=	" aLinha[oLBCli:nAt,1] := LockClick(cAOrig,Agrid[6,oLBCli:nAt],aLinha,oLbCli,lMultSel) "
+Else
+	cDblClick	:=	"Iif("+cDblClick+",aLinha[oLBCli:nAt,1] := LockClick(cAOrig,Agrid[6,oLBCli:nAt],aLinha,oLbCli,lMultSel),)"
+Endif
+	
+If aButtons <> NIL
+	nI := 0
+	For nI := 1 to Len(aButtons)
+		If aButtons[nI,2] == NIL .Or. aButtons[nI,3] == NIL
+			aButtons[nI] := NIL
+		Else
+			AADD(aOBtn,{})
+		EndIf
+	Next nI
+EndIf
+Default aButtons := {}
+If Empty(cAOrig)
+	Aviso(FunDesc(),OemToAnsi(STR0001) + "cAOrig)",{"OK"})
+	Return()
+EndIf
+If nIndex == NIl
+	Aviso(FunDesc(),OemToAnsi(STR0001) + "nIndex)",{"OK"})
+	Return()
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³  Se forem passados os parametros aCpos e aCposNo simultaneamente ³
+//³considera apenas o aCpos                                          ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If aCpos <> NIL .And. aCposNo <> NIL
+	aCposNo := {}
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Atribui valor a variavel cMarcaOk segundo conteudo do parametro xMarcaOk.³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If ValType(xMarcaOk) == "L" .And. xMarcaOK
+	cMarcaOk := "AlwaysTrue()"
+ElseIf ValType(xMarcaOk) == "C" .And. !Empty(xMarcaOK)
+	cMarcaOk := xMarcaOK
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Seleciona arquivo³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+DBSelectArea(cAOrig)
+DBSetorder(nIndex)
+DBGoTop()
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Verifica campos para estruturacao do cabecalho do list box³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aGrid   := LocxGrid(cAOrig,cWhile,cCondicao,lMarca,cMarcaOk,cSeek,nIndex,aCpos,aCposNo,aCposExt,,,lConsUso,.F.,,,lSdParc)
+aHeader := aClone(aGrid[1])
+aCpVd   := aClone(aGrid[2])
+aCabec  := aClone(aGrid[3])
+aTam    := aClone(aGrid[4])
+aLinha  := aClone(aGrid[5])
+aRecno  := aClone(aGrid[6])
+
+If len(aRecno)==0
+	Help(" ",1,"A103F4")
+	Return
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Definicao da tela                 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+DEFINE DIALOG oTlocxf4 FROM 000,000 TO 236,660 TITLE cTitulo PIXEL //tela
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Criacao dos Botoes³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If Len(aButtons) > 0
+	nI := 0
+	For nI := 1 to Len(aButtons)
+		If Len(aButtons[nI]) == 3 .And. aButtons[nI][1] <> NIL .And. aButtons[nI][1] <> "" .And.;
+			aButtons[nI][2] <> NIL .And. aButtons[nI][2] <> "" .And.;
+			aButtons[nI][3] <> NIL .And. aButtons[nI][3] <> ""
+		 	//Formata o Array a aBut para uso na enchoice
+			Aadd(aBut,{aButtons[nI][2],IIf(SubStr(aButtons[nI][3],1,2)=="{|",&(aButtons[nI][3]),&("{||("+aButtons[nI][3]+")}")),aButtons[nI][1]})			
+//			aOBtn[nI] := TBtnBmp():NewBar(aButtons[nI][2],,,,,&("{||("+aButtons[nI][3]+")}"),,oBar,,,aButtons[nI][1],,,,,,,,,)
+		EndIf
+	Next nI
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Definicoes do list box³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+oLBCli			:= TwBrowse():New(015,003,000,000,,aCabec,aTam,oTlocxf4,,,,,,,,,,,,.F.,,.T.,,.F.,,,)
+oLBCli:nHeight	:= 200
+oLBCli:nWidth	:= 652
+oLBCli:SetArray(aLinha)
+If lMarca == .T.
+	oLBCli:bLDblClick := &("{|| "+cDblClick+"}")
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Verifica se deve possuir campo de selecao de registros³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cBLinha      := ""
+If lMarca = .T.
+	cBLinha  := "{If(aLinha[oLBCli:nAt,1]>0,oOk,If(aLinha[oLBCli:nAt,1]<0,oNo,oNever))"
+	nI       := 2
+Else
+	cBLinha  := ""
+	nI       := 1
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Configurando a linha no grid³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+For nI:=nI to Len(aCpVd)
+	If !Empty(aHeader[nI,3])
+		cBLinha  += IIf(Empty(cBLinha),"{",", ") + " Transform(aLinha[oLBCli:nAT][" + alltrim(Str(nI))+ "], '" + Alltrim(aHeader[nI,3]) + "')"
+	Else
+		cBLinha  += IIf(Empty(cBLinha),"{",", ") + " aLinha[oLBCli:nAT][" + alltrim(Str(nI))+ "]"
+	EndIf
+Next nI
+
+oLBCli:bLine:= { || &(cBLinha + "}") }
+
+ACTIVATE DIALOG oTlocxf4 ON INIT EnchoiceBar(oTlocxf4,{||nOpcao:=1,oTlocxf4:End()},{||nOpcao:=2,oTlocxf4:End()},,aBut) CENTERED
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Verifica se deve retornar parametro (lMarca=.T.) e verifica se as selecoes foram confirmadas (nOpcao=2)³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If (lMarca == .T.) .And. (nOpcao == 1)
+	//Guarda nome dos campos desconsiderando primeiro que e indicador de selecao {lMarca}
+	If lMarca
+		nI := 0
+		For nI := 1 to Len(aCpVd)
+			If nI <> Len(aCpVd)
+				aCpVd[nI] := aCpVd[nI+1]
+			Else
+				aCpVd[nI]   := NIL
+			EndIf
+		Next nI
+		ASIZE(aCpVd,Len(aCpVd)-1)
+	EndIf
+	//Guarda conteudo das linhas selecionadas (desconsiderando primeiro campo que e indicador de selecao {lMarca})
+	nI := 0
+	For nI := 1 to Len(aLinha)
+		If aLinha[nI,1] > 0 //se a posicao "1" de cada linha for maior do que 0 significa que o registro esta selecionado
+			AADD(aLinSel,aLinha[nI])
+			AADD(aRecnoSel,aRecno[nI])
+		EndIf
+	Next nI
+	
+	//Retirando dos registros selecionados o campo que indica selecao e delecao de registro
+	nI := 0
+	For nI := 1 to Len(aLinSel) //varre os registros selecionados
+		nX := 0
+		//varre todos os campos de cada registro selecionado
+		For nX := 1 to Len(aLinSel[nI])
+			//Verifica se a linha esta na ultima posicao
+			If nX != Len(aLinsel[nI])
+				aLinSel[nI,nX] := aLinSel[nI,nX+1]
+			Else
+				aLinSel[nI,nX] := NIL
+			EndIf
+		Next nX
+		ASIZE(aLinSel[nI],Len(aLinSel[nI])-2)
+	Next nI
+	//Carregando variavel de retorno
+	aRet[1] := aCpVd
+	aRet[2] := aLinSel
+	aRet[3] := aRecnoSel
+Else
+	aRet := Nil
+EndIf
+
+// Libera os Registros da SF2, reservados pela LockClick()
+For nX := 1 To Len(aRecno)
+	MsRUnlock(&(cAOrig)->(aRecno[nX]))
+Next nx
+
+Return aRet
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Function LocxGet(aPropGet,cPai,nOpcx,lRight,lAuto)
+Local oGet
+Local nOpca:=0,nIaHead,nPosAt, i,_l_AllOk, c_Campo, nX, nY, cCaption, cPict, cValid, cF3, cWhen, nLargSay, nLargGet, uConteudo, oSay
+Local nCOunt,cBlkGet,	cBlkWhen,cBlkVld, oSaveGetdad := Nil, aSvRot := Nil
+Local aObrig:={}
+Local nInitCBox:=1
+Local lReadOnly := .F.
+Local nIaCbo := 0
+Local cArquivo	:=	""
+
+Default lRight := .T.
+Default lAuto	:=	.F.
+aSize(aPropGet,nMaxPar)
+SX3->(DbSetOrder(2))
+SX3->(DbGoTop())
+lExistCpo:=SX3->(MsSeek(aPropGet[ScCampo],.F.))
+If !Empty(aPropGet[ScArquivo])
+	cArquivo:=aPropGet[ScArquivo]
+Else
+	cArquivo:=IIf(lExistCpo,SX3->X3_ARQUIVO,"")
+EndIf
+If Empty(aPropGet[ScConteudo])
+	If nOpcx==3
+		If lExistCpo
+			&("M->"+aPropGet[ScCampo]):=Criavar(aPropGet[ScCampo])
+		Else
+			&("M->"+aPropGet[ScCampo]):=LocxMemVar(aPropGet,aPropGet[SbInitPad])
+		Endif
+	Else
+		If lExistCpo
+			If SX3->X3_CONTEXT == "V"
+				&("M->"+aPropGet[ScCampo]):=Criavar(aPropGet[ScCampo])
+			Else
+				&("M->"+aPropGet[ScCampo]):=&(cArquivo + "->" + aPropGet[ScCampo])
+			EndIf
+		Endif
+	Endif
+	cBlkGet :=	"{ | u | If( PCount() == 0, "+"M->"+aPropGet[ScCampo]+","+ "M->"+ aPropGet[ScCampo]+":= u ) }"
+Else
+	&("M->"+aPropGet[ScCampo]):=LocxMemVar(aPropGet,aPropGet[SbInitPad])
+//	cBlkGet :=	"{ | u | M->"+aPropGet[ScCampo]+" := "+aPropGet[ScConteudo]+"}"
+//	cBlkGet :=	"{ | u | If( PCount() == 0, "+"M->"+aPropGet[ScCampo]+","+ aPropGet[ScConteudo] + ":= u ) }"
+	cBlkGet :=	"{ | u | If( PCount() == 0, " + aPropGet[ScConteudo] + ",M->"+aPropGet[ScCampo]+":= u ) }"
+EndIf
+
+If !lAuto
+	If lExistCpo .Or. (!lExistCpo .And. !Empty(aPropGet[ScCampo]).And. !Empty(aPropGet[SnTamanho]).And. !Empty(aPropGet[ScTipo]) ;
+		.And. aPropGet[ScCampo]!=NIL ;
+		.And. aPropGet[SnTamanho]!=NIL ;
+		.And. aPropGet[ScTipo]!=NIL)
+		
+		cObjPai	:= Iif(aPropGet[ScObjPai]==NIL .Or. Empty(aPropGet[ScObjPai]),cPai,aPropGet[ScObjPai])
+		nWidth	:= IIf(aPropGet[SnTamanho]==NIL .And. lExistCpo,SX3->X3_TAMANHO,aPropGet[SnTamanho])
+		
+		c_Campo	:=	aPropGet[ScCampo]
+		cCaption:=	IIf(aPropGet[ScTitulo]==NIL .And. lExistCpo,X3Titulo(),Iif(Empty(aPropGet[ScTitulo])," ",aPropGet[ScTitulo]))
+		cCaption:=	Left(AllTrim(cCaption)+Space(Len(SX3->X3_TITULO)),Len(SX3->X3_TITULO))
+	
+		If aPropGet[ScPicture]==NIL .And. lExistCpo
+			cPict	:=	PesqPict(cArquivo,c_Campo)
+		Else
+			cPict	:=	Iif(aPropGet[ScPicture]==NIL .OR. Empty(aPropGet[ScPicture])," ",aPropGet[ScPicture])
+		Endif
+	
+		If "S" $ cPict
+			nWidth := CalcFieldSize(aPropGet[ScTipo],nWidth,,aPropGet[ScPicture])
+		Else
+			If aPropGet[ScTipo] == "D" .Or. (Empty(aPropGet[ScTipo]) .And. SX3->X3_TIPO == "D")
+				nWidth  := nWidth*6.7
+			Else
+				nWidth	:= nWidth*5
+			EndIf
+		EndIf
+	
+		If ( aPropGet[ScTipo] == "M" .And. lExistCpo )
+			nHeight := 30
+			nWidth	:= 150
+		Else
+			nHeight := 10
+		Endif
+		If aPropGet[ScF3]==NIL .And. lExistCpo
+			cF3	:=	IIf(!Empty(SX3->X3_F3),SX3->X3_F3,NIL)
+		Else
+			cF3	:= IIf(aPropGet[ScF3]==NIL .Or. Empty(aPropGet[ScF3]),NIL,aPropGet[ScF3])
+		Endif
+	
+		AAdd(aCoord,ChkCoord(aPropGet[SnTop],aPropGet[SnLeft],nHeight,nWidth+Len(SX3->X3_TITULO)+2,aCoord,cObjPai,(&(cObjPai+":nWidth")/2)-5,lRight))
+		nX		:= aCoord[Len(aCoord)][1]
+		nY		:= aCoord[Len(aCoord)][2]
+		
+		If Empty(aPropGet[ScValid])
+			If lExistCpo
+				cValid:=LocX3VALID()
+				cValid+=IIf(!Empty(LocX3VALID())," .And. ","")+"LocxTrigger('"+c_Campo+"') .And. ModxAtuObj()"
+			Else
+				cValid:="AlwaysTrue()"
+			Endif
+		Else
+			cValid := AllTrim(aPropGet[ScValid]) + " .And. LocxTrigger('"+c_Campo+"') .And. ModxAtuObj()"
+		Endif
+		
+		If lExistCpo .And. (AllTrim(Str(nOpcx))$"1|2|5" .Or. (SX3->X3_VISUAL=="V") .Or. (nOpcx == 4 .And. "x"$Subs(FirstBitOff(Bin2Str(SX3->X3_USADO)),101,1)+Subs(FirstBitOff(Bin2Str(SX3->X3_USADO)),102,1)))
+			lReadOnly := .T.
+	   Endif       
+	
+		If !Empty(aPropGet[ScWhen])
+			cWhen := aPropGet[ScWhen]
+		ElseIf lExistCpo .And. !Empty(SX3->X3_WHEN)
+			cWhen := Alltrim(SX3->X3_WHEN)
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+   		//³Se for chamada de FACTURA, NCC e NDC manual para PORTUGAL, desabilita o desconto do folder titulos do rodapé   ³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		ElseIf cPaisLoc == "PTG" .And. AllTrim(aPropGet[2])$ "F2_DESCONT|F1_DESCONT" .And. (IsIncallStack("MATA465N") .Or. IsIncallStack("MATA467N"))
+			cWhen := ".F."
+		Else
+			cWhen := ".T."
+		EndIf
+		If !Empty(cF3)
+			nWidth += 10
+		EndIf
+	
+		cBlKSay :=	"{|| OemToAnsi('"+cCaption+"')}"
+		nLargSay:=	(Len(cCaption))*3
+		oSay		:=	TSay():New( nX-1, nY-nLargSay, &cBlkSay,&(cObjPai),,, .F., .F., .F., .T.,,,,, .F., .F., .F., .F., .F. )
+		cCaption	:=	oSay:cCaption
+		cBlKVld 	:=	"{|| " + cValid + "}"
+		cBlKWhen	:=	"{|| " + cWhen  + "}"
+	
+		aPropGet[SlObrigat]:=IIf(aPropGet[SlObrigat]==NIL,.F.,aPropGet[SlObrigat])
+		If aPropGet[SlObrigat] .Or. (lExistCpo .And. X3Obrigat(c_Campo))
+			oSay:NClrText:=16711680
+			aObrig:={c_Campo,&(cBlKWhen),cCaption}
+		Endif
+		cChange	:= IIf(aPropGet[ScChange]==NIL,"",aPropGet[ScChange])
+		cChange	:= "{|| "+cChange+"}"
+		lCombo	:= (aPropGet[SlCombo]!=NIL .And. aPropGet[SlCombo] .And.aPropGet[SaItens]!=NIL .And. Len(aPropGet[SaItens])>0 .and. __MVCOMBOBOX).OR.;
+		(lExistCpo .And. cF3==NIL .And. !Empty(SX3->X3_CBOX) .and. SX3->X3_TIPO == "C" .and. __MVCOMBOBOX)
+		
+		If nOpcx != 3 .And. nOpcx != 4
+			cBlkVld := "{|| .T. }"
+		EndIf
+		
+		If cPaisloc == "PAR" .AND. nOpcx <> 3 .AND. c_Campo == "F1_TIPNOTA" .Or. c_Campo == "F2_TIPNOTA"
+			cTipnota := ""
+			If c_Campo == "F1_TIPNOTA"
+				cTipnota := M->F1_TIPNOTA
+			Else
+				cTipnota := M->F2_TIPNOTA
+			EndIf	
+		EndIf
+		
+		If lExistCpo .And. lCombo
+			aCombo:={}
+			nWidth:=0
+			If aPropGet[SaItens]==NIL .Or. Len(aPropGet[SaItens])==0
+				aCbo:= RetSx3Box(X3CBOX(),@nInitCBox,,SX3->X3_TAMANHO)
+				nWidth:=0
+				For nIaCbo:= 1 To Len(aCbo)
+					Aadd(aCombo,aCbo[nIaCbo][1])
+					nWidth:=Max(Len(aCbo[nIaCbo][1]),nWidth)
+				Next nIaCbo
+			Else
+				aCombo:= aClone(aPropGet[SaItens])
+				nIaCbo:= 0
+				For nIaCbo:= 1 To Len(aCombo)
+					nWidth:=Max(Len(aCombo[nIaCbo]),nWidth)
+				Next nIaCbo
+			Endif
+			nWidth:=nWidth*5
+	
+			If aPropGet[ScTipo] == "N" .Or. (lExistCpo .And. SX3->X3_TIPO == "N")
+				cBlkGet :=	"{ | u | If( PCount() == 0, " + "Str(M->"+aPropGet[ScCampo]+"),"+ "M->"+ aPropGet[ScCampo]+":= Val(u) ) }"
+			EndIf
+			
+			If cPaisloc == "PAR" .AND. nOpcx <> 3 .AND. c_Campo == "F1_TIPNOTA" .Or. c_Campo == "F2_TIPNOTA"
+				nTp:= 0
+				nTp:= ascan(aCombo,{|x| Subs(x,1,2) == Alltrim(cTipnota)})
+				If c_Campo == "F1_TIPNOTA" .And. nTp > 0
+					M->F1_TIPNOTA := aCombo[nTp]
+				Elseif nTp > 0
+					M->F2_TIPNOTA := aCombo[nTp]
+				EndIf	
+			EndIf
+			
+			oGet:= TComboBox():New( nX-1,nY, &cBlKGet,aCombo, nWidth, 10, &(cObjPai),,&(cChange), &(cBlkVld),,,.T.,,, .F., &(cBlkWhen))
+		ElseIf lCombo .And. !lExistCpo
+			aCombo:= aClone(aPropGet[SaItens])
+			nIaCbo:= 1
+			nWidth:=0
+			For nIaCbo:= 1 To Len(aCombo)
+				nWidth:=Max(Len(aCombo[nIaCbo]),nWidth)
+			Next nIaCbo
+			nWidth:=nWidth*5
+			If aPropGet[ScTipo] == "N" .Or. (lExistCpo .And. SX3->X3_TIPO == "N")
+				cBlkGet :=	"{ | u | If( PCount() == 0, " + "Str(M->"+aPropGet[ScCampo]+"),"+ "M->"+ aPropGet[ScCampo]+":= Val(u) ) }"
+			EndIf
+	
+			oGet:= TComboBox():New( nX-1,nY, &cBlKGet,aCombo, nWidth, 10, &(cObjPai),,&(cChange), &(cBlkVld),,,.T.,,, .F., &(cBlkWhen))
+		ElseIf ( aPropGet[ScTipo] == "M" .And. lExistCpo )
+			oGet := TMultiGet():New(nX-1,nY,&cBlKGet,&(cObjPai),nWidth,nHeight, ,.F.,Nil,Nil,Nil,.T.,Nil,.T.,&(cBlkWhen),.F.,.F.,Nil,&(cBlkVld),&(cChange),.F.,Nil,.T. )
+		Else
+			oGet := TGet():New( nX-1,nY          ,&cBlKGet,&(cObjPai),nWidth ,,cPict, &(cBlkVld),,,,.F.,, .T.,, .F.,&(cBlkWhen), .F., .F.,&(cChange),, .F. ,cF3,("M->"+c_Campo),,,,.T.)
+		Endif
+		
+	
+		oGet:lReadOnly	:= lReadOnly
+		oGet:bWhen     := &(cBlkWhen)
+		oGet:Cargo   	:= aPropGet[SbRetCpo]
+		oGet:cReadVar	:= "M->" + c_Campo
+	EndIf
+Endif
+Return {oGet,aObrig}
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function CposToHead(aCpos)
+Local aCposHead:={}, nI:=0
+Default aCpos:={}
+SX3->(DbSetOrder(2))
+For nI:=1 to Len(aCpos)
+	IF SX3->(MsSeek(aCpos[nI]))
+		AAdd(aCposHead,{TRIM(X3TITULO()), SX3->X3_CAMPO, 	SX3->X3_PICTURE,SX3->X3_TAMANHO,	;
+		SX3->X3_DECIMAL, SX3->X3_VALID,SX3->X3_USADO,;
+		SX3->X3_TIPO, SX3->X3_ARQUIVO,	SX3->X3_CONTEXT} )
+	EndIf
+Next nI
+Return aCposHead
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function PutIndex(cAlias,cChave,cDescPor,cDescSpa,cDescEng,cNickName)
+Local nOrdem  := "0"
+Local nUltInd := "0"
+Default cNickname := ""
+
+DBSelectArea("SIX")
+DbSetOrder(1)
+DbGotop()
+MsSeek(cAlias)
+While !EOF() .AND. SIX->INDICE = cAlias
+	If Upper(Alltrim(SIX->CHAVE)) == Upper(Alltrim(cChave))
+		nOrdem  := SIX->ORDEM
+	Else
+		nUltInd := SIX->ORDEM
+	EndIf
+	DbSkip()
+EndDo
+
+If nOrdem == "0"
+	nOrdem := Soma1(nUltInd)
+	DbSelectArea("SIX")
+	RecLock("SIX",.T.)
+	Replace INDICE    WIth cAlias
+	Replace ORDEM     With nOrdem
+	Replace CHAVE     With cChave
+	Replace DESCRICAO With cDescPor
+	Replace DESCSPA   With cDescSpa
+	Replace DESCENG   With cDescEng
+	Replace NICKNAME  With cNickName
+	Replace PROPRI    With "S"
+	MsUnLock()
+	
+	//Apos a gravacao do SINDEX refaz a abertura do arquivo afim de que o
+	//sistema crie o novo indice
+	DbSelectArea(cAlias)
+	DbCloseArea()
+	ChkFile(cAlias,.F.)
+EndIf
+If !(nOrdem$"0|1|2|3|4|5|6|7|8|9")
+	nOrdem:=ASC(nOrdem)-55
+Else
+	nOrdem:=Val(nOrdem)
+EndIf
+Return nOrdem
+//-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function LocxBLin(cNomeObj,aCfgCpos,lMark)
+Local bLine  := {|| Nil }
+Local cBline := ""
+Local nI     := 0
+Local nS     := 0
+
+Default lMark    := .F.
+
+If lMark = .T.
+	cBLine  := "{If(" + cNomeObj + ":aArray[" + cNomeObj + ":nAt,1]>0,oOk,If(" + cNomeObj + ":aArray[" + cNomeObj + ":nAt,1]<0,oNo,oNever))"
+	nS      := 2
+Else
+	cBLine  := ""
+	nS      := 1
+EndIf
+
+For nI:=nS to Len(aCfgCpos)
+	If !Empty(aCfgCpos[nI,3])
+		cBLine  += IIf(Empty(cBLine),"{",", ") + " Transform(" + cNomeObj + ":aArray[" + cNomeObj + ":nAT][" + alltrim(Str(nI))+ "], '" + aCfgCpos[nI,3] + "')"
+	Else
+		cBLine  += IIf(Empty(cBLine),"{",", ") + cNomeObj + ":aArray[" + cNomeObj + ":nAT][" + alltrim(Str(nI))+ "]"
+	EndIf
+Next nI
+
+bLine:= &("{ ||" + cBLine + "} }")
+
+Return bLine
+//--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function LocxMemVar(aCfgCpo,bInitPad)
+Local xVar:= NIL
+
+If bInitPad == Nil
+	If aCfgCpo[8] == "C"
+		xVar := Space( aCfgCpo[4] )
+	ElseIf aCfgCpo[8] == "N"
+		xVar :=	0
+	ElseIf aCfgCpo[8] == "D"
+		xVar := CtoD("  /  /    ")
+	ElseIf aCfgCpo[8] == "L"
+		xVar := .F.
+	ElseIf aCfgCpo[8] == "M"
+		xVar := ""
+	End
+Else
+	xVar := Eval(bInitPad)
+Endif
+If !Empty(aCfgCpo[11])
+	xVar:= &(aCfgCpo[11])
+EndIf
+
+Return xVar
+
+//----------------------------------------------------------------------------------------------------------------------------------------------------------------
+Static Function ChkCoord(nTopA,nLeftA,nHeightA,nWidthA,aCoords,cObjPai,nWidthPai,lRight)
+
+Local aCoordA:={}
+Local nPosConflict := 0
+Local nPosConflAnt := 0
+
+Default lRight := .T.
+
+If Len(aCoords) > 0 .And. cObjPai == aCoords[Len(aCoords)][5]
+	Default nTopA :=aCoords[Len(aCoords)][1]
+	Default nLeftA:=aCoords[Len(aCoords)][2]
+Else
+	Default nTopA :=003
+	Default nLeftA:=040
+EndIf
+
+//Monta array contendo todas as coordenadas do campo a ser comparado
+
+aCoordA :={{nTopA,nLeftA},{nTopA+nHeightA,nLeftA+nWidthA}}
+
+nPosConflict := AScan(aCoords,{|x| cObjPai==x[5] .And. Compare(aCoordA,{{x[1],x[2]},{x[1]+x[3],x[2]+x[4]}})  })
+
+Do While nPosConflict > 0
+	
+	If ( nPosConflict = 1 )
+		nPosConflAnt := 1
+	Else
+		nPosConflAnt := nPosConflict - 1
+	Endif
+	If !lRight .Or. nLeftA+nWidthA >= Round(nWidthPai/2,0) .Or. aCoords[nPosConflict][2]+aCoords[nPosConflict][4]+3 >= Round(nWidthPai/2,0)
+		nLeftA:= 040
+		If aCoords[nPosConflict][1]==aCoords[nPosConflAnt][1]
+			nTopA := aCoords[nPosConflict][1]  +  Max(aCoords[nPosConflict][3],aCoords[nPosConflAnt][3]) + 3
+		Else
+			nTopA := aCoords[nPosConflict][1]  +  aCoords[nPosConflict][3] + 3
+		Endif
+	Else
+		nLeftA:=Round(nWidthPai/2,0)+49
+	Endif
+
+	aCoordA :={{nTopA,nLeftA},{nTopA+nHeightA,nLeftA+nWidthA}}
+	nPosConflict := AScan(aCoords,{|x| cObjPai==x[5] .And. Compare(aCoordA,{{x[1],x[2]},{x[1]+x[3],x[2]+x[4]}})  },nPosConflict)
+EndDo
+
+aXY:={nTopA,nLeftA,nHeight,nWidth,cObjPai}
+
+Return(aXY)
+
+//---------------------------------------------------------------------------------------------------------------------------------------
+Static Function Compare(aSqr1,aSqr2)
+Local lRet	:=	.F.
+//Estrutura dos retangulos a serem comparados
+
+//aSrqX := {{x1,y1},{x2,y2}} Onde:
+
+// {x1,y1}
+//  ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//  ³               ³
+//  ³               ³
+//  ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+// 				{x2,y2}
+
+
+If	(	Entre(aSqr2[1][1],aSqr2[2][1],aSqr1[1][1]) .Or. Entre(aSqr2[1][1],aSqr2[2][1],aSqr1[2][1]) .Or.; 		//Compara X1 $ X2
+		Entre(aSqr1[1][1],aSqr1[2][1],aSqr2[1][1]) .Or. Entre(aSqr1[1][1],aSqr1[2][1],aSqr2[2][1])	) .And. ; 	//Compara X2 $ X1
+	(	Entre(aSqr2[1][2],aSqr2[2][2],aSqr1[1][2]) .Or. Entre(aSqr2[1][2],aSqr2[2][2],aSqr1[2][2]) .Or.; 		//Compara Y1 $ Y2
+		Entre(aSqr1[1][2],aSqr1[2][2],aSqr2[1][2]) .Or. Entre(aSqr1[1][2],aSqr1[2][2],aSqr2[2][2])	)      		//Compara Y2 $ Y1
+	lRet	:=	.T.
+Endif	
+Return lRet
+
+//---------------------------------------------------------------------------------------------------------------------------------------
+Static Function Entre(n1,n2,nValor)
+Local nTmp	:=	n1
+If n1 > n2
+	n1 :=	n2
+	n2	:=	nTmp
+Endif
+Return (nValor>=n1 .And. nValor <=n2)
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function LockClick(cAlias,nReg,aLinha,oLbCli,lMultSel)//Alexandre Silva
+Local nMarca := -1 
+Local bClick := {|x| If(x[1]==1 .And. !Empty(x[Len(x)]),MsRUnlock(&(cAlias)->(x[Len(x)])),),;
+				If(x[1]==1,x[1]:=-1,);
+				 }
+
+DEFAULT lMultSel := .T.
+
+If !lMultSel
+	AEval(aLinha,{|x,y| If(x[1]==1,EVAL(bClick,x),) })
+	AEval(oLBCli:aArray,{|x,y| If(x[1]==1,x[1]:=-1,) })
+	oLBCli:Refresh()
+EndIf
+
+(cAlias)->(MsGoTo(nReg))
+If aLinha[oLBCli:nAT,1] == 1 //Retirar o Lock
+	MsRUnlock(&(cAlias)->(nReg))
+Else
+	If MsRLock(&(cAlias)->(nReg))
+		nMarca := 1
+	Else
+		Help(" ",1,"USUNAUTO")
+	EndIf
+EndIf	
+
+Return nMarca
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Function ContTeclas(aSaveTeclas) //Alexandre Silva
+
+If aSaveTeclas == Nil
+	aSaveTeclas	:= {}
+	aAdd(aSaveTeclas,{VK_F4 ,	SetKey(VK_F4	)})
+	aAdd(aSaveTeclas,{VK_F5 ,	SetKey(VK_F5	)})
+	aAdd(aSaveTeclas,{VK_F6 ,	SetKey(VK_F6	)})
+	aAdd(aSaveTeclas,{VK_F7 ,	SetKey(VK_F7	)})
+	aAdd(aSaveTeclas,{VK_F8 ,	SetKey(VK_F8	)})
+	aAdd(aSaveTeclas,{VK_F9 ,	SetKey(VK_F9	)})
+	aAdd(aSaveTeclas,{VK_F10,	SetKey(VK_F10	)})
+	aAdd(aSaveTeclas,{VK_F11,	SetKey(VK_F11	)})
+	aAdd(aSaveTeclas,{VK_F12,	SetKey(VK_F12	)})
+	SetKey(VK_F4	,{|| Nil })
+	SetKey(VK_F5	,{|| Nil })
+	SetKey(VK_F6	,{|| Nil })
+	SetKey(VK_F7	,{|| Nil })
+	SetKey(VK_F8	,{|| Nil })
+	SetKey(VK_F9	,{|| Nil })
+	SetKey(VK_F10	,{|| Nil })
+	SetKey(VK_F11	,{|| Nil })
+	SetKey(VK_F12	,{|| Nil })
+Else
+	AEval(aSaveTeclas,{|x| SetKey(x[1],x[2])})
+EndIf
+
+Return aSaveTeclas
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ChangeMarkºAutor  ³Microsiga           º Data ³  06/21/02   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Executa bloco para possivel gravacao e altera estado da    º±±
+±±º          ³ marca no ListBox.                                          º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ TPLPUTOZ6                                                  º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function ChgMarkLb(oLbx,aLin,bGrav,lMult)
+Default lMult := .T.
+
+If !lMult
+	AEval(aLin, {|x,y| x[1] := -1} )
+	AEval(oLbx:aArray, {|x,y| x[1] := -1} )
+	oLbx:Refresh()
+EndIf
+If Eval(bGrav)
+	aLin[oLbx:nAt,1] := aLin[oLbx:nAT,1] * -1
+EndIf
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³LocxGetSX3ºAutor  ³Bruno               º Data ³  20/02/03   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Inclui as validacoes do SX3                                 º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³LocxGen()                                                   º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function LocxGetSX3(cCampo)
+Local nPosCpo	:=	0
+Local aRet		:=	{"","",""}
+Local aArea		:=	{}
+Local aAreaSX3	:=	{}
+
+If aCacheSX3	==	Nil
+	aCacheSX3	:=	{}
+Endif
+                     
+If (nPosCpo	:=	Ascan(aCacheSX3,{|x| Alltrim(x[1]) == Alltrim(cCampo) })) > 0
+	aRet	:=	aClone(aCacheSX3[nPosCpo][2])
+Else
+	aArea		:=	GetArea()
+	aAreaSX3	:=	SX3->(GetArea())
+	SX3->(DbSetOrder(2))
+	If SX3->(MsSeek(cCampo))
+		Aadd(aCacheSX3,{cCampo,{Alltrim(SX3->X3_VALID),Alltrim(SX3->X3_VLDUSER),SX3->X3_TRIGGER,SX3->X3_WHEN}})
+		aRet	:=	aClone(aCacheSX3[Len(aCacheSX3)][2])
+	Endif                                    
+	RestArea(aAreaSX3)
+	RestArea(aArea)
+Endif
+
+Return aRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³MsLogLocxMºAutor  ³Bruno               º Data ³  20/02/03   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Gera Error Log                                             º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ LocxGen()                                                  º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function MsLogLocxM(aAutoCab,cVar,lCabec)
+Local nX	:=	0
+If lCabec
+	AutoGRLog(Dtoc(MsDate())+' '+Time())
+Endif
+
+AutoGRLog(OemToAnsi(STR0017))                          	
+For nX:= 1 To Len(aAutoCab)		
+	AutoGRLog(Padr(aAutoCab[nX][1],15)+": "+GetValCpo(aAutoCab[nX][2]) + Iif(Upper(aAutoCab[nX][1])==cVar,OemToAnsi(STR0018),""))	// <-- Invalido
+Next                                          
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³GetValCpo ºAutor  ³Bruno               º Data ³  20/02/03   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Retorna o conteudo conforme seu tipo                        º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³LocxGen()                                                   º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function GetValCpo(uVar)
+
+If 	 (ValType(uVar) == "C")
+	cConteudo := uVar
+ElseIf (ValType(uVar) == "N")
+	cConteudo := Str(uVar)
+ElseIf (ValType(uVar) == "D")
+	cConteudo := DtoC(uVar)
+ElseIf (ValType(uVar) == "L")
+	cConteudo := If(uVar,"True","False")
+ElseIf (ValType(uVar) == "M")
+	cConteudo := "Memo"
+ElseIf (ValType(uVar) == "U")
+	cConteudo := "Nil"
+EndIf
+
+Return cConteudo
+
+Function __ModxGenCancel()
+	If __lSX8
+		RollbackSX8()
+	EndIf
+Return .T.
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³LocxVldGetºAutor  ³Adilson             º Data ³  16/12/04   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Executa a Validacao do campo na tela                        º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºParametros³cCampo - Campo da Tela					                  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºRetorno   ³.T.=Valido;.F. Invalido                                     º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³LocxNF                                                      º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Function LocxVldGet(cCampo)
+Local lRet	:=	.T.
+Local nPosCpo	:=	0
+Local cTmp
+
+nPosCpo	:=	Ascan(__aoGets, {|x|  Alltrim(Substr(x:cReadVar,4)) == cCampo })
+If nPosCpo > 0
+	cTmp	:=	__ReadVar
+	__ReadVar	:=	cCampo
+	lRet	:=	Eval(__aoGets[nPosCpo]:bValid)
+	__ReadVar	:=	cTmp	
+Endif      
+
+Return lRet
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³VALIDQTD  ºAutor  ³CLOVIS MAGENTA      º Data ³  27/08/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³FUNCAO PARA VALIDACAO DAS QUANTIDADES INFORMADAS NA SD2 E   º±±
+±±º          ³AFS, NAO PERMITINDO QUE VALOR NA AFS SEJA MAIOR QUE NA SD2  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ LOCXGEN                                                    º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function ValidQtd()
+
+Local lOk := .T.
+Local nX
+Local nY
+Local nRatAFS := 0
+Local aRatAFS2:= {}
+Local nItAcols:= 0
+Local nPosQtd:=Ascan(aHeader,{|x| Alltrim(x[2])=="D2_QUANT" })
+
+aRatAFS2 := If(Type('aRatAFS') = 'U', Nil, aRatAFS)
+aRatAFS := aClone(aRatAFS2)
+If intepms()       // verifica integracao com PMS MV_INTPMS
+	If Len(aRatAFS2)>0 
+	    For nY:=1 to Len(aRatAFS)
+	    	nRatAFS:=0
+		    For nX:=1 to Len(aRatAFS2[nY][2])
+		    	If aRatAFS2[nY][2][nX][6] == .F.
+		    		If ValType(aRatAFS2[nY][2][nX][5]) == 'N'
+			    		nRatAFS+= aRatAFS2[nY][2][nX][5]
+			    	EndIf
+				EndIf
+		    Next nX
+		    nItAcols := Val(aRatAFS[nY][1])
+		    IF (aCols[nItAcols][nPosQtd] < nRatAFS) // Verifica se qtde da nota é maior que qtde informada na amarracao com projeto/tarefa
+				Help("   ",1,"PMSQTNF")
+				lOk:=.F.
+			ELSE
+				lOk:= .T.
+			EndIf
+		Next nY
+	Endif
+EndIf
+
+Return lOk
+
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o	 ³PictNIT   | Autor ³ Marco Aurelio - Mano	³ Data ³08/11/2012³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³Retorna a picture do NIT(Campo CGC)                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe	 ³PictNIT(ExpC1)                                          	  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³ExpC1 = Tipo de cliente ou fornecedor                       ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso		 ³Colombia - Chamada a partir do X3_PICTVAR dos campos        ³±±
+±±³ 		 ³           A1_CGC/A2_CGC                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/ 
+Function PictNIT(cTipo)
+Local cPictRet := ""	// Mascara a ser retorna para edicao do campo
+
+If cTipo <> "6"
+	cPictRet := "@R 9.999.999.999-9"
+EndIf
+
+cPictRet := cPictRet + "%C"
+
+Return cPictRet   
+ /*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o	 | PesAfip  | Autor ³ Marivaldo				³ Data ³15/07/2013³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³Retorna a picture do (Campo CGC)                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe	 ³PictNIT(ExpC1)                                          	  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³ExpC1 = Tipo de cliente ou fornecedor                       ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso		 ³Argentina - Chamada a partir do X3_PICTVAR dos campos       ³±±
+±±³ 		 ³           A1_CGC/A2_CGC                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/ 
+Function PesAfip(cAfip)
+Local cPictRet := ""	// Mascara a ser retorna para edicao do campo
+
+If  Valtype(cAfip)=="C"  
+
+	If STR(VAL(cAfip),2)$"80|86| 1"
+		cPictRet := "@R 99-99999999-9"
+	Else
+		cPictRet := "@R 99.999.999.999"	
+	EndIf
+	
+Endif
+
+Return cPictRet +"%C"
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡ao    ³PesqDocMan ³ Autor ³ Marco Aurelio - Mano    ³ Data ³16/04/12  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡ao ³Busca documento manual vinculado a NCC                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³PesqDocMan()                                                   ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³ExpC1 = Serie da NF                                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso       ³Localizacao Portugal                                           ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/          
+Function PesqDocMan()
+Local aArea     := GetArea()		// Salva area atual para posterior restauracao
+Local cAliasTrb := GetNextAlias()	// Pega proxima area temporaria disponivel
+Local cQuery    := ""				// Auxiliar para execucao de query
+Local aRet      := {}				// Conteudo de retorno {DOCMAN,SERMAN}
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Colunas a serem exibidas como resultado da query ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cQuery := "SELECT F1_DOCMAN, F1_SERMAN FROM "
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Tabela do filtro ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cQuery += RetSqlName("SF1")+" SF1, "	// Cabecalho de Documento de Entrada(SF1) 
+cQuery += RetSqlName("SD1")+" SD1 "	// Cabecalho de Documento de Entrada(SF1) 
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Condicoes para filtro ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cQuery += "WHERE "
+cQuery += "F1_FILIAL='"+xFilial("SF1")+"' AND "
+cQuery += "D1_FILIAL='"+xFilial("SD1")+"' AND "
+cQuery += "F1_DOC     = '"+SD1->D1_DOC+"'  AND "
+cQuery += "F1_SERIE   = '"+SD1->D1_SERIE+"' AND "
+cQuery += "F1_FORNECE = '"+SD1->D1_FORNECE+"' AND "
+cQuery += "F1_LOJA    = '"+SD1->D1_LOJA+"' AND "
+cQuery += "F1_TIPO    = '"+SD1->D1_TIPO+"' AND "
+cQuery += "SF1.D_E_L_E_T_ = ' ' AND "
+cQuery += "SD1.D_E_L_E_T_ = ' ' "
+
+cQuery := ChangeQuery(cQuery)
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAliasTRB,.T.,.T.)
+
+(cAliasTRB)->(dbGoTop())
+
+aRet := {(cAliasTRB)->F1_DOCMAN,(cAliasTRB)->F1_SERMAN}
+
+(cAliasTRB)->(dbCloseArea())
+		
+RestArea(aArea)
+
+Return(aRet)
+

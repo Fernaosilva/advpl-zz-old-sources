@@ -1,0 +1,131 @@
+#Include "Protheus.ch"
+
+//---------------------------------------------------------------------
+/*/{Protheus.doc} TAFGS31
+
+Rotina de geração do registro CR=31 da GIA-SP - Registros de EXPORTAÇÃO
+
+@Param cCNAE		->	CNAE da Filial que de geração
+		cCNPJ   	->	Cnpj da Filial que de geração
+		cInscEst  	->	Inscrição Estadual da Filial que de geração
+		aWizard	->	Array com as informacoes da Wizard
+		cFilSel	->	Filiais selecionadas para o processamento
+		cJobAux	->	Responsável pelo controle de término do Bloco - Multi Thread
+
+@Author Paulo V.B. Santana
+@Since 17/04/2015
+@Version 1.0
+/*/
+//---------------------------------------------------------------------
+Function TAFGS31( aWizard, cFilSel, cJobAux, cInscEst, cCNPJ, cCNAE )
+Local oError		:=	ErrorBlock( { |Obj| Alert( "Mensagem de Erro: " + Chr( 10 )+ Obj:Description ) } )
+Local cREG 		:= "CR31" + cInscEst
+Local cStrTxt 	:= ""
+Local cTxtSys  	:= CriaTrab( , .F. ) + ".TXT"
+Local nHandle    := MsFCreate( cTxtSys )
+Local cAnoMesRef := Alltrim (aWizard[1][11]) + Alltrim(aWizard[1][9])
+Local cAliasQry  := GetNextAlias()
+Local nQtd31     := 0
+Local lFound     := .T.
+
+//Tratamento para exibição de mensagem para o usuário final, caso ocorra erro durante o processamento
+Begin Sequence
+
+QryCR31(cAnoMesRef,cFilSel,cAliasQry)
+
+While ( cAliasQry )->( !Eof() )
+	nQtd31++
+	cStrTxt:= "31"
+	cStrTxt+= ( cAliasQry )->C30_RE
+	cStrTxt+= CRLF
+	
+	( cAliasQry )->( dbSkip() )
+	
+	WrtStrTxt( nHandle, cStrTxt )
+	
+End
+
+( cAliasQry )->( dbCloseArea())
+
+cStrTxt:= "QTD" + STRZERO(nQtd31,4)
+WrtStrTxt( nHandle, cStrTxt )
+
+GerTxtGIA( nHandle, cTXTSys, cReg)
+
+Recover
+	lFound := .F.
+
+End Sequence
+
+//Tratamento para ocorrência de erros durante o processamento
+ErrorBlock( oError )
+
+If !lFound
+	//Status 9 - Indica ocorrência de erro no processamento
+	PutGlbValue( cJobAux , "9" )
+	GlbUnlock()
+
+Else
+	//Status 1 - Indica que o bloco foi encerrado corretamente para processamento Multi Thread
+	PutGlbValue( cJobAux , "1" )
+	GlbUnlock()
+
+EndIf
+
+Return()
+
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} QueryCR31
+
+Efetua query que busca os registros referentes aos Registro de Exportação - CR=31
+
+@Param canoMEsRef-> Ano e mes referencia 
+		cFilSel -> Filial selecionada
+
+@Author Paulo V.B. Santana
+@Since 17/04/2015
+@Version 1.0
+/*/
+//------------------------------------------------------------------------------
+
+Function QryCR31(cAnoMesRef,cFilSel,cAliasQry)
+Local cSelect   := ""
+Local cWhere    := ""
+Local cFrom     := ""
+Local cOrdeBy   := ""
+Local cDtiniRef := dtos(Lastday(stod(cAnoMesRef+'01'),1))
+Local cDtFimRef := dtos(Lastday(stod(cAnoMesRef+'01'),0))
+
+cSelect := "C30.C30_RE, C0Y.C0Y_CODIGO "
+
+cFrom := RetSqlName("C30")+ " C30 "
+cFrom += "INNER JOIN " + RetSqlName("C20") + " C20 ON C30.C30_FILIAL = C20.C20_FILIAL AND C30.C30_CHVNF = C20.C20_CHVNF "
+cFrom += " INNER JOIN " + RetSqlName("C0Y") + " C0Y ON C30.C30_CFOP = C0Y.C0Y_ID "
+
+cWhere := "    C20_FILIAL = " + cFilSel
+cWhere += " AND C20.C20_DTDOC >= '" + cDtiniRef + "' AND C20.C20_DTDOC <='" + cDtFimRef + "'"
+cWhere += " AND C20.D_E_L_E_T_ = '' AND C30.D_E_L_E_T_ = '' AND C30.C30_RE <> '' AND (C0Y.C0Y_CODIGO>='7000' AND C0Y.C0Y_CODIGO<='7999')"
+
+cOrderBy := " C30.C30_RE "
+
+cSelect  := "%" + cSelect  + "%"
+cFrom    := "%" + cFrom    + "%"
+cWhere   := "%" + cWhere   + "%"
+cOrderBy := "%" + cOrderBy + "%"
+
+BeginSql Alias cAliasQry
+	SELECT
+		%Exp:cSelect%
+	FROM
+		%Exp:cFrom%
+	WHERE
+		%EXP:cWhere%
+	ORDER BY
+		%Exp:cOrderBy%
+
+EndSql
+
+//Aviso("Query - Testes: CR-31", AllTrim(GetLastQuery()[2]),{"OK"},3)
+
+Return

@@ -1,0 +1,2053 @@
+#INCLUDE "JURA148.CH"
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "PARMTYPE.CH"
+#INCLUDE "FWMVCDEF.CH"
+
+Static aParticip   := {} // Vetor com a soma do parcentual das participações para validar com a originação
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JURA148
+Clientes
+
+@author David Gonçalves Fernandes
+@since 30/06/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JURA148()
+Local oBrowse
+Private  A1_USADDA := ""
+private AGETS
+
+oBrowse := FWMBrowse():New()
+oBrowse:SetDescription( STR0007 )
+oBrowse:SetAlias( "SA1" )
+oBrowse:SetLocate()
+JurSetLeg( oBrowse, "SA1" )
+JurSetBSize( oBrowse )
+oBrowse:Activate()
+
+Return NIL
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} MenuDef
+Menu Funcional
+
+@return aRotina - Estrutura
+[n,1] Nome a aparecer no cabecalho
+[n,2] Nome da Rotina associada
+[n,3] Reservado
+[n,4] Tipo de Transação a ser efetuada:
+1 - Pesquisa e Posiciona em um Banco de Dados
+2 - Simplesmente Mostra os Campos
+3 - Inclui registros no Bancos de Dados
+4 - Altera o registro corrente
+5 - Remove o registro corrente do Banco de Dados
+6 - Alteração sem inclusão de registros
+7 - Cópia
+8 - Imprimir
+[n,5] Nivel de acesso
+[n,6] Habilita Menu Funcional
+
+@author David Gonçalves Fernandes
+@since 30/06/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function MenuDef()
+Local aRotina := {}
+
+aAdd( aRotina, { STR0001, "PesqBrw"        , 0, 1, 0, .T. } ) // "Pesquisar"
+aAdd( aRotina, { STR0002, "VIEWDEF.JURA148", 0, 2, 0, NIL } ) // "Visualizar"
+aAdd( aRotina, { STR0003, "VIEWDEF.JURA148", 0, 3, 0, NIL } ) // "Incluir"
+aAdd( aRotina, { STR0004, "VIEWDEF.JURA148", 0, 4, 0, NIL } ) // "Alterar"
+aAdd( aRotina, { STR0005, "VIEWDEF.JURA148", 0, 5, 0, NIL } ) // "Excluir"
+
+Return aRotina
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ViewDef
+View de dados de Clientes
+
+@author David Gonçalves Fernandes
+@since 30/06/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ViewDef()
+Local oView
+Local oModel  := FWLoadModel( "JURA148" )
+Local lHstPartic := .F. //SuperGetMV( 'MV_JURHS3',, .T. )
+Local oStructSA1 := FWFormStruct( 2, "SA1" ) //Clientes
+Local oStructNUH := FWFormStruct( 2, "NUH" ) //Dados Cliente - Jurídico
+Local oStructNUB := FWFormStruct( 2, "NUB" ) //Ativ. Não cobráveis
+Local oStructNUC := FWFormStruct( 2, "NUC" ) //Desp. Não cobráveis
+Local oStructNUA := FWFormStruct( 2, "NUA" ) //Relatórios
+Local oStructNU9 := FWFormStruct( 2, "NU9" ) //Participação do cliente
+//Local oStructNUD := FWFormStruct( 2, "NUD" ) //Hist. Participação Cliente
+//Local oStructAC8 := FWFormStruct( 2, "AC8" ) //Contatos
+
+
+oStructNUH:RemoveField("NUH_COD")
+oStructNUH:RemoveField("NUH_LOJA")
+oStructNUB:RemoveField("NUB_CCLIEN")
+oStructNUB:RemoveField("NUB_CLOJA")
+oStructNUC:RemoveField("NUC_CCLIEN")
+oStructNUC:RemoveField("NUC_CLOJA")
+oStructNUA:RemoveField("NUA_CCLIEN")
+oStructNUA:RemoveField("NUA_CLOJA")
+oStructNU9:RemoveField("NU9_CCLIEN")
+oStructNU9:RemoveField("NU9_CLOJA")
+if lHstPartic
+	oStructNUD:RemoveField("NUD_CCLIEN")
+	oStructNUD:RemoveField("NUD_CLOJA")
+EndIf
+//oStructAC8:RemoveField( "AC8_ENTIDA" )
+//oStructAC8:RemoveField( "AC8_CODENT" )
+
+JurSetAgrp( 'SA1',, oStructSA1 )
+JurSetAgrp( 'NUH',, oStructNUH )
+
+oView := FWFormView():New()
+oView:SetModel( oModel )
+oView:AddField( "JURA148_SA1", oStructSA1, "SA1MASTER"  )
+oView:AddField( "JURA148_NUH", oStructNUH, "NUHMASTER"  )
+
+oView:AddGrid( "JURA148_NUB", oStructNUB, "NUBDETAIL"  ) //Ativ. Não cobráveis
+oView:AddGrid( "JURA148_NUC", oStructNUC, "NUCDETAIL"  ) //Desp. Não cobráveis
+oView:AddGrid( "JURA148_NUA", oStructNUA, "NUADETAIL"  ) //Relatórios não utilizados
+oView:AddGrid( "JURA148_NU9", oStructNU9, "NU9DETAIL"  ) //Participação do cliente
+if lHstPartic
+	oView:AddGrid( "JURA148_NUD", oStructNUD, "NUDDETAIL"  ) //Hist. Participação Cliente
+EndIf
+//oView:AddGrid( "JURA148_AC8", oStructAC8, "AC8DETAIL"  ) //"Dados de Relacionamento Entidade x Contato"
+
+oView:CreateFolder("FOLDER_01")
+oView:AddSheet("FOLDER_01", "ABA_01_01", STR0010 )  //"Clientes"
+oView:AddSheet("FOLDER_01", "ABA_01_02", STR0011 )  //"Atividades não cobráveis"
+oView:AddSheet("FOLDER_01", "ABA_01_03", STR0012 )  //"Despesas não cobráveis"
+oView:AddSheet("FOLDER_01", "ABA_01_04", STR0013 )  //Relatórios não utilizados"
+oView:AddSheet("FOLDER_01", "ABA_01_05", STR0014 )  //"Participação do cliente" // + Histórico da participação
+oView:AddSheet("FOLDER_01", "ABA_01_06", "Contatos")
+
+oView:createHorizontalBox("SA1FIELDS", 40,,,"FOLDER_01","ABA_01_01")
+oView:createHorizontalBox("HUHFIELDS", 60,,,"FOLDER_01","ABA_01_01")
+oView:createHorizontalBox("NUBGRID",  100,,,"FOLDER_01","ABA_01_02" ) //Ativ. Não cobráveis
+oView:createHorizontalBox("NUCGRID",  100,,,"FOLDER_01","ABA_01_03" ) //Desp. Não cobráveis
+oView:createHorizontalBox("NUAGRID",  100,,,"FOLDER_01","ABA_01_04" ) //Relatórios não utilizados
+if lHstPartic
+	oView:createHorizontalBox("NU9GRID",   30,,,"FOLDER_01","ABA_01_05" ) //Participação do cliente
+	oView:createHorizontalBox("NUDGRID",   70,,,"FOLDER_01","ABA_01_05" ) //Hist. Participação Cliente
+else
+	oView:createHorizontalBox("NU9GRID",   100,,,"FOLDER_01","ABA_01_05" ) //Participação do cliente
+EndIf
+oView:createHorizontalBox("AC8GRID",  100,,,"FOLDER_01","ABA_01_06" ) //"Dados de Relacionamento Entidade x Contato"
+
+oView:SetOwnerView( "JURA148_SA1", "SA1FIELDS" )
+oView:SetOwnerView( "JURA148_NUH", "HUHFIELDS" )
+oView:SetOwnerView( "JURA148_NUB", "NUBGRID" )
+oView:SetOwnerView( "JURA148_NUC", "NUCGRID" )
+oView:SetOwnerView( "JURA148_NUA", "NUAGRID" )
+oView:SetOwnerView( "JURA148_NU9", "NU9GRID" )
+if lHstPartic
+	oView:SetOwnerView( "JURA148_NUD", "NUDGRID" )
+EndIf
+//oView:SetOwnerView( "JURA148_AC8", "AC8GRID" )
+oView:SetDescription( STR0007 ) // "Clientes"
+oView:EnableControlBar( .T. )
+
+Return oView
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ModelDef
+Modelo de dados de Clientes
+
+@author David Gonçalves Fernandes
+@since 30/06/09
+@version 1.0
+
+@obs NUHMASTER - Dados do Clientes
+
+/*/
+//-------------------------------------------------------------------
+Static Function Modeldef()
+Local oModel     := NIL
+Local oStructSA1 := FWFormStruct( 1, "SA1" )
+Local oStructNUH := FWFormStruct( 1, "NUH" )
+//Sem chance de usar isso...
+//Local oStNUH_OLD := FWFormStruct( 1, "NUH" ) //Dados originais da tabela antes da alteração
+Local oStructNUB := FWFormStruct( 1, "NUB" ) //Ativ. Não cobráveis
+Local oStructNUC := FWFormStruct( 1, "NUC" ) //Desp. Não cobráveis
+Local oStructNUA := FWFormStruct( 1, "NUA" ) //Relatórios
+Local oStructNU9 := FWFormStruct( 1, "NU9" ) //Participação do cliente
+//Local oStructNUD := FWFormStruct( 1, "NUD" ) //Hist. Participação Cliente
+//Local oStructAC8 := FWFormStruct( 1, "AC8", , .F. ) //Contatos
+Local lHstPartic := .f. //SuperGetMV( 'MV_JURHS3',, .T. )
+
+oStructNUH:RemoveField("NUH_COD")
+oStructNUH:RemoveField("NUH_LOJA")
+
+oStructNUB:RemoveField("NUB_CCLIEN")
+oStructNUB:RemoveField("NUB_CLOJA")
+oStructNUC:RemoveField("NUC_CCLIEN")
+oStructNUC:RemoveField("NUC_CLOJA")
+oStructNUA:RemoveField("NUA_CCLIEN")
+oStructNUA:RemoveField("NUA_CLOJA")
+//oStructNU9:RemoveField("NU9_CCLIEN")
+//oStructNU9:RemoveField("NU9_CLOJA")
+if lHstPartic
+	oStructNUD:RemoveField("NUD_CCLIEN")
+	oStructNUD:RemoveField("NUD_CLOJA")
+EndIf
+//oStNUH_OLD:RemoveField("NUH_COD")
+//oStNUH_OLD:RemoveField("NUH_LOJA")
+
+//oStructAC8:SetProperty( 'AC8_CODCON', MODEL_FIELD_WHEN, FWBuildFeature( STRUCT_FEATURE_WHEN, 'J148ALTCON()' ) )
+
+//-----------------------------------------
+//Monta o modelo do formulário
+//-----------------------------------------
+oModel:= MPFormModel():New( "JURA148", { | oX | J148PREVAL( oStructSA1, oStructNUH ) }/*Pre-Validacao*/,{ | oX | JA148TUDOK( oX ) } /*Pos-Validacao*/,  { | oX | JURA148CM( oX ) } /*Commit*/,/*Cancel*/)
+oModel:AddFields( "SA1MASTER", NIL         /*cOwner*/, oStructSA1 , /*Pre-Validacao*/, /*Pos-Validacao*/ )
+oModel:AddFields( "NUHMASTER", "SA1MASTER" /*cOwner*/, oStructNUH , /*Pre-Validacao*/, /*Pos-Validacao*/ )
+///oModel:AddFields( "oldNUHMASTER", "SA1MASTER" /*cOwner*/, oStNUH_OLD , /*Pre-Validacao*/, /*Pos-Validacao*/ )
+
+oModel:AddGrid( "NUBDETAIL" , "SA1MASTER"   /*cOwner*/, oStructNUB, /*bLinePre*/, /*bLinePost*/, /*bPre*/, /*bPost*/ )
+oModel:AddGrid( "NUCDETAIL" , "SA1MASTER"   /*cOwner*/, oStructNUC, /*bLinePre*/, /*bLinePost*/, /*bPre*/, /*bPost*/ )
+oModel:AddGrid( "NUADETAIL" , "SA1MASTER"   /*cOwner*/, oStructNUA, /*bLinePre*/, /*bLinePost*/, /*bPre*/, /*bPost*/ )
+oModel:AddGrid( "NU9DETAIL" , "SA1MASTER"   /*cOwner*/, oStructNU9, /*bLinePre*/, /*bLinePost*/, /*bPre*/, /*bPost*/ )
+if lHstPartic
+	oModel:AddGrid( "NUDDETAIL" , "SA1MASTER" /*cOwner*/, oStructNUD, /*bLinePre*/, { |oGrid| Jur148LOk(oGrid, "NUD" ) }/*bLinePost*/, /*bPre*/, /*bPost*/, { |oGrid| LoadNUD( oGrid ) } )
+EndIf
+//oModel:AddGrid( "AC8DETAIL" , "SA1MASTER"   /*cOwner*/, oStructAC8, { |oModelGrid, nLine, nOpc| JA148DELAC8(oModelGrid, nLine, nOpc)  } , /*bLinePost*/, /*bPre*/, /*bPost*/ )
+
+oModel:SetRelation( "NUHMASTER"    , { { "NUH_FILIAL", "xFilial('NUH')" } , { "NUH_COD"   , "A1_COD" }, { "NUH_LOJA",  "A1_LOJA" } } , NUH->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NUBDETAIL"    , { { "NUB_FILIAL", "xFilial('NUB')" } , { "NUB_CCLIEN", "A1_COD" }, { "NUB_CLOJA", "A1_LOJA" } } , NUB->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NUCDETAIL"    , { { "NUC_FILIAL", "xFilial('NUC')" } , { "NUC_CCLIEN", "A1_COD" }, { "NUC_CLOJA", "A1_LOJA" } } , NUC->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NUADETAIL"    , { { "NUA_FILIAL", "xFilial('NUA')" } , { "NUA_CCLIEN", "A1_COD" }, { "NUA_CLOJA", "A1_LOJA" } } , NUA->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NU9DETAIL"    , { { "NU9_FILIAL", "xFilial('NU9')" } , { "NU9_CCLIEN", "A1_COD" }, { "NU9_CLOJA", "A1_LOJA" } } , NU9->( IndexKey( 1 ) ) )
+if lHstPartic
+	oModel:SetRelation( "NUDDETAIL", { { "NUD_FILIAL", "xFilial('NUD')" } , { "NUD_CCLIEN", "A1_COD" }, { "NUD_CLOJA", "A1_LOJA" } } , NUD->( IndexKey( 1 ) ) )
+EndIf
+//oModel:SetRelation( "oldNUHMASTER" , { { "NUH_FILIAL", "xFilial('NUH')" } , { "NUH_COD"   , "A1_COD" }, { "NUH_LOJA",  "A1_LOJA" } } , NUH->( IndexKey( 1 ) ) )
+//oModel:SetRelation("AC8DETAIL", {{"AC8_FILIAL", "XFILIAL('AC8')" }, {"AC8_FILENT", "xFilial('SA1')"},{"AC8_ENTIDA",'"SA1"'},{"AC8_CODENT","PadR(SA1->(A1_COD+A1_LOJA), TamSX3('AC8_CODENT')[1] )" } }, 'AC8_CODENT' )
+
+oModel:SetDescription( STR0008 ) // "Modelo de Dados de Clientes"
+oModel:GetModel( "SA1MASTER" ):SetDescription( STR0007 ) // "Clientes"
+oModel:GetModel( "NUHMASTER" ):SetDescription( STR0009 ) // "Dados de Clientes"
+oModel:GetModel( "NUBDETAIL" ):SetDescription( STR0011 ) //Ativ. Não cobráveis
+oModel:GetModel( "NUCDETAIL" ):SetDescription( STR0012 ) //Desp. Não cobráveis
+oModel:GetModel( "NUADETAIL" ):SetDescription( STR0013 ) //Relatórios
+oModel:GetModel( "NU9DETAIL" ):SetDescription( STR0014 ) //Participação do cliente
+if lHstPartic
+	oModel:GetModel( "NUDDETAIL" ):SetDescription( STR0015 ) // "Hist. Participação do cliente"
+EndIF
+//oModel:GetModel( "oldNUHMASTER" ):SetDescription( STR0009 ) // "Dados de Clientes antes da alteração"
+//oModel:GetModel( "AC8DETAIL" ):SetDescription( STR0040 ) //Dados de Relacionamento Entidade x Contato
+
+//para permitir que todas as linhas do grid sejam excluídas
+oModel:GetModel( "NUBDETAIL" ):SetDelAllLine( .T. )
+oModel:GetModel( "NUCDETAIL" ):SetDelAllLine( .T. )
+oModel:GetModel( "NUADETAIL" ):SetDelAllLine( .T. )
+oModel:GetModel( "NU9DETAIL" ):SetDelAllLine( .T. )
+if lHstPartic
+	oModel:GetModel( "NUDDETAIL" ):SetDelAllLine( .T. )
+endIf
+//oModel:GetModel( "AC8DETAIL" ):SetDelAllLine( .T. )
+
+//Define as linhas que não podem ser repe
+oModel:GetModel( "NUBDETAIL" ):SetUniqueLine( { "NUB_CTPATI" } )
+oModel:GetModel( "NUCDETAIL" ):SetUniqueLine( { "NUC_CTPDES" } )
+oModel:GetModel( "NUADETAIL" ):SetUniqueLine( { "NUA_CTPREL" } )
+oModel:GetModel( "NU9DETAIL" ):SetUniqueLine( { "NU9_CPART" , "NU9_CTIPO" } )
+if lHstPartic
+	oModel:GetModel( "NUDDETAIL" ):SetUniqueLine( { "NUD_AMINI", "NUD_CPART" , "NUD_CTPORI" } )
+EndIf
+//oModel:GetModel( "AC8DETAIL" ):SetUniqueLine( { "AC8_CODCON" } )
+
+JurSetRules( oModel, "SA1MASTER",, "SA1",,  )
+JurSetRules( oModel, "NUHMASTER",, "NUH",, )
+JurSetRules( oModel, "NUBDETAIL",, "NUB",, )
+JurSetRules( oModel, "NUCDETAIL",, "NUC",, )
+JurSetRules( oModel, "NUADETAIL",, "NUA",, )
+JurSetRules( oModel, "NU9DETAIL",, "NU9",,)
+if lHstPartic
+	JurSetRules( oModel, "NUDDETAIL",, "NUD",,  )
+EndIF
+
+oModel:SetOptional("NUBDETAIL", .T.)
+oModel:SetOptional("NUCDETAIL", .T.)
+oModel:SetOptional("NUADETAIL", .T.)
+oModel:SetOptional("NU9DETAIL", .T.)
+If lHstPartic
+	oModel:SetOptional("NUDDETAIL", .T.)
+EndIf
+//oModel:SetOptional("AC8DETAIL", .T.)
+                  
+oModel:SetActivate( { |oModel| JA148NUH( oModel ) } )
+
+Return oModel
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JURA148CM
+Executa rotinas ao comitar as alterações no Model
+
+@author David Gonçalves Fernandes
+@since 17/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JURA148CM( oModel )
+Local aArea    := GetArea()
+Local aAreaSA1 := SA1->( GetArea() )
+Local aAreaNUH := NUH->( GetArea() )
+Local lUpdate  := ( oModel:GetValue("SA1MASTER","A1_GRPVEN") <> SA1->A1_GRPVEN )
+
+//Opção para avaliar a alteração de valores do FormFields
+Local bBeforeCommit,bAfterCommit
+Local aDados :={}
+
+bBeforeCommit := {|oModel,cID,cAlias,lNewRecord|AvaliaPre(oModel,cID,cAlias,lNewRecord, @aDados)}
+bAfterCommit  := {|oModel,cID,cAlias,lNewRecord|AvaliaPos(oModel,cID,cAlias,lNewRecord, @aDados)}
+
+FWFormCommit(oModel,bBeforeCommit,bAfterCommit,nil)
+
+If oModel:GetOperation() == 4 .And. lUpdate
+	JA148UPDGR( oModel, "NVE", "NVE_CGRPCL", "NVE_CCLIEN", "NVE_LCLIEN" )
+	JA148UPDGR( oModel, "NT0", "NT0_CGRPCL", "NT0_CCLIEN", "NT0_CLOJA" )
+	JA148UPDGR( oModel, "NVV", "NVV_CGRUPO", "NVV_CCLIEN", "NVV_CLOJA" )
+	JA148UPDGR( oModel, "NWF", "NWF_CGRPCL", "NWF_CCLIEN", "NWF_CLOJA" )
+	JA148UPDGR( oModel, "NVY", "NVY_CGRUPO", "NVY_CCLIEN", "NVY_CLOJA" )
+	JA148UPDGR( oModel, "NV4", "NV4_CGRUPO", "NV4_CCLIEN", "NV4_CLOJA" )
+	JA148UPDGR( oModel, "NXA", "NXA_CGRPCL", "NXA_CCLIEN", "NXA_CLOJA" )
+	JA148UPDGR( oModel, "NX0", "NX0_CGRUPO", "NX0_CCLIEN", "NX0_CLOJA" )
+	JA148UPDGR( oModel, "NUE", "NUE_CGRPCL", "NUE_CCLIEN", "NUE_CLOJA" )
+EndIf
+
+RestArea( aAreaNUH )
+RestArea( aAreaSA1 )
+RestArea( aArea )
+
+Return NIL
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } AvaliaPre
+Avalia as informações do model entes de aplicar as alterações
+
+@author David Gonçalves Fernandes
+@since 19/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function AvaliaPre(oModel,cID,cAlias,lNewRecord, aDados)
+Local nX
+Local aStruct := oModel:GetStruct()
+Local aFields := aStruct:aFields
+Local POSIDCAMPO := 3
+Local POSVIRTUAL := 14
+If cALIAS == "NUH" .And. !lNewRecord
+	For nX:= 1 to Len(aFields)
+		//Precisa ver se o campo é virtual
+		If FieldGet(  FieldPos(  aFields[nX][ POSIDCAMPO ] )  ) != oMOdel:GetValue(  aFields[nX][ POSIDCAMPO ]  ) .AND. !aFields[nX][ POSVIRTUAL ]
+			aAdd( aDados, { aFields[nX][POSIDCAMPO], FieldGet(  FieldPos(  aFields[nX][ POSIDCAMPO ] )  ), oMOdel:GetValue(  aFields[nX][ POSIDCAMPO ]) } )
+		Endif
+	Next nX
+Endif
+
+Return
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } AvaliaPos
+Avalia as informações do model após aplicar as alterações
+
+@author David Gonçalves Fernandes
+@since 19/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function AvaliaPos(oModel,cID,cAlias,lNewRecord, aDados)
+
+if cAlias =='NUH'
+	JA148ALTCT(aDados)
+EndIf
+
+Return
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148TUDOK
+Executa as de validação antes de confirmar as alterações do Model
+
+@author David Gonçalves Fernandes
+@since 07/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------//
+Static Function JA148TUDOK( oModel )
+Local lRet     := .T.
+Local aArea    := GetArea()
+Local aAreaSA1 := SA1->( GetArea() )
+
+if ( oModel:GetOperation() == 3  .OR. oModel:GetOperation() == 4 )
+
+	//		oStructSA1:SetProperty('A1_END', MODEL_FIELD_OBRIGAT, .T.)
+
+	if JA148VCAD(oModel)    .AND.;  //Valida os dados do caso
+		JA148DADOS( oModel ) .AND.;	//Ajuste os dados do cadastro automaticamente
+		JA148ATIV( oModel )  .AND.;  //Copia as atividades com padrão não cobrar cliente
+		JA148DESP( oModel )  .AND.;  //Copia as despesas com padrão não cobrar cliente
+		JA148VPART(oModel)   .AND.;  //Valida perctual das participações, participações obrigatórias
+		JA148HIST( oModel )  .AND.;  //Atualiza os históricos conforme as alterações nas tabelas de serviços
+		JA148Cont()
+
+		lRet := .T.
+	Else
+		lRet := .F.
+	EndIF
+EndIf
+        
+RestArea( aAreaSA1 )
+RestArea( aArea )
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148VCAD
+Valida as informações do cadastro de cliente antes da confirmação do cadastro
+
+@Param  oModel	 	objeto com as regras de negócio da tela
+@Return lRet	 	  .T./.F. As informações são válidas ou não
+
+@author David Gonçalves Fernandes
+@since 07/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148VCAD( oModel )
+Local lRet       := .T.
+Local cQuery := ''
+Local cResQRY  := GetNextAlias()
+Local aArea    := GetArea()
+Local aAreaSA1    := SA1->( GetArea() )
+Local aAreaNUH    := NUH->( GetArea() )
+//Local cBanco 			:= ""
+//Local cAgencia		:= ""
+//Local cConta			:= ""
+
+	// Verifica se o cliente é Definitivo e Potencial
+	// "NUH_SITCAD" -> 1=Provisorio;2=Definitivo
+	// "NUH_SITCLI" -> 1=Potencial;2=Efetivo
+	if lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCAD") == '2' .AND. oModel:GetValue("NUHMASTER","NUH_SITCLI") == '1'
+		lRet := .F.
+		JurMsgErro( STR0017  ) // Um cliente Potencial só pode ter cadastro provisório.
+	EndIf
+	
+	// Verifica se o cliente é Definitivo e a tabela de honorários está preenchida
+	if lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCAD") == '2' .AND. Empty(oModel:GetValue("NUHMASTER","NUH_CTABH"))
+		lRet := .F.
+		JurMsgErro( STR0044 ) // "A tabela de honorários deve ser preenchida se a situação do cliente for 'Definitivo'"
+	EndIf
+
+	// Verifica se o cliente é Definitivo e o escritório está preenchido
+	if lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCAD") == '2' .AND. Empty(oModel:GetValue("NUHMASTER","NUH_CESCR2"))
+		lRet := .F.
+		JurMsgErro( STR0019 ) // "O Escritório de Faturamento deve ser preenchido se a situação do cliente for 'Definitivo'"
+	EndIf
+	
+	// Verifica se o cliente é Definitivo e o os dados da conta não estão preenchidos
+	if lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCAD") == '2' .AND. ;
+		( Empty(oModel:GetValue("NUHMASTER","NUH_CBANCO")) .OR. ;
+		Empty(oModel:GetValue("NUHMASTER","NUH_CAGENC")) .OR. ;
+		Empty(oModel:GetValue("NUHMASTER","NUH_CCONTA")) )
+		lRet := .F.
+		JurMsgErro( STR0020 ) // "Os dados de Banco, Agência e Conta devem ser preenchido se a situação do cliente for 'Definitivo'"
+	EndIf
+	
+	// Verifica se o cliente é Definitivo e o modelo da carta de cobrança não está preenchido
+	if lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCAD") == '2' .AND. Empty(oModel:GetValue("NUHMASTER","NUH_CCARTA"))
+		lRet := .F.
+		JurMsgErro( STR0039 ) // "O campo de modelo da carta deve ser preenchido se a situação do cliente for 'Definitivo'"
+	EndIf
+	
+	// Verifica se algum dos campos de Banco agência e conta estão preenchidos, se estiver, os outros também devem ser preenchidos
+	if lRet  .AND. ;
+		( (!Empty(oModel:GetValue("NUHMASTER","NUH_CBANCO")).AND.Empty(oModel:GetValue("NUHMASTER","NUH_CAGENC")).AND.Empty(oModel:GetValue("NUHMASTER","NUH_CCONTA"))  ).OR. ;
+		( !Empty(oModel:GetValue("NUHMASTER","NUH_CBANCO")).AND.!Empty(oModel:GetValue("NUHMASTER","NUH_CAGENC")).AND.Empty(oModel:GetValue("NUHMASTER","NUH_CCONTA")) ))
+		lRet := .F.
+		JurMsgErro( STR0035 ) // "Os dados de Banco, Agência e Conta devem ser preenchidos"
+	EndIf
+	
+	If lRet .And. !Empty(FwFldGet("NUH_CBANCO")) .AND. !Empty(FwFldGet("NUH_CAGENC")) .AND. !Empty(FwFldGet("NUH_CCONTA"))
+		lRet := Posicione("SA6",1,XFILIAL("SA6")+FwFldGet("NUH_CBANCO")+FwFldGet("NUH_CAGENC")+FwFldGet("NUH_CCONTA"),"A6_BLOCKED") == "2"
+		IF !lRet
+			JurMsgErro( STR0038 ) // "Esta conta esta bloqueada!"
+		EndIF
+	EndIf
+	
+	// Verifica se há Contratos definitivos para cliente provisório
+	if lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCAD") == '1' //
+	
+		cQuery := " SELECT COUNT(NT0.NT0_CCLIEN) COUNTNT0 "
+		cQuery += "   FROM "+RetSqlName("NT0")+" NT0 "
+		cQuery += "  WHERE NT0.D_E_L_E_T_ ='' "
+		cQuery += "    AND NT0.NT0_FILIAL = '" + xFilial( "NT0" ) + "' "
+		cQuery += "    AND NT0.NT0_CCLIEN = '" + oModel:GetValue("SA1MASTER","A1_COD")  + "' "
+		cQuery += "    AND NT0.NT0_CLOJA  = '" + oModel:GetValue("SA1MASTER","A1_LOJA") + "' "
+		cQuery += "    AND NT0.NT0_SIT    = '2' "
+	
+		cQuery := ChangeQuery(cQuery, .F.)
+	
+		dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cResQRY,.T.,.T.)
+	
+		If (cResQRY)->COUNTNT0 > 0
+			lRet := .F.
+			JurMsgErro( STR0018  ) // Não é possível alterar a situação do cliente para 'Provisório' pois exitem contratos definitivos
+		EndIf
+	
+		dbSelectArea(cResQRY)
+		dbCloseArea()
+		// ??? Verifica se há casos definitivos para cliente provisório
+
+	EndIf
+
+	If lRet .And. FwFldGet("NUH_UTEBIL") == "1"
+
+		If Empty(FWFLDGET("NUH_CEMP"))
+			lRet := .F.
+			JurMsgErro(STR0043) // "O Código da Empresa de E-Billing deve ser preenchido!"
+		EndIF
+
+	EndIf
+
+	RestArea(aAreaNUH)
+	RestArea(aAreaSA1)
+	RestArea(aArea)
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148DADOS
+Valida as informações do cadastro de cliente antes da confirmação do cadastro
+
+@Param  oModel	 	objeto com as regras de negócio da tela
+@Return lRet	 	  .T./.F. As informações são válidas ou não
+
+@author David Gonçalves Fernandes
+@since 07/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148DADOS( oModel )
+Local lRet       := .T.
+
+// Seta a Data de Efetivação do Cliente
+// "NUH_SITCAD" -> 1=Provisorio;2=Definitivo
+// "NUH_SITCLI" -> 1=Potencial;2=Efetivo
+if oModel:GetOperation() == 3 .OR. oModel:GetOperation() == 4
+	If lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCLI") == '2'
+		If !oModel:SetValue("NUHMASTER","NUH_DTEFT", date() )
+			lRet := .F.
+			JurMsgErro( STR0026  ) // Erro ao alterar a situação do cliente
+		EndIF
+	ElseIf lRet .AND. oModel:GetValue("NUHMASTER","NUH_SITCLI") == '1'
+		If !oModel:SetValue("NUHMASTER","NUH_DTEFT", cTod('') )
+			lRet := .F.
+			JurMsgErro( STR0026  ) // Erro ao alterar a situação do cliente
+		EndIF
+	EndIf
+
+	// Seta a Data de encerramento do Cliente
+	If lRet .AND. oModel:GetValue("NUHMASTER","NUH_ATIVO") == '2'
+		If !oModel:SetValue("NUHMASTER","NUH_DTENC", date() )
+			lRet := .F.
+			JurMsgErro( STR0027  ) // Erro ao encerrar o Cliente
+		EndIF
+	ElseIf lRet .AND. oModel:GetValue("NUHMASTER","NUH_ATIVO") == '1'
+		If !oModel:SetValue("NUHMASTER","NUH_DTENC", cTod('') )
+			lRet := .F.
+			JurMsgErro( STR0033  ) // "Erro ao reativar o cliente"
+		EndIF
+	EndIf
+
+
+EndIf
+
+Return lRet
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148ATIV
+Copia os tipos de atividade padrão não cobráveis para o cliente
+
+@Param  oModel	 	objeto com as regras de negócio da tela
+@Return lRet	 	  .T./.F. As informações são válidas ou não
+
+@author David Gonçalves Fernandes
+@since 07/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148ATIV( oModel )
+Local lRet       := .T.
+Local cQuery		 := ''
+Local cResQRY  := GetNextAlias()
+Local aAreaSA1    := SA1->( GetArea() )
+Local aAreaNUH    := NUH->( GetArea() )
+Local aArea       := GetArea()
+Local oModelNUB := oModel:GetModel("NUBDETAIL") //Ativ. Não cobráveis
+
+if oModel:GetOperation() == 3 //Se for inclusão
+	cQuery := " SELECT NRC.NRC_COD NRC_COD"
+	cQuery += "   FROM "+RetSqlName("NRC")+" NRC "
+	cQuery += "  WHERE NRC.D_E_L_E_T_ = '' "
+	cQuery += "    AND NRC.NRC_FILIAL = '" + xFilial('NRC') +"' "
+	cQuery += "    AND NRC.NRC_COBRAR = '2' "
+	cQuery += "    AND NRC.NRC_ATIVO  = '1' "
+
+	cQuery := ChangeQuery(cQuery , .F.)
+
+	dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cResQRY,.T.,.T.)
+
+	dbGoTop()
+	while !(cResQRY)->(EOF())
+
+		nPosCpo := aScan( oModelNUB:aHeader, { |x| x[2] == "NUB_CTPATI" } )
+		nPos := aScan( oModelNUB:aCols, { | x | x[nPosCpo ] == (cResQRY)->NRC_COD } )
+
+		IF nPos > 0
+			oModelNUB:GoLine( nPos )
+			if oModelNUB:IsDeleted()
+				oModelNUB:UnDeleteLine()
+			endif
+		else
+			if oModelNUB:GetQtdLine() ==1 .AND.  Empty(oModelNUB:GetValue( "NUB_CTPATI"))
+				oModelNUB:GoLine( 1 )
+			else
+				oModelNUB:AddLine()
+			EndIf
+			If !( oModelNUB:SetValue( "NUB_CTPATI" , (cResQRY)->NRC_COD ) )
+				JurMsgErro( STR0021 ) //"Erro ao incluir atividades não cobráveis para o cliente"
+				lRet := .F.
+			EndIf
+		ENDIF
+
+		(cResQRY)->( dbSkip() )
+	End
+
+	dbSelectArea(cResQRY)
+	dbCloseArea()
+
+EndIf
+RestArea( aAreaNUH )
+RestArea( aAreaSA1 )
+RestArea( aArea )
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148DESP
+Copia os tipos de atividade padrão não cobráveis para o cliente
+
+@Param  oModel	 	objeto com as regras de negócio da tela
+@Return lRet	 	  .T./.F. As informações são válidas ou não
+
+@author David Gonçalves Fernandes
+@since 07/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148DESP( oModel )
+Local lRet       := .T.
+Local cQuery		 := ''
+Local cResQRY  := GetNextAlias()
+Local aAreaSA1    := SA1->( GetArea() )
+Local aAreaNUH    := NUH->( GetArea() )
+Local aArea    := GetArea()
+Local oModelNUC := oModel:GetModel("NUCDETAIL") //Ativ. Não cobráveis
+
+if oModel:GetOperation() == 3 //Se for inclusão
+	cQuery := " SELECT NRH.NRH_COD NRH_COD"
+	cQuery += "   FROM "+RetSqlName("NRH")+" NRH "
+	cQuery += "  WHERE NRH.D_E_L_E_T_ = '' "
+	cQuery += "    AND NRH.NRH_FILIAL = '" + xFilial('NRH') +"' "
+	cQuery += "    AND NRH.NRH_COBRAR = '2' "
+	cQuery += "    AND NRH.NRH_ATIVO  = '1' "
+
+	cQuery := ChangeQuery(cQuery ,.F.)
+
+	dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cResQRY,.T.,.T.)
+
+	dbGoTop()
+	while !(cResQRY)->(EOF())
+
+		nPosCpo := aScan( oModelNUC:aHeader, { |x| x[2] == "NUC_CTPDES" } )
+		nPos := aScan( oModelNUC:aCols, { | x | x[nPosCpo ] == (cResQRY)->NRH_COD } )
+
+		IF nPos > 0
+			oModelNUC:GoLine( nPos )
+			if oModelNUC:IsDeleted()
+				oModelNUC:UnDeleteLine()
+			endif
+		else
+			if oModelNUC:GetQtdLine() ==1 .AND.  Empty(oModelNUC:GetValue( "NUC_CTPDES"))
+				oModelNUC:GoLine( 1 )
+			else
+				oModelNUC:AddLine()
+			EndIf
+			If !( oModelNUC:SetValue( "NUC_CTPDES" , (cResQRY)->NRH_COD ) )
+				JurMsgErro( STR0036 ) //"Erro ao incluir despesas não cobráveis para o cliente"
+				lRet := .F.
+			EndIf
+		ENDIF
+
+		(cResQRY)->( dbSkip() )
+	End
+
+	dbSelectArea(cResQRY)
+	dbCloseArea()
+
+EndIf
+RestArea( aAreaNUH )
+RestArea( aAreaSA1 )
+RestArea( aArea )
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148NUM
+Rotina para sugerir a próxima numeração no cadasdo do cliente
+Esta rotina será utilizada como opção na iplantação dos clientes jurídicos
+
+@param 	cTipo      	Tipo da numeração a ser retornada:
+1 - Numeração do Cleinte
+2 - Numeração da Loja
+@param 	lUsaLacuna 	Indica se utiliza as lacunas na numeração para sugerir o próximo numero (.T. / .F.)
+
+@author David Gonçalves Fernandes
+@since 08/10/09
+@version 1.0
+
+/*/
+//-------------------------------------------------------------------
+Function JA148NUM (cTipo, lLacuna )
+Local nMinNumero := 1
+Local cQuery  := ''
+Local cResQRY  := GetNextAlias()
+Local aAreaSA1    := SA1->( GetArea() )
+//	Local aAreaNUH    := NUH->( GetArea() )
+Local aArea    := GetArea()
+Local oModel   := Nil
+Local cCodigo := ''
+Local cNumero := ''
+
+If FWModelActive(,.T.) <> NIL
+
+	oModel := FWModelActive()
+	if cTipo == '1'
+		cNumero := Criavar('A1_COD', .F.)
+	ElseIF cTipo == '2'
+		cNumero := Criavar('A1_LOJA', .F.)
+	EndIf
+
+	if cTipo == '1'
+		cQuery := " SELECT SA1.A1_COD CODIGO, SA1.A1_LOJA "
+	ElseIF cTipo == '2'
+		cQuery := " SELECT SA1.A1_COD, SA1.A1_LOJA CODIGO"
+	EndIf
+	cQuery += "   FROM SA1010 SA1 "
+	cQuery += "  WHERE SA1.D_E_L_E_T_ = ' ' "
+	cQuery += "    AND SA1.A1_FILIAL = '" + xFilial('SA1') +"' "
+
+	if (cTipo == '2' .AND. !Empty( oModel:GetValue("SA1MASTER", "A1_COD")  )  )
+		cQuery += "    AND SA1.A1_COD = '" + oModel:GetValue("SA1MASTER", "A1_COD")  +"' "
+	EndIf
+	cQuery += "  ORDER BY SA1.A1_COD, SA1.A1_LOJA "
+
+	cQuery := ChangeQuery(cQuery , .F.)
+
+	dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cResQRY,.T.,.T.)
+
+	If !EMPTY((cResQRY)->CODIGO)
+		if lLacuna == .T.
+
+			While !(cResQRY)->(EOF())
+				if nMinNumero < 	val( (cResQRY)->CODIGO )
+					cCodigo := nMinNumero
+					Exit
+				else
+					nMinNumero ++
+					(cResQRY)->( dbSkip() )
+				EndIf
+			End
+		else
+			While !(cResQRY)->(EOF())
+				cCodigo := (cResQRY)->CODIGO
+				(cResQRY)->( dbSkip() )
+			End
+			/*
+			(cResQRY)->( DBGOBOTTOM() )
+			(cResQRY)->( dbSkip(-1) )
+			cNumero := (cResQRY)->NVE_NUMCAS
+			*/
+		EndIf
+	EndIf
+
+	if !Empty(cCodigo)
+		If ( VALTYPE(cCodigo) == 'C' )
+			cNumero := strzero( val( cCodigo ) +1, len(cNumero))
+		else
+			cNumero := strzero( cCodigo +1, len(cNumero))
+		EndIf
+	else
+		cNumero := strzero(  1  ,len(cNumero))
+	endIf
+	if !Empty(oModel:GetValue("SA1MASTER", "A1_LOJA"))
+		oModel:SetValue("SA1MASTER", "A1_LOJA", "  ")
+	EndIF
+
+	dbSelectArea(cResQRY)
+	dbCloseArea()
+
+EndIf
+RestArea( aAreaMUH )
+RestArea( aAreaSA1 )
+RestArea( aArea )
+
+Return cNumero
+
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148VLCLI
+Ajusta o campo loja para não validar na sugestão ao digitar o cliente
+
+@author David Gonçalves Fernandes
+@since 07/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148VLCLI(lLacuna)
+Local oModel
+Local cAux := JA148NUM ('2', lLacuna  )
+
+
+If FWModelActive(,.T.) <> NIL
+	oModel := FWModelActive()
+	If !oModel:SetValue("SA1MASTER", "A1_LOJA", cAux )
+		JurMsgErro( 'Erro'  )
+	EndIf
+
+EndIf
+
+Return .T.
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148NRJ
+Verifica se o valor do campo de relatório é válido quando é digitado
+Uso Geral.
+
+@param 	cMaster  	Fields ou Grid a ser verificado
+@param cCampo	  	Campo a ser verificado
+@Return lRet	 	  .T./.F. As informações são válidas ou não
+
+@sample
+ExistCpo('RD0',M->NTE_CPART,1).AND.JURRD0('NTEDETAIL','NTE_CPART')
+
+@author David Gonçalves Fernandes
+@since 08/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148NRJ(cMaster, cCampo)
+Local lRet     := .F.
+Local aAreaSA1 := SA1->( GetArea() )
+Local aAreaNUH := NUH-> ( GetArea() )
+Local aArea    := GetArea()
+Local cQuery   := JA148QRY('NRJ')
+Local cAlias   := GetNextAlias()
+Local oModel   := FWModelActive()
+
+cQuery := ChangeQuery(cQuery , .F.)
+
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAlias,.T.,.T.)
+
+(cAlias)->( dbSelectArea( cAlias ) )
+(cAlias)->( dbGoTop() )
+
+While !(cAlias)->( EOF() )
+	If (cAlias)->NRJ_COD == oModel:GetValue(cMaster,cCampo)
+		lRet := .T.
+		Exit
+	EndIf
+	(cAlias)->( dbSkip() )
+End
+
+If !lRet
+	JurMsgErro(STR0016) //Código inválido
+EndIf
+
+(cAlias)->( dbcloseArea() )
+RestArea(aAreaNUH)
+RestArea(aAreaSA1)
+RestArea(aArea)
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JURF3NRJ
+Monta a consulta padrão participantes ativos
+Uso Geral.
+@param 	cTipo Tipo do retorno dos participantes
+1 - Funcionários Ativos
+2 - Sócios
+3 - Sócios ou Revisores
+4 - Assinam Fatura
+
+@Return lRet	 	.T./.F. As informações são válidas ou não
+@sample
+Consulta padrão específica RD0ATV
+
+@author David Gonçalves Fernandes
+@since 08/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148F3NRJ()
+Local lRet     := .F.
+Local aAreaSA1 := SA1->( GetArea() )
+Local aAreaNUH := NUH->( GetArea() )
+Local aArea    := GetArea()
+Local cQuery   := JA148QRY('NRJ')
+Local aPesq    := {"NRJ_COD","NRJ_DESC"}
+
+cQuery := ChangeQuery(cQuery, .F.)
+
+
+uRetorno := ''
+
+RestArea( aAreaNUH )
+RestArea( aAreaSA1 )
+RestArea( aArea )
+
+If JurF3Qry( cQuery, 'NRJNUH', 'NRJRECNO', @uRetorno, { 0, 0, 400, 600 }, aPesq )
+	NRJ->( dbGoto( uRetorno ) )
+	lRet := .T.
+EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JURQRYRD0
+Monta a query de Relatórios que podem ser exibidos pela consulta padrão ou
+podem ser permitidos na digitação no cadastro do cliente
+
+@Param cCliente	Código do cliente
+@Param cLoja		Código da loja do cliente
+
+@Return cQuery	 	Query montada
+
+@author David Gonçalves Fernandes
+@since 08/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148QRY(cAliasF3)
+Local cQuery := ''
+if cAliasF3 == 'NRJ'
+	cQuery := " SELECT NRJ.NRJ_COD, NRJ.NRJ_DESC, NRJ.R_E_C_N_O_  NRJRECNO       "
+	cQuery += "   FROM "+RetSqlName("NRJ")+" NRJ                                 "
+	cQuery += "  WHERE NRJ.D_E_L_E_T_ = '" + xFilial( "NRJ" ) + "'               "
+	cQuery += "    AND NRJ.NRJ_FILIAL = '" + xFilial( "NRJ" ) + "'               "
+	cQuery += "    AND NRJ.NRJ_ATIVO = '1'                                       "
+	cQuery += "    AND NRJ.NRJ_COD NOT IN (                                      "
+	cQuery += " 														SELECT NUA.NUA_CTPREL                "
+	cQuery += " 														  FROM "+RetSqlName("NUA")+"  NUA    "
+	cQuery += " 															WHERE NUA.D_E_L_E_T_ = ' '         "
+	cQuery += " 		                            AND NUA.NUA_FILIAL = '" + xFilial( "NUA" ) + "' "
+	cQuery += " 																AND NUA.NUA_CCLIEN = '" + M->A1_COD  + "' "
+	cQuery += " 																AND NUA.NUA_CLOJA  = '" + M->A1_LOJA + "' "
+	cQuery += " 													)                                      "
+
+EndIf
+
+Return cQuery
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148ORIDT
+Sugere a data final da participação confirme o prazo de validade da orignação
+Funação para ser utilziada no campo Tipo de Originação e Data Inicio da
+participação
+
+@Param cCampo		Campo alterado: NU9_CTIPO / NU9_DTINI
+
+@Return cData	 	Data final da participação ajustada
+
+@author David Gonçalves Fernandes
+@since 12/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148ORIDT()
+Local dData    := cToD ('')
+Local aAreaSA1 := SA1->( GetArea() )
+Local aAreaNUH := NUH->( GetArea() )
+Local aArea    := GetArea()
+local nPrazo	 := 0
+Local oModel   := FWModelActive()
+Local ddataini := oModel:GetValue("NU9DETAIL","NU9_DTINI")
+Local cTipo    := oModel:GetValue("NU9DETAIL","NU9_CTIPO")
+
+If !Empty(ddataini) .AND. !Empty(cTipo)
+	//GETADVFVAL('RD0','RD0_NOME',  xFilial('RD0')+NVE->NVE_CPART2)
+
+	nPrazo := GetAdvFVal( 'NRI', 'NRI_PRAZOV', XFILIAL('NRI') + cTipo )
+	if nPrazo > 0
+		dData := ddataini + nPrazo
+	EndIF
+Else
+	dData := cToD ('')
+EndIf
+
+RestArea(aAreaNUH)
+RestArea(aAreaSA1)
+RestArea(aArea)
+Return dData
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148CHAV
+Valida a chave da tabla
+
+@Param cTabela		Tabela para validar a existencia de campo duplicado
+
+@Return lRet	 		Existe registro repedido
+
+@author David Gonçalves Fernandes
+@since 12/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148CHAV(cTabela)
+Local lRet := .T.
+
+If     cTabela == 'NU9'
+	lRet :=	EXISTCHAV('NU9',M->A1_COD + M->A1_LOJA + FWFLDGET('NU9_CPART')+FWFLDGET('NU9_CTIPO'),3)
+ElseIf cTabela == 'NUA'
+	lRet :=	EXISTCHAV('NUA',M->A1_COD + M->A1_LOJA + FWFLDGET('NUA_CTPREL'),3)
+ElseIf cTabela == 'NUB'
+	lRet :=	EXISTCHAV('NUB',M->A1_COD + M->A1_LOJA + FWFLDGET('NUB_CTPATI'),3)
+ElseIf cTabela == 'NUC'
+	lRet :=	EXISTCHAV('NUC',M->A1_COD + M->A1_LOJA + FWFLDGET('NUC_CTPDES'),3)
+ElseIf cTabela == 'NUD'
+	lRet :=	EXISTCHAV('NUD',M->A1_COD + M->A1_LOJA + FWFLDGET('NUD_CPART')+FWFLDGET('NUD_CTPORI')+FWFLDGET('NUD_AMINI')+FWFLDGET('NUD_AMFIM'),3)
+EndIF
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148VPART
+Valida se há participações obrigatórias não preenchidas
+Valida se os percentuais de participação e os participantes
+correspondem aos parâmestros do tipo de originação
+
+@Return lRet	 		A validação está ok
+
+@author David Gonçalves Fernandes
+@since 12/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148VPART(oModel)
+Local lRet := .T.
+Local aParticip := {} //Vetor com a soma do percentual das participações por tipo de originação
+//{ tipo , soma }
+Local oModelNU9 := oModel:GetModel("NU9DETAIL")
+Local nLinha    := 0
+Local nPos      := 0
+Local nPercent  := 0
+Local cResQRY   := GetNextAlias()
+Local aAreaSA1  := SA1->( GetArea() )
+Local aAreaNUH  := NUH->( GetArea() )
+Local aArea     := GetArea()
+Local cQuery    := ''
+Local cIncSocio := ''
+Local cSocio := ''
+Local nQdtLinha := 0
+Local nAtOldNU9 := oModelNU9:nLine
+
+cQuery := " SELECT NRI.NRI_COD, NRI.NRI_DESC "
+cQuery += "   FROM "+RetSqlName("NRI")+ " NRI "
+cQuery += "  WHERE NRI.D_E_L_E_T_ = '' "
+cQuery += "    AND NRI.NRI_FILIAL = '" + xFilial("NRI") + "' "
+cQuery += "    AND ( NRI.NRI_TIPO = 1 OR NRI.NRI_TIPO = 3 )"
+cQuery += "    AND NRI.NRI_ATIVO  = 1 "
+cQuery += "    AND NRI.NRI_OBRIGA = 1 "
+
+cQuery := ChangeQuery(cQuery , .F.)
+
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cResQRY,.T.,.T.)
+
+cMsg := STR0022 + CRLF
+dbGoTop()
+while !(cResQRY)->(EOF())
+
+	nPosCpo := aScan( oModelNU9:aHeader, { |x| x[2] == "NU9_CTIPO" } )
+	nPos 		:= aScan( oModelNU9:aCols, { | x | x[nPosCpo ] == (cResQRY)->NRI_COD  .AND.  !x [ len( x ) ]  } )
+	//
+	If nPos == 0  .OR. ( nPos > 0 .AND. JModelGoLn(oModelNU9, nPos) .And. oModelNU9:IsDeleted() )
+		cMsg +=  (cResQRY)->NRI_COD + " - " +AllTrim( (cResQRY)->NRI_DESC) + ". " + CRLF
+		lRet := .F.
+	EndIf
+	(cResQRY)->( dbSkip() )
+End
+
+nQdtLinha := oModelNU9:GetQtdLine()
+if nQdtLinha > 0 .AND. lRet
+	cMsg := STR0023 +CRLF
+	For nLinha := 1 to nQdtLinha
+		oModelNU9:GoLine( nLinha )
+		if !oModelNU9:IsDeleted()
+			cIncSocio := Posicione('NRI',1,xFilial('NRI')+ FwFldGet("NU9_CTIPO",nLinha), 'NRI_INCSOC' )
+			If cIncSocio == '1'
+				cSocio := Posicione('NUR',1,xFilial('NUR')+ FwFldGet("NU9_CPART",nLinha), 'NUR_SOCIO' )
+				IF cSocio <> '1'
+					lRet := .F.
+					if at( allTrim( FwFldGet("NU9_CTIPO",nLinha) ) , cMsg ) == 0
+						cMsg +=  allTrim( FwFldGet("NU9_CTIPO",nLinha) + " - " + FwFldGet("NU9_DTIPO",nLinha) ) + ". "+CRLF
+					EndIf
+				EndIF
+			EndIf
+		EndIf
+	Next
+EndIf
+
+nQdtLinha := oModelNU9:GetQtdLine()
+if nQdtLinha > 0 .AND. lRet
+	For nLinha := 1 to nQdtLinha
+		oModelNU9:GoLine( nLinha )
+		if !Empty(FwFldGet("NU9_CTIPO",nLinha))
+			nPos := aScan( aParticip, { |aX| aX[1] ==  FwFldGet("NU9_CTIPO",nLinha) } )
+
+			if  !oModelNU9:IsDeleted()
+				If nPos > 0
+					aParticip[nPos][2] := aParticip[nPos][2] + FwFldGet("NU9_PERC",nLinha)
+				Else
+					aAdd( aParticip,  { allTrim( FwFldGet("NU9_CTIPO",nLinha) ) , FwFldGet("NU9_PERC",nLinha), allTrim( FwFldGet("NU9_DTIPO",nLinha) )  } )
+				EndIf
+			EndIf
+		EndIF
+	Next
+	cMsg := STR0024 + CRLF
+	nQdtLinha := len(aParticip)
+	if  nQdtLinha > 0
+		For nLinha := 1 to  nQdtLinha
+			nPercent := Posicione('NRI',1,xFilial('NRI')+ aParticip[nLinha][1], 'NRI_SOMAOR' )
+			If nPercent > 0
+				IF nPercent <> aParticip[nLinha][2]
+					lRet := .F.
+					cMsg +=  aParticip[nLinha][1] + " - " + aParticip[nLinha][3] + " -> "+ AllTrim(str(nPercent)) + "%. "  +CRLF
+				EndIF
+			EndIf
+		Next
+	EndIf
+
+EndIf
+
+oModelNU9:GoLine( nAtOldNU9 )
+
+If !lRet
+	JurMsgErro( cMsg )
+EndIf
+
+(cResQRY)->( dbCloseArea() )
+
+RestArea(aAreaNUH)
+RestArea(aAreaSA1)
+RestArea(aArea)
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148HIST
+Atualiza os históricos conforme as alterações na participação do cliente
+
+@Param  oModel	 	objeto com as regras de negócio da tela
+@Return lRet	 	  .T./.F. A operação foi bem sucedida ou não
+
+@author David Gonçalves Fernandes
+@since 12/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148HIST( oModel )
+Local lRet       := .T.
+Local oModelNU9 //Participação para o cliente
+Local oModelNUD //Hist. participação para o cliente
+Local nOperation
+Local lUsaHist   := SuperGetMV( 'MV_JURHS1',, .T. ) // Habilitar a gravação dos históricos
+Local lHstMesAnt := SuperGetMV( 'MV_JURHS2',, .T. ) // Considerar a alteração dos cadatros ajustando o históricos no mês anterior
+Local lHstPartic := .F. //SuperGetMV( 'MV_JURHS3',, .T. ) // Utilizar histórico para as participações do cliente e do caso
+//	Local cQuery     := ""
+//	Local cResQRY    := GetNextAlias()
+Local aArea      := GetArea()
+Local aAreaSA1   := SA1->( GetArea() )
+Local aAreaNUH   := NUH->( GetArea() )
+Local nQtLinNU9  := 0
+Local nQtLinNUD  := 0
+Local nLinha     := 0
+Local nLinhaNU9  := 0
+Local nLinhaNUD  := 0
+Local dData      := date()
+Local cAnoMesIni := ""
+Local cAnoMesFim := ""
+Local cAnoMes	 := ''
+Local cMaxAnoMes := ''
+//	Local nPosCPART  := 0
+//	Local nPosTPORI  := 0
+//	Local nPosAMIni  := 0
+//	Local nPosAMFim  := 0
+//	Local nposSobre  := 0
+Local nNU9Line   := 0
+Local nNUDLine   := 0
+//	Local cAMFimOld  := ''
+//	Local cAmIniNew  := ''
+//	Local cAmFimNew  := ''
+//	Local aAmVerify  :={}
+//	Local nI         := 0
+//	Local nOperation := 0
+
+if lHstPartic
+
+	oModelNU9 := oModel:GetModel( "NU9DETAIL" )
+	oModelNUD := oModel:GetModel( "NUDDETAIL" )
+
+	nNU9Line := oModelNU9:nLine
+	nNUDLine := oModelNUD:nLine
+
+	// cria os históricos
+	nOperation := oModel:GetOperation()
+
+	If !lUsaHist
+		dData   := MsDate()	    // Ver qual data
+		cAnoMesINI := AnoMes(dData)
+
+		//Retorna o Menor Ano-Mês que estiver no Grid de histórico
+		nQtLinNUD := oModelNUD:GetQtdLine()
+		For nLinhaNUD := 1 To nQtLinNUD
+			oModelNUD:GoLine( nLinhaNUD )
+			if !Empty(oModelNUD:GetValue( "NUD_AMINI" )  ) .AND. (oModelNUD:GetValue( "NUD_AMINI" ) < cAnoMesIni)
+				cAnoMesIni := oModelNUD:GetValue( "NUD_AMINI" )
+			endif
+		Next
+	Else
+		If !lHstMesAnt
+			cAnoMesINI := AnoMes(dData)
+			cAnoMesFim := AnoMes(MsSomaMes(dData,-1))
+		Else
+			cAnoMesINI := AnoMes(MsSomaMes(dData,-1))
+			cAnoMesFim := AnoMes(MsSomaMes(dData,-2))
+		EndIf
+	EndIf
+
+	nQtLinNU9	:= oModelNU9:GetQtdLine()
+	if nQtLinNU9 >= 1 .AND. !Empty(oModelNU9:GetValue( "NU9_CPART", 1 )) .AND. !Empty(oModelNU9:GetValue( "NU9_CTIPO", 1 ) )
+
+		For nLinhaNU9 := 1 To nQtLinNU9
+			oModelNU9:GoLine(nLinhaNU9)
+			nQtlinNUD := oModelNUD:GetQtdLine()
+			nLinhaNUD := 0
+			nLinha     := 0
+			cMaxAnoMes := ''
+			//Verifica se a 1ª linha (padrão FW) está vazia
+			if nQtLinNUD == 1 .AND. ;
+				Empty(oModelNUD:GetValue( "NUD_AMINI" ) ) .AND. ;
+				Empty(oModelNUD:GetValue( "NUD_AMFIM" ) ) .AND. ;
+				Empty(oModelNUD:GetValue( "NUD_CPART" ) ) .AND. ;
+				Empty(oModelNUD:GetValue( "NUD_CTPORI") )
+				nLinha := 1
+			else
+				//Busca o histórico mais recente do registro corrente
+				For nLinhaNUD := 1 To nQtLinNUD
+					oModelNUD:GoLine( nLinhaNUD )
+					if  oModelNUD:GetValue( "NUD_CPART" ) == oModelNU9:GetValue( "NU9_CPART", nLinhaNU9 ) .AND. ;
+						oModelNUD:GetValue( "NUD_CTPORI") == oModelNU9:GetValue( "NU9_CTIPO", nLinhaNU9 )
+						//Se o maior histórico já estiver encerrado antes do período, não poderá ajustar o ano-mês final
+						if Empty(oModelNUD:GetValue( "NUD_AMFIM" )) .OR. (!Empty(oModelNUD:GetValue( "NUD_AMFIM" )) .AND. oModelNUD:GetValue( "NUD_AMFIM" ) >= cAnoMesFim )
+							if cMaxAnoMes == ''
+								cMaxAnoMes := oModelNUD:GetValue( "NUD_AMINI" )
+								if cMaxAnoMes > cAnoMesIni
+									cMaxAnoMes := cAnoMesIni
+								EndIF
+								nLinha := nLinhaNUD
+							Elseif cMaxAnoMes < cAnoMesIni //O maior período não pode ser maior do que o atual
+								if lUsaHist //se usar histórico localiza a linha com o maior período.
+									if oModelNUD:GetValue( "NUD_AMINI" ) >= cMaxAnoMes
+										cMaxAnoMes := oModelNUD:GetValue( "NUD_AMINI" )
+										nLinha := nLinhaNUD
+									EndIf
+								else //Senão, localiza a linha com o menor período
+									if oModelNUD:GetValue( "NUD_AMINI" ) <= cMaxAnoMes
+										cMaxAnoMes := cAnoMesIni
+										nLinha := nLinhaNUD
+									EndIf
+								EndIf
+							EndIf
+						EndIf
+					EndIF
+				Next
+			EndIf
+
+			if nLinha == 0
+				cAnoMes    := cAnoMesINI
+				cMaxAnoMes := cAnoMesIni
+				oModelNUD:AddLine()
+
+			Else
+				//Posiciona na linha do histórico que deve ser alterada
+				oModelNUD:GoLine(nLinha)
+				if cMaxAnoMes = '' .OR. !lUsaHist
+					cAnoMes    := cAnoMesINI
+					cMaxAnoMes := cAnoMesINI
+				else
+					cAnoMes := cMaxAnoMes
+				EndIf
+				//Verifica que o registro mudou em relação ao histórico
+				If !Empty( oModelNUD:GetValue( "NUD_CPART"  )) .AND. ;
+					!Empty( oModelNUD:GetValue( "NUD_CTPORI" ))
+					if 	(oModelNU9:IsDeleted() .OR.;
+						oModelNUD:GetValue( "NUD_PERC"  ) <> oModelNU9:GetValue( "NU9_PERC" , nLinhaNU9 )  .OR. ;
+						oModelNUD:GetValue( "NUD_DTINI"  ) <> oModelNU9:GetValue( "NU9_DTINI", nLinhaNU9 )  .OR. ;
+						oModelNUD:GetValue( "NUD_DTFIM"  ) <> oModelNU9:GetValue( "NU9_DTFIM", nLinhaNU9 ) )
+						//Caso haja diferença, encerra o periodo posicionado e encerra para incluir o novo.
+						IF (oModelNUD:GetValue( "NUD_AMINI") <> cAnoMesIni ) .OR. (oModelNU9:IsDeleted() .AND. !Empty(oModelNUD:GetValue( "NUD_AMINI")) )
+							IF !( oModelNUD:SetValue( "NUD_AMFIM" ,  If( oModelNUD:GetValue( "NUD_AMINI") > cAnoMesFim, oModelNUD:GetValue( "NUD_AMINI"), cAnoMesFim ) ) )
+								lRet := .F.
+								oModelNUD:DeleteLine()
+								JurMsgErro( STR0028 )//"Erro ao Gravar o histórico da participação do cliente"
+							EndIf
+							if !oModelNU9:IsDeleted()
+								cAnoMes    := cAnoMesINI
+								cMaxAnoMes := cAnoMesIni
+								oModelNUD:AddLine()
+							EndIf
+						EndIf
+					EndIf
+
+				EndIf
+
+				If oModelNUD:IsDeleted()
+					oModelNUD:UnDeleteLine()
+				EndIf
+
+			EndIF
+
+			if !oModelNU9:IsDeleted()
+				//Insere os dados no registro localizado ou criado
+				IF!( oModelNUD:SetValue( "NUD_AMINI" , cAnoMes ) .AND. ;
+					oModelNUD:SetValue( "NUD_AMFIM" , '' )         .AND. ;
+					oModelNUD:SetValue( "NUD_CPART" , oModelNU9:GetValue( "NU9_CPART", nLinhaNU9 ) ) .AND. ;
+					oModelNUD:SetValue( "NUD_CTPORI", oModelNU9:GetValue( "NU9_CTIPO", nLinhaNU9 ) ) .AND. ;
+					oModelNUD:SetValue( "NUD_PERC"  , oModelNU9:GetValue( "NU9_PERC" , nLinhaNU9 ) ) .AND. ;
+					oModelNUD:SetValue( "NUD_DTINI" , oModelNU9:GetValue( "NU9_DTINI", nLinhaNU9 ) ) .AND. ;
+					oModelNUD:SetValue( "NUD_DTFIM" , oModelNU9:GetValue( "NU9_DTFIM", nLinhaNU9 ) ) )
+					lRet := .F.
+					oModelNUD:DeleteLine()
+					JurMsgErro( STR0028 )//"Erro ao Gravar o histórico da participação do cliente"
+				EndIf
+
+			EndIf
+
+			//Varre os históricos do registro corrente para retirar inconsistências
+			nPosHist := 0
+			For nLinhaNUD := 1 To nQtLinNUD
+				oModelNUD:GoLine( nLinhaNUD )
+				if ( !oModelNUD:IsDeleted() .AND. ;
+					oModelNUD:GetValue( "NUD_CPART" ) == oModelNU9:GetValue( "NU9_CPART", nLinhaNU9 ) .AND. ;
+					oModelNUD:GetValue( "NUD_CTPORI") == oModelNU9:GetValue( "NU9_CTIPO", nLinhaNU9 )  )
+					//Periodos antigos em aberto
+					if (oModelNUD:GetValue( "NUD_AMINI" ) < cMaxAnoMes) .AND. Empty(oModelNUD:GetValue( "NUD_AMFIM" ))
+						IF !( oModelNUD:SetValue( "NUD_AMFIM" , cAnoMesFim ) )
+							lRet := .F.
+							oModelNUD:DeleteLine()
+							JurMsgErro( STR0028  )//"Erro ao Gravar o histórico da participação do cliente"
+						EndIf
+					EndIf
+					//Apaga ano-mês futuro
+					if ( oModelNUD:GetValue( "NUD_AMINI" ) > cAnoMesIni ) .OR. ;
+						(!Empty(oModelNUD:GetValue( "NUD_AMFIM" )) .AND. oModelNUD:GetValue( "NUD_AMFIM" )  > cAnoMesFim)
+						oModelNUD:DeleteLine()
+					EndIf
+					//Excluídos no mesmo ano-mês
+					If( oModelNU9:isDeleted() .AND. ;
+						!Empty(oModelNUD:GetValue( "NUD_AMFIM" )) .AND.  oModelNUD:GetValue( "NUD_AMFIM" ) <= oModelNUD:GetValue( "NUD_AMINI" ) )
+						oModelNUD:DeleteLine()
+					EndIf
+
+				EndIf
+			Next //NUD 2
+		Next //NU9
+	EndIf
+
+	oModelNU9:GoLine(nNU9Line)
+	oModelNUD:GoLine(nNUDLine)
+EndIf
+
+RestArea( aAreaSA1 )
+RestArea( aAreaNUH )
+RestArea( aArea )
+
+Return lRet
+//-------------------------------------------------------------------
+/*/{Protheus.doc} LoadNUD
+Faz a carga dos dados da grid do NUD e ordena decrescente pelo ano-mês
+
+@author David Gonçalves Fernandes
+@since 15/10/2009
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function LoadNUD( oGrid )
+Local nOperacao := oGrid:GetModel():GetOperation()
+Local aStruct   := oGrid:oFormModelStruct:GetFields()
+Local nAt       := 0
+Local aRet      := {}
+
+If nOperacao <> OP_INCLUIR // <- requer o INCLUDE do "FWMVCDEF.CH"
+
+	aRet := FormLoadGrid( oGrid )
+
+	// Ordena decrescente pelo Ano/Mes
+	If ( nAt := aScan( aStruct, { |aX| aX[MODEL_FIELD_IDFIELD] == 'NUD_AMINI' } ) ) > 0
+		aSort( aRet,,, { |aX,aY| aX[2][nAt] > aY[2][nAt] } )
+	EndIf
+
+EndIf
+
+Return aRet
+
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148ALTCT
+Atualiza no contrato as informações alteradas no cadastro do cliente
+
+@author David Gonçalves Fernandes
+@since 15/10/2009
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148ALTCT( aDados )
+Local lRet      := .T.
+Local aArea      := GetArea()
+Local aAreaSA1   := SA1->( GetArea() )
+Local aAreaNUH   := NUH->( GetArea() )
+Local cResQRY   := GetNextAlias()
+Local cQuery    := ''
+Local lAltContr := SuperGetMV( 'MV_JALTCT',, .T. ) // Ajusta nos contratos, os campos correspondentes alterados no cliente
+Local lAltClien := .F.
+Local nPos      := 0
+Local oModel   := FWModelActive()
+
+If lAltContr .AND. (;
+	aScan( aDados,{ | x |  x[1] == 'NUH_CPART'  .OR. ;
+	x[1] == 'NUH_CMOE'   .OR. ;
+	x[1] == 'NUH_CESCR2' .OR. ;
+	x[1] == 'NUH_CRELAT' .OR. ;
+	x[1] == 'NUH_FPAGTO' .OR. ;
+	x[1] == 'NUH_CBANCO' .OR. ;
+	x[1] == 'NUH_CAGENC' .OR. ;
+	x[1] == 'NUH_CCONTA' .OR. ;
+	x[1] == 'NUH_CIDIO'  .OR. ;
+	x[1] == 'NUH_CIDIO2'}  ) > 0 )
+	lAltClien	:= MsgYesNo(STR0025) //"Deseja que as alterações sejam refletidas nos contratos do cliente?"
+EndIf
+
+if  lAltClien
+	cQuery := " SELECT NT0.R_E_C_N_O_  NT0RECNO                                   "
+	cQuery += "   FROM "+RetSqlName("NT0")+ " NT0                                 "
+	cQuery += "  WHERE NT0.D_E_L_E_T_ = ''                                        "
+	cQuery += "    AND NT0.NT0_FILIAL = '" + xFilial("NT0") + "'                  "
+	cQuery += "    AND NT0.NT0_CCLIEN = '"+oModel:GetValue('SA1MASTER','A1_COD') +"' "
+	cQuery += "    AND NT0.NT0_ClOJA  = '"+oModel:GetValue('SA1MASTER','A1_LOJA')+"' "
+
+	cQuery := ChangeQuery(cQuery , .F.)
+
+	dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cResQRY,.T.,.T.)
+
+	(cResQRY)->(dbGoTop())
+	while !(cResQRY)->(EOF())
+
+		If (cResQRY)->NT0RECNO > 0
+
+			NT0->( dbGoTo( (cResQRY)->NT0RECNO ) )
+			RecLock( 'NT0', .F. )
+
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CPART'} ) ) > 0
+				NT0->NT0_CPART1 := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CMOE'} ) ) > 0
+				NT0->NT0_CMOE := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CESCR2'} ) ) > 0
+				NT0->NT0_CESCR := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CRELAT'} ) ) > 0
+				NT0->NT0_CRELAT := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_FPAGTO'} ) ) > 0
+				NT0->NT0_FPAGTO := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CBANCO'} ) ) > 0
+				NT0->NT0_CBANCO := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CAGENC'} ) ) > 0
+				NT0->NT0_CAGENC := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CCONTA'} ) ) > 0
+				NT0->NT0_CCONTA := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CIDIO'} ) ) > 0
+				NT0->NT0_CIDIO := aDados[nPos][3]
+			EndIF
+			If (nPos := aScan( aDados,{ | x | x[1] == 'NUH_CIDIO2'} ) ) > 0
+				NT0->NT0_CIDIO2 := aDados[nPos][3]
+			EndIF
+
+			MsUnlock()
+
+		EndIf
+
+		(cResQRY)->(dbskip())
+	End
+EndIf
+
+RestArea( aAreaNUH )
+RestArea( aAreaSA1 )
+RestArea( aArea )
+
+Return lRet
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148F3NU9
+Função para definir a consulta padrão co campo NU9_CPART conforme o
+tipo de originação utilziado.
+Se a originação permitir a inclusão de sócios, exibirá somente os sócios
+caso contrário, exibirá todos os participantes ativos.
+
+@author David Gonçalves Fernandes
+@since 15/10/2009
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148F3NU9()
+Local lRet      := .T.
+//	Local oModel    := FWModelActive()
+Local cTipOrig  := ''
+Local cIncSocio := ''
+
+cTipOrig := FwFldGet("NU9_CTIPO")
+cIncSocio := Posicione('NRI',1,xFilial('NRI')+ cTipOrig, 'NRI_INCSOC' )
+
+If cIncSocio == '1'
+	lRet := JURF3RD0AT('2') //Somente os sócios
+Else
+	lRet := JURF3RD0AT('1') //Todos os ativos
+EndIf
+
+Return lRet
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148TPORI
+Função para validação do campo NU9_CPART conforme o tipo de originação
+utilizado. se a originação permite inclusão somente para sócios ou para
+todos os participantes ativos.
+
+@author David Gonçalves Fernandes
+@since 15/10/2009
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148TPORI()
+Local cRet      := ''
+Local cTipOrig  := ''
+Local cIncSocio := ''
+
+cTipOrig := FwFldGet("NU9_CTIPO")
+cIncSocio := Posicione('NRI',1,xFilial('NRI')+ cTipOrig, 'NRI_INCSOC' )
+
+If cIncSocio == '1'
+	cRet := '2' //Somente os sócios
+Else
+	cRet := '1' //Todos os ativos
+EndIf
+
+Return cRet
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148VLDCP
+Função para validação dos campos o cadastro de cliente
+
+@author David Gonçalves Fernandes
+@since 15/10/2009
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148VLDCP(cCampo)
+Local lRet      := .T.
+Local cMsg := ''
+Local oModel := FWModelActive()
+
+if cCampo == 'NUD_AMFIM' .OR.  cCampo == 'NUD_AMINI'
+	if !Empty(FWFLDGET('NUD_AMFIM')) .AND. !Empty(FWFLDGET('NUD_AMINI'))
+		lRet := ( FWFLDGET('NUD_AMINI')<=FWFLDGET('NUD_AMFIM') )
+		cMsg := STR0030//"O ano-mês final deve ser maior do que o final"
+	EndIf
+ElseIf cCampo == 'NU9_CTIPO'
+	lRet := JAVLDCAMPO('NU9DETAIL','NU9_CTIPO','NRI','NRI_ATIVO','1')	 .AND. ( JAVLDCAMPO('NU9DETAIL','NU9_CTIPO','NRI','NRI_TIPO','1') .OR. JAVLDCAMPO('NU9DETAIL','NU9_CTIPO','NRI','NRI_TIPO','3') )
+	cMsg := STR0016 //Código inválido
+ElseIf cCampo == 'NU9_DTINI' .OR. cCampo == 'NU9_DTFIM'
+	if !Empty(FWFLDGET('NU9_DTINI')) .AND. !Empty(FWFLDGET('NU9_DTFIM'))
+		lRet := ( FWFLDGET('NU9_DTINI')<FWFLDGET('NU9_DTFIM') )
+		cMsg := STR0034 //"A Data Final deve ser maior do que a Data Inicial"
+	EndIf
+ElseIf cCampo =="NUH_UTEBIL"
+	If FWFLDGET("NUH_UTEBIL") = "2" .AND. !Empty( FWFLDGET("NUH_CEMP") )
+		oModel:ClearField("NUHMASTER","NUH_CEMP")
+		oModel:ClearField("NUHMASTER","NUH_DEMP")
+	EndIf
+
+EndIf
+
+if !lRet
+	JurMsgErro( cMsg  )
+EndIf
+
+Return lRet
+//-------------------------------------------------------------------
+/*/{Protheus.doc} Jur148LOk
+Validação da data final no cadastro de histórico de Participação do cliente
+Validação de linha:
+Não permitir inclusão de mais de 1 hist com ano-mês final em branco para o mesmo participante e mesma horiginação
+Não permitir inclusão com mesmo ano-mes inicial ou final para o mesmo participante e mesma horiginação
+Não permitir históricos futuros
+Não permitir períodos sobrepostos
+
+@Return lRet	 	.T./.F. As informações são válidas ou não
+
+@author David Gonçalves Fernandes
+@since 04/11/2009
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function Jur148LOk(oGrid, cAlias)
+Local lRet := .T.
+Local aColsOrd
+Local nPosAmIni := GdFieldPos(cAlias+"_AMINI",oGrid:aHeader)
+Local nPosAmFim := GdFieldPos(cAlias+"_AMFIM",oGrid:aHeader)
+Local nPosTPORI
+Local nPosCPART
+Local nAscanNU9
+Local nLinhaNU9  := 0
+Local nLinhaNUD  := 0
+Local nOperation := oGrid:GetModel():GetOperation()
+Local nposSobre  := 0
+Local nPosBranco := 0
+
+
+if nOperation == 3 .OR. nOperation == 4 //Inclusão (3) ou Alteração (4)
+
+	oStructNU9 := oGrid:GetModel():GetModel( "NU9DETAIL" )
+	oStructNUD := oGrid:GetModel():GetModel( "NUDDETAIL" )
+
+	nLinhaNU9 := oStructNU9:nLine
+	nLinhaNUD := oStructNUD:nLine
+	//Não permitir históricos Futuros
+	if oStructNUD:GetValue(cAlias+"_AMINI") > AnoMes(MsDate())
+		JurMsgErro(STR0032) // "Não é permitido gravar histórico futuros"
+		lRet := .F.
+	EndIF
+
+	if lRet .AND. !Empty(oStructNUD:GetValue(cAlias+"_AMFIM")) .AND. oStructNUD:GetValue(cAlias+"_AMFIM") > AnoMes(MsDate())
+		JurMsgErro(STR0032) // "Não é permitido gravar histórico futuros"
+		lRet := .F.
+	EndIF
+
+	//	Não permitir inclusão de mais de 1 hist com ano-mês final em branco para o mesmo participante e mesma horiginação
+	If lRet .AND. Empty(oStructNUD:GetValue(cAlias+"_AMFIM"))
+		nPosTPORI := GdFieldPos("NU9_CTIPO", oStructNU9:aHeader )
+		nPosCPART := GdFieldPos("NU9_CPART", oStructNU9:aHeader )
+		//Se não houver nenhuma participação, exige o preenchiemnto do ano-mês final
+		nAscanNU9 := ascan(oStructNU9:aCols, {|x| x[ nPosCPART ] == oStructNUD:GetValue("NUD_CPART") .AND. ;
+		x[ nPosTPORI ] == oStructNUD:GetValue("NUD_CTPORI") })
+
+		nPosTPORI := GdFieldPos("NUD_CTPORI", oStructNUD:aHeader  )
+		nPosCPART := GdFieldPos("NUD_CPART" , oStructNUD:aHeader  )
+
+		nposBranco :=		ascan(oStructNUD:aCols, {|x| x[ nPosCPART ] == oStructNUD:GetValue("NUD_CPART") .AND. ;
+		x[ nPosTPORI ] == oStructNUD:GetValue("NUD_CTPORI").AND. ;
+		Empty( x[ nPosAMFim ]  )                           .AND. ;
+		x[ nPosAMIni ] <> oStructNUD:GetValue("NUD_AMINI") .AND. ;
+		!x[  len(x)   ]  .AND.                                   ;
+		!oStructNUD:IsDeleted() }  )
+
+
+		If nposBranco > 0 .OR. (nposBranco == 0 .AND. nAscanNU9 == 0)
+			JurMsgErro(STR0031) // "É preciso preencher o ano-nês final deste histórico"
+			lRet := .F.
+		Endif
+	Endif
+
+	if lRet
+
+		//Não permitir períodos sobrepostos
+		nPosTPORI := GdFieldPos("NUD_CTPORI", oStructNUD:aHeader  )
+		nPosCPART := GdFieldPos("NUD_CPART" , oStructNUD:aHeader  )
+
+		// Ordena os dados em uma copia, para nao prejudicar a referencia do aCols
+		aColsOrd := aClone(oStructNUD:aCols)
+		aSort( aColsOrd,,, { |aX,aY| aX[nPosAmIni] > aY[nPosAmIni] } )
+		nPosSobre := 0
+
+		//Verifica se o ano-mês inicial é menor ou igual a algum ano-mês final de período anterior
+		if nPosSobre == 0 .AND. !Empty(oStructNUD:GetValue("NUD_AMFIM"))
+			nposSobre :=		ascan(aColsOrd, {|x| x[ nPosCPART ] == oStructNUD:GetValue("NUD_CPART") .AND. 	;
+			x[ nPosTPORI ] == oStructNUD:GetValue("NUD_CTPORI").AND.   ;
+			x[ nPosAMIni ]   <  oStructNUD:GetValue("NUD_AMINI") .AND. ; //períodos anteriores
+			x[ nPosAMFim ]  >= oStructNUD:GetValue("NUD_AMINI") .AND.  ;
+			x[ nPosAMIni ] <> x[ nPosAMFim ]				.AND.						    ;
+			!x[  len(x)   ]  .AND.                                     ;
+			!oStructNUD:IsDeleted() }  )
+		EndIf
+		//Verifica se o ano-mês final é maior ou igual a algum ano-mês inicial de período posterior
+		if nPosSobre == 0 .AND. !Empty(oStructNUD:GetValue("NUD_AMFIM"))
+			nposSobre :=		ascan(aColsOrd, {|x| x[ nPosCPART ] == oStructNUD:GetValue("NUD_CPART") .AND. 	;
+			x[ nPosTPORI ] == oStructNUD:GetValue("NUD_CTPORI").AND.   ;
+			x[ nPosAMIni ]   >  oStructNUD:GetValue("NUD_AMINI") .AND. ; //períodos posteriores
+			x[ nPosAMIni ]  <= oStructNUD:GetValue("NUD_AMFIM") .AND.  ;
+			x[ nPosAMIni ] <> x[ nPosAMFim ]				.AND.						    ;
+			!x[  len(x)   ]  .AND.                                     ;
+			!oStructNUD:IsDeleted() }  )
+		EndIf
+		//Verifica se o ano-mês inicial do período aberto é menor ou igual a algum ano-mês final
+		if nPosSobre == 0 .AND. Empty(oStructNUD:GetValue("NUD_AMFIM"))
+			nposSobre :=		ascan(aColsOrd, {|x| x[ nPosCPART ] == oStructNUD:GetValue("NUD_CPART") .AND. 	;
+			x[ nPosTPORI ] == oStructNUD:GetValue("NUD_CTPORI").AND.   ;
+			x[ nPosAMFim ] >= oStructNUD:GetValue("NUD_AMINI") .AND.   ;
+			!Empty( x[ nPosAMFim ] ) .AND.   	                            ; //Períodos fechados
+			!x[  len(x)   ]  .AND.                                     ;
+			!oStructNUD:IsDeleted() }  )
+		EndIf
+		//Verifica se o ano-mês inicial é maior que algum ano-mês inicial em aberto
+		if nPosSobre == 0 .AND. !Empty(oStructNUD:GetValue("NUD_AMFIM"))
+			nposSobre :=		ascan(aColsOrd, {|x| x[ nPosCPART ] == oStructNUD:GetValue("NUD_CPART") .AND. 	;
+			x[ nPosTPORI ] == oStructNUD:GetValue("NUD_CTPORI").AND.   ;
+			x[ nPosAMIni ] <= oStructNUD:GetValue("NUD_AMINI") .AND.   ;
+			Empty( x[ nPosAMFim ] )  .AND.   	                            ; //Período aberto
+			!x[  len(x)   ]  .AND.                                     ;
+			!oStructNUD:IsDeleted() }  )
+		EndIf
+
+		if nposSobre > 0
+			lRet := .F.
+			JurMsgErro( STR0029  )//"Períodos sobrepostos no histórico das participações"
+		EndIf
+
+	EndIf
+	oStructNU9:goLine(nLinhaNU9)
+	oStructNUD:goLine(nLinhaNUD)
+EndIf
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} J148VLDCP
+Função para validar os campos do cliente pelo dicionário
+
+@author David G. Fernandes
+@since 05/05/2010
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function J148VLDCP(cCampo)
+Local lRet := .F.
+Local cMsg := ""
+
+If cCampo == "NUH_DIAVEN"
+	lRet := FwFldGet("NUH_DIAVEN") >= 0   .AND. FwFldGet("NUH_DIAVEN") <= 31
+	cMsg :=	STR0037 //"O dia deve estar entre 0 e 31"
+ElseIf cCampo == "NUH_DIAEMI"
+	lRet := FwFldGet("NUH_DIAEMI") >= 0   .AND. FwFldGet("NUH_DIAEMI") <= 31
+	cMsg :=	STR0037 //"O dia deve estar entre 0 e 31"
+EndIf
+
+If !lRet
+	JurMsgErro(cMsg)
+EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} J148PREVAL
+Altera a propriedade dos campos como nao obrigatorio.
+Quando o cliente for do tipo "Exportacao".
+
+@author Andre Godoi
+@since 16/08/2010
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function J148PREVAL( oStructSA1, oStructNUH )
+Local lOk  := !FwFldGet("A1_TIPO")== "X"
+Local lRet := .T.
+Local oSA1 := FWFormStruct( 2, "SA1" )
+
+oStructSA1:SetProperty('A1_END',     MODEL_FIELD_OBRIGAT, lOk )
+oStructSA1:SetProperty('A1_EST',     MODEL_FIELD_OBRIGAT, lOk )
+oStructSA1:SetProperty('A1_COD_MUN', MODEL_FIELD_OBRIGAT, lOk )
+oStructSA1:SetProperty('A1_MUN',     MODEL_FIELD_OBRIGAT, lOk )
+oStructSA1:SetProperty('A1_CGC',     MODEL_FIELD_OBRIGAT, lOk )
+oStructNUH:SetProperty('NUH_ENDI',   MODEL_FIELD_OBRIGAT, !lOk )
+
+If !lOk
+	oStructSA1:SetProperty('A1_EST',     MODEL_FIELD_VALID, {|| .T. } )
+	oStructSA1:SetProperty('A1_COD_MUN', MODEL_FIELD_VALID, {|| .T. } )
+EndIf
+
+Return lRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148DELAC8
+Validacao da delecao do Contato
+
+@author Ernani Forastieri
+@since 18/10/2010
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148DELAC8(oModelGrid, nLine, nOpc)
+Local cContato := ''
+Local oModel
+Local cCliente := ''
+Local cLoja    := ''
+Local cQuery   := ''
+Local lRet     := .F.
+Local cTmp     := ''
+Local aArea    := {}
+
+If nOpc <> 'DELETE'
+	Return .T.
+EndIf
+
+aArea    := GetArea()
+cContato := oModelGrid:GetValue( 'AC8_CODCON' )
+oModel   := oModelGrid:GetModel()
+cCliente := oModel:GetValue( 'SA1MASTER', 'A1_COD' )
+cLoja    := oModel:GetValue( 'SA1MASTER', 'A1_LOJA' )
+
+cQuery   += "SELECT '1' EXISTE FROM " + RetSqlName( 'NT0' ) + " NT0 "
+cQuery   += " WHERE NT0_FILIAL = '" + xFilial( 'NT0' ) + "' "
+cQuery   += "   AND NT0_CCONT  = '" + cContato + "' "
+cQuery   += "   AND NT0_CCLIEN = '" + cCliente + "' "
+cQuery   += "   AND NT0_CLOJA  = '" + cLoja + "' "
+cQuery   += "   AND NT0.D_E_L_E_T_ = ' ' "
+cQuery   += "UNION  "
+cQuery   += "SELECT '1' EXISTE FROM " + RetSqlName( 'NVV' ) + " NVV "
+cQuery   += " WHERE NVV_FILIAL = '" + xFilial( 'NVV' ) + "' "
+cQuery   += "   AND NVV_CCONT  = '" + cContato + "' "
+cQuery   += "   AND NVV_CCLIEN = '" + cCliente + "' "
+cQuery   += "   AND NVV_CLOJA  = '" + cLoja + "' "
+cQuery   += "   AND NVV.D_E_L_E_T_ = ' ' "
+cQuery   += "UNION "
+cQuery   += "SELECT '1' EXISTE FROM " + RetSqlName( 'NVN' ) + " NVN "
+cQuery   += " INNER JOIN " + RetSqlName( 'NT0' ) + " NT02 "
+cQuery   += "    ON NT02.NT0_FILIAL = '" + xFilial( 'NT0' ) + "' "
+cQuery   += "   AND NT02.NT0_COD = NVN_CCONTR "
+cQuery   += "   AND NT02.NT0_CCLIEN = '" + cCliente + "' "
+cQuery   += "   AND NT02.NT0_CLOJA  = '" + cLoja + "' "
+cQuery   += "   AND NT02.D_E_L_E_T_ = ' ' "
+cQuery   += " WHERE NVN_FILIAL = '" + xFilial( 'NVN' ) + "' "
+cQuery   += "   AND NVN_CCONT = '" + cContato + "' "
+cQuery   += "   AND NVN.D_E_L_E_T_ = ' ' "
+
+cQuery := ChangeQuery(cQuery, .F.)
+
+cTmp     := GetNextAlias()
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cTmp,.T.,.T.)
+
+If !(cTmp)->( EOF() )
+	JurMsgErro( STR0041 ) //Violação de Integridade. Foi encontrada referência deste contato em outra tabela do sistema. Este contato nao pode ser excluido.
+Else
+	lRet := .T.
+EndIf
+
+(cTmp)->( dbCloseArea() )
+
+RestArea( aArea )
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} J148ALTCON
+Validacao da delecao do Contato
+
+@author Ernani Forastieri
+@since 18/10/2010
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function J148ALTCON()
+Local lRet      := .T.
+Local oModel    := FWModelActive()
+Local oModelAC8 := oModel:GetModel( 'AC8DETAIL' )
+
+lRet := oModelAC8:IsInserted()
+
+Return lRet
+
+
+
+
+//-------------------------------------------------------------------
+/*/ { Protheus.doc } JA148UPDGR
+Função responsavel por atualizar o campo GRUPO das seguintes tabelas
+	NVE -	Caso 											==> INDICE 01 -- NVE_FILIAL+NVE_CCLIEN+NVE_LCLIEN+NVE_NUMCAS
+	NT0 - Contratos 								==> INDICE 05 -- NT0_FILIAL+NT0_CCLIEN+NT0_CLOJA
+	NVV - Fatura Adicional 					==> INDICE 02 -- NVV_FILIAL+NVV_CCLIEN+NVV_CLOJA+NVV_PARC
+	NWF - Controle de Adiantamentos ==> INDICE 02 -- NWF_FILIAL+NWF_CGRPCL+NWF_CCLIEN+NWF_CLOJA
+	NVY - Despesa 									==> INDICE 02 -- NVY_FILIAL+NVY_CCLIEN+NVY_CLOJA+NVY_CCASO
+	NV4 - Lançamento Tabelado 	 		==> INDICE 02 -- NV4_FILIAL+NV4_CCLIEN+NV4_CLOJA+NV4_CCASO
+	NXA - Operação em Fatura 		 		==> INDICE 06 -- NXA_FILIAL+NXA_CGRPCL+NXA_CCLIEN+NXA_CLOJA
+	NX0 - Operação em Pré-fatura 		==>	INDICE 03 -- NX0_FILIAL+NX0_CCLIEN+NX0_CLOJA
+	NUE - Time Sheet						 		==> INDICE 02 -- NUE_FILIAL+NUE_CCLIEN+NUE_CLOJA+NUE_CCASO
+	
+@author Adalberto de Sousa Monteiro
+@since 04/11/10
+@version 1.0
+/*/
+//-------------------------------------------------------------------//
+Static Function JA148UPDGR( oModel, cTabela, cCampo, cCliente, cLoja)
+	Local cQuery			:= ""
+	Local nIncrementa := 4096
+	Local nRecnoIni   := 0
+	Local nRecnoFim   := 0
+	Local cResQRY			:= GetNextAlias()
+	Local cLinha			:= ""
+	Local cCmd				:= ""
+	
+	nRecnoIni := 0
+	nRecnoFim := 0
+	
+  //////////////////////////////////////////////////////////////////////////////
+  // ADAPTAR A LINHA DE COMANDO DO FILTRO DO SELECT E UPDATE, TROCANDO O      //
+  // CARACTERE "XPTO" PELO NOME DA RESPECITVA TABELA QUE ESTARA SENDO REQUISI-//
+  // TADO O UPDATE                                                            //
+  //////////////////////////////////////////////////////////////////////////////
+	cLinha 		:= "  WHERE XPTO.XPTO_FILIAL = '" + xFilial( cTabela ) + "' "	
+	cLinha 		+= "    AND XPTO.XPTO_CCLIEN = '" + oModel:GetValue("SA1MASTER","A1_COD")  + "' "
+	cLinha 		+= "    AND XPTO.XPTO_LCLIEN = '" + oModel:GetValue("SA1MASTER","A1_LOJA") + "' "
+	cLinha 		:= StrTran(cLinha, 'XPTO_CCLIEN', cCliente)
+	cLinha 		:= StrTran(cLinha, 'XPTO_LCLIEN', cLoja)
+	cLinha 		:= StrTran(cLinha, 'XPTO', cTabela)		
+
+  //////////////////////////////////////////////////////////////////////////////
+  // 	                                                                        //
+  //////////////////////////////////////////////////////////////////////////////
+	cQuery 		:= " 	SELECT COUNT(*) QUANT, MIN(R_E_C_N_O_) MINIMO, MAX(R_E_C_N_O_) MAXIMO "
+	cQuery 		+= "   	FROM " + RetSqlName(cTabela) + "  " + cTabela
+	cQuery 		+= cLinha
+	cQuery 		+= "    	AND D_E_L_E_T_ =	'' "
+	cQuery 		:= ChangeQuery(cQuery, .F.)
+
+	dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cResQRY,.T.,.T.)
+
+	If (cResQRY)->MINIMO > 0
+		nRecnoIni	:= (cResQRY)->MINIMO
+	EndIf
+
+	If (cResQRY)->MAXIMO > 0
+		nRecnoFim	:= (cResQRY)->MAXIMO	
+	EndIf
+
+	dbSelectArea(cResQRY)
+	dbCloseArea()
+
+  //////////////////////////////////////////////////////////////////////////////
+  // 	                                                                        //
+  //////////////////////////////////////////////////////////////////////////////
+	While nRecnoIni <= nRecnoFim
+		cCmd := " UPDATE " + RetSqlName(cTabela)
+		cCmd += "    SET " + cCampo + " = '" + oModel:GetValue("SA1MASTER","A1_GRPVEN") + "'"
+		cCmd += "  	FROM " + RetSqlName(cTabela) + "  " + cTabela
+		cCmd += cLinha
+		cCmd += "    AND R_E_C_N_O_ BETWEEN " + AllTrim(str(nRecnoIni)) + " AND " + AllTrim(str(nRecnoIni + nIncrementa)) + " "		
+		cCmd += "    AND D_E_L_E_T_ =	'' "
+
+		TcSqlExec( cCmd )
+		
+    nRecnoIni := nRecnoIni + ( nIncrementa + 1 )
+	End                                        
+Return .T.
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148Cont
+Validação dos campos de Contatos - AC8
+@Return lRet	.T./.F. As informações são válidas ou não
+@author Clóvis Eduardo Teixeira
+@since 13/11/10
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA148Cont()
+Local oModel     := FWModelActive()
+Local oModelAC8  := oModel:GetModel('AC8DETAIL')
+Local aArea      := GetArea()
+Local nContato   := 0
+Local lRet       := .T.
+Local nI            
+
+For nI := 1 To oModelAC8:GetQtdLine()
+ oModelAC8:GoLine( nI )	
+
+  If !oModelAC8:IsDeleted() .and. !Empty(oModelAC8:GetValue('AC8_CODCON'))
+		nContato++ 
+	EndIf    		
+Next
+		
+If nContato == 0 		
+	JurMsgErro(STR0042)
+	lRet:= .F.		
+EndIf	
+
+RestArea( aArea )
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA148NUH
+Inicializa os campos da NUH na alteracao
+@author Ernani Forastieri
+@since 23/12/10
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA148NUH( oModel )
+Local aArea      := GetArea() 
+Local aAreaNUH   := NUH->( GetArea() )
+Local aCampos    := {}
+Local nI         := 0  
+Local nOperation := oModel:GetOperation()
+Local oModelNUH  
+Local xInit      := ""
+
+If nOperation == MODEL_OPERATION_UPDATE
+	oModelNUH := oModel:GetModel( 'NUHMASTER')
+	
+	NUH->( dbSetOrder( 1 ) )
+	If !NUH->( dbSeek( xFilial( 'NUH' ) + oModel:GetValue( 'SA1MASTER', 'A1_COD' ) + oModel:GetValue( 'SA1MASTER',  'A1_LOJA' ) ) )
+		aCampos := oModelNUH:GetStruct():GetFields()
+	
+		For nI :=  1 to Len( aCampos )
+			If aCampos[nI][MODEL_FIELD_INIT] <> NIL
+				xInit := oModelNUH:InitValue( aCampos[nI][MODEL_FIELD_IDFIELD] )
+				If !Empty( xInit )
+					oModelNUH:LoadValue( aCampos[nI][MODEL_FIELD_IDFIELD], xInit )
+				EndIf
+			EndIf
+		Next
+	EndIf
+EndIf
+
+RestArea( aAreaNUH )
+RestArea( aArea )
+
+Return NIL

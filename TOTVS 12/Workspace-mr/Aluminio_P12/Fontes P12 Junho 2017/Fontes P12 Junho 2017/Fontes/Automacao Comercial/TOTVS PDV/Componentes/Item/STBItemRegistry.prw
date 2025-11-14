@@ -1,0 +1,749 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "PARMTYPE.CH"
+#INCLUDE "STPOS.CH"
+#INCLUDE "STBITEMREGISTRY.CH"
+
+Static lSaleActive	:= .F.
+Static lCpoImpEnt	:=	SL2->(FieldPos("L2_TOTFED")) > 0 .AND. ;
+							SL2->(FieldPos("L2_TOTEST")) > 0 .AND. ;
+							SL2->(FieldPos("L2_TOTMUN")) > 0 // Verifica a existencia do campo de Total de Imposto NCM/NBS
+
+
+// Situacoes do _SITUA - SL1 ou SL2
+//-------------------------------------------------------------------
+/*
+"  " - Base Errada, Registro Ignorado.
+"00" - Venda Efetuada com Sucesso
+"01" - Abertura do Cupom Nao Impressa
+"02" - Impresso a Abertura do Cupom
+"03" - Item Nao Impresso
+"04" - Impresso o Item
+"05" - Solicitado o Cancelamento do Item
+"06" - Item Cancelado
+"07" - Solicitado o Cancelamento do Cupom
+"08" - Cupom Cancelado
+"09" - Encerrado SL1 (Nao gerado SL4)
+"10" - Encerrado a Venda
+Pode nao ter sido impresso o cupom
+"TX" - Foi Enviado ao Server
+"RX" - Foi Recebido Pelo Server
+"OK" - Foi Processado no Server
+*/
+//Enviar um OK ao Client que foi Processado
+//-------------------------------------------------------------------
+
+
+//-------------------------------------------------------------------
+/*{Protheus.doc} STBSaveSaleBasket
+Salva Cabecalho da venda na cesta de vendas
+@param
+@author  Varejo
+@version P11.8
+@since   26/09/2012
+@return  lRet - Retorna se Salvou Item
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBSaveSaleBasket()
+
+Local lRet			:= .T.																					// Retorno		
+Local lUsaFecha		:= SuperGetMV("MV_LJCONFF",.T.,.F.) 													// Utilizar conf. de fechamento
+Local cTransNat		:= SuperGetMV("MV_LJTRNAT",.F.,"")														// Natureza financeira da transferencia
+Local lUsaTransf	:= SuperGetMV("MV_LJTRANS",.T.,.F.) .AND. !Empty(cTransNat) .AND. lUsaFecha				// Utiliza Transferencia de caixa
+Local cHora 		:= Left(Time(),5)																		// Hora
+Local cStation 		:= STFGetStation("CODIGO")																// Estacao atual
+Local lEmitNfce		:= Iif(FindFunction("LjEmitNFCe"), LjEmitNFCe(), .F.) // Sinaliza se utiliza NFC-e
+Local cNumSerieSAT   := STFGetStat("SERSAT") // Retorna a série do equipamento
+
+/*/
+	OBS:
+	"L1_CLIENTE" , "L1_LOJA" , "L1_VEND" sao carregados na abertura do sistema e
+	Alterados na funcao de selecao de clientes nao precisam ser atualizados aqui
+/*/	 
+
+//Starta o Tempo de atendimento
+If SL1->(FieldPos("L1_TIMEATE")) > 0
+	STDSPBasket( "SL1" , "L1_TIMEATE"		, Seconds()							)
+EndIf
+	
+STDSPBasket( "SL1" , "L1_EMISSAO"			, dDataBase							)
+STDSPBasket( "SL1" , "L1_DTLIM"				, dDataBase							)
+STDSPBasket( "SL1" , "L1_EMISNF"			, dDataBase							)
+
+	
+
+STDSPBasket( "SL1" , "L1_ESTACAO"			, cStation 							)
+STDSPBasket( "SL1" , "L1_SITUA"				, "01"									) // "01" - Abertura do Cupom Nao Impressa 
+STDSPBasket( "SL1" , "L1_TRCXGER"			, lUsaTransf    						)
+STDSPBasket( "SL1" , "L1_TREFETI"			, .F.    								)
+
+If lEmitNfce
+	STDSPBasket( "SL1" , "L1_TPORC"			, "E"    								)
+EndIf
+
+If STFGetCfg("lUseSAT",.F.) .AND. SL1->(ColumnPos("L1_SERSAT")) > 0
+    STDSPBasket( "SL1" , "L1_SERSAT"         , cNumSerieSAT                  ) 
+EndIf 
+
+/* Segue o padrao do FrontLoja, na L1_TABELA grava o valor que esta no parametro MV_TABPAD
+   Ja na L2_TABELA nao grava, pois no FrontLoja gravava antes o valor da BI_TABELA, onde ambos os
+   campos sao do tamanho 1 */
+STDSPBasket( "SL1" , "L1_TABELA"			, AllTrim(SuperGetMv("MV_TABPAD"))	)
+
+If STFGetCfg("lMultCoin") // Se usa Multimoeda
+	STDSPBasket( "SL1" , "L1_MOEDA"			, STBGetCurrency()    			   ) 
+	STDSPBasket( "SL1" , "L1_TXMOEDA"		, 1 					    			)
+EndIf
+
+STDSPBasket( "SL1" , "L1_NUMMOV"				, AllTrim(STDNumMov())	)
+
+If !STFGetCfg("lUseECF") 
+	STDSPBasket( "SL1" , "L1_DOC"			, STDGPBasket( "SL1" , "L1_NUM" )		)
+EndIf
+// Informar ao server o  Status Atual do Check-Out.
+// Add funcao de totais na venda
+STFSLICreate( AllTrim(cStation)							, 	"CON"								,	"V|"	+ 	Alltrim(STDGPBasket("SL1","L1_PDV")) 						+ ;
+				"|" 	+ AllTrim(STDGPBasket("SL1","L1_DOC"))	+	"|"		+	AllTrim( STR(STDGPBasket( "SL1" , "L1_VLRTOT" ))	)								+ ;
+				"|"		+ AllTrim(Str(0))		, 	"SOBREPOE") // Total de Itens da Venda 
+
+
+Return lRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBSaveItBasket
+Salva Item na cesta de vendas
+
+@param   aInfoItem		Array contendo as informacoes do Produto
+@param   nItemLine		Linha do Item
+@author  Varejo
+@version P11.8
+@since   26/09/2012
+@return  lRet				Retorna se atualizou cesta
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBSaveItBasket( aInfoItem , nItemLine )
+
+Local lRet				:= .T.												// Retorno da funcao
+Local aSaveLines		:= FWSaveRows()										// aSaveLines
+Local aMostruario		:= {"N",""}											// Array de Mostruario
+Local lCAT83			:= SF4->(FieldPos("F4_CODLAN")) > 0 .AND. SL2->(FieldPos("L2_CODLAN")) > 0 .AND. FindFunction("FISA023") .AND. SuperGetMV("MV_CAT8309",,.F.) // Verifica CAT/83 
+Local lLjcFid			:= SuperGetMv("MV_LJCFID",,.F.) .AND. CrdxInt()	// Indica se a recarga de cartao fidelidade esta ativa
+Local cItemSitTrib		:= ""													// Situacao tributaria do item
+Local lEmitNfce			:= FindFunction("LjEmitNFCe") .AND. LjEmitNFCe() // Sinaliza se utiliza NFC-e
+Local lL2Modbc			:= IIF(lEmitNfce .AND. SL2->(ColumnPos( "L2_MODBC" )) > 0, .T.,.F.)	//Verifica se possui campo utilizado para otimizar processo da NFCe
+Local lL2CEST			:= IIF(lEmitNFCe .AND. SL2->(ColumnPos( "L2_CEST"  )) > 0, .T.,.F.)
+Local cModBC			:= ""
+Local aCodVps			:= IIF(FindFunction("STBGetCodVP"), STBGetCodVP(), {} ) //array codigo dos vale presentes
+Local nCount			:= 0				//contador
+Local aModBC			:= {}
+Local lSaveOrc	:= IIF( ValType(STFGetCfg( "lSaveOrc" , .F. )) == "L" , STFGetCfg( "lSaveOrc" , .F. )  , .F. )   //Salva venda como orcamento 
+
+Default aInfoItem 		:= Nil									// Array do Item
+Default nItemLine 		:= 0									// Linha do Item na Venda
+
+ParamType 0  Var aInfoItem	   As Array		Default {}
+ParamType 1  Var nItemLine 	As Numeric		Default 0
+
+
+// Salva Item na cesta de vendas
+If nItemLine > 0
+	
+	If nItemLine > 1
+		/*/
+			Para o primeiro item nao realizar addline, pois o grid já traz linah em branco
+		/*/
+		STDPBAddLine("SL2")
+	EndIf
+	
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_FILIAL"				, xFilial("SL2")								, nItemLine	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_NUM"					, STDGPBasket("SL1","L1_NUM")				, nItemLine  	) ,)
+
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_DOC"					, AllTrim(STDGPBasket("SL1","L1_DOC"))	, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_SERIE"					, AllTrim(STDGPBasket("SL1","L1_SERIE"))	, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_PDV"					, STDGPBasket("SL1","L1_PDV")				, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_EMISSAO"				, STDGPBasket("SL1","L1_EMISSAO")			, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_VEND"					, STDGPBasket("SL1","L1_VEND")				, nItemLine  	) ,)
+	
+	If nItemLine <= 99
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_ITEM"                             , StrZero(nItemLine,TamSx3("L2_ITEM")[1]), nItemLine  ) ,)
+	Else
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_ITEM"                             , STBPegaIT(nItemLine), nItemLine  ) ,)
+	EndIf
+	
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_PRODUTO"				, aInfoItem[ITEM_CODIGO] 					, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_DESCRI"				, aInfoItem[ITEM_DESCRICAO] 				, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_UM"						, aInfoItem[ITEM_UNID_MEDIDA] 				, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_LOCAL"					, aInfoItem[ITEM_ARMAZEMPAD] 				, nItemLine  	)  ,)	
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_CODBAR"				, aInfoItem[ITEM_CODBAR]                 , nItemLine  	)  ,)
+	 	
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_ORIGEM"					, aInfoItem[ITEM_ORIGEM] 				, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_CODISS"					, aInfoItem[ITEM_CODISS] 				, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_POSIPI"					, aInfoItem[ITEM_POSIPI] 				, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_VALICM"					, STBTaxRet(nItemLine,"IT_VALICM")		, nItemLine  	)  ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_BASEICM"					, STBTaxRet(nItemLine,"IT_BASEICM")		, nItemLine  	) ,)
+	
+	If Len(aCodVps) > 0 .AND. IIF(FindFunction("STDIsVP"),STDIsVP(aInfoItem[ITEM_CODIGO]),.F.) 
+		FOR nCount := 1 To Len(aCodVps)
+			IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_VALEPRE"					, aCodVps[nCount]	, nItemLine  	) ,) //Codigo do vale presente
+		NEXT nCount			
+	EndIf	
+
+	//Regra utilizada no MatxFis para verificar a modalidade da base de calculo
+	If lL2Modbc
+		aModBc := STBTaxRet(nItemLine,"IT_SPED")
+		If Len(aModBc) > 0
+			cModBc := aModBc[1][6]
+		EndIf
+
+		IIf(lRet , lRet := STDSPBasket( "SL2", "L2_MODBC", cModBC, nItemLine ) ,)
+	EndIf
+	
+	If lRet .AND. lL2CEST
+		STDSPBasket( "SL2", "L2_CEST", AllTrim(STBTaxRet(nItemLine,"IT_CEST")), nItemLine )
+	EndIf
+
+	//Serie do PDV
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_SERPDV"				, STFGetStat("SERPDV") 						, nItemLine  	) ,)
+	
+	/*/
+		Atualiza valores MATXFIS
+	/*/
+	If lRet
+		STBRefshItBasket( nItemLine, aInfoItem)
+	EndIf	
+	
+	If lRet .AND. lCAT83
+		// grava o campo da tabela CDZ gravado na TES q serve para apuracao do Credito pelo FISCO
+		lRet := STDSPBasket( "SL2" , "L2_CODLAN"					, STBGetTESInfo( "F4_CODLAN" , AllTrim(STBTaxRet(nItemLine,"IT_TES"))    )	  , nItemLine  	) 
+	EndIf
+
+	// Ajusta situacao tributaria para gravacao   
+	If lRet
+		cItemSitTrib := STBTaxSit(nItemLine) 
+		lRet := STDSPBasket( "SL2" , "L2_SITTRIB"					, STBStAdjust( cItemSitTrib )    						, nItemLine  	)
+	EndIf	
+
+
+	/*/
+		Mostruário Saldão
+	/*/
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_VDMOST"				, aMostruario[1]    						, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_VDOBS"					, aMostruario[2]    						, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_ITEMSD1"				, "000000"									, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_VENDIDO"				, "S"										, nItemLine  	) ,)
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_GRADE"					, "N"            						, nItemLine  	) ,)
+
+
+	//Recarga do cartao fidelidade processada:   //TODO: precisa ser Imprementado	: Leandro
+	If lLjcFid
+		If FA271aGrcf()
+			IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_PRODUTO"					, "cCodProd"          						, nItemLine  	) ,)
+			IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_NUMCFID"					, LaFunhGet(1)         						, nItemLine  	) ,)
+			IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_DTSDFID"					, LaFunhGet(2)         						, nItemLine  	) ,)
+			IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_DTSDFID"					, LaFunhGet(3)         						, nItemLine  	) ,)
+
+			If Ca280CkWs ()
+				//W - Via WebService(LJCCARFID)
+				IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_PROCFID"					, "W"         						, nItemLine  	) ,)
+				Fa271aSpfw (.T.)
+			Else
+				//B - Via processo batch (LJGRVBATCH)
+				IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_PROCFID"					, "B"         						, nItemLine  	) ,)
+				Fa271aSpfw (.F.)
+			EndIf
+		EndIf
+	EndIf
+
+	IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_SITUA"					, "04"    , nItemLine  	)   ,) 	// "04" - Impresso o Item
+
+	// Atualizar dados no cabecalho - SL1
+	IIf(lRet , lRet := STDSPBasket( "SL1" , "L1_SITUA"					, "04" ) 	 ,)	// "04" - Impresso o Item
+
+	// Salva venda como orcamento 
+	If lSaveOrc
+		   	   	
+		If !SuperGetMv("MV_LJCNVDA",, .F.)
+			IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_TABELA" 	, Padr( AllTrim(SuperGetMv("MV_TABPAD")) , SL2->(TamSx3("L2_TABELA")[1])) , nItemLine ) ,)
+		EndIf
+		
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_ENTREGA" 	, "2" , nItemLine ) ,)
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_VENDIDO" 	, "" , nItemLine ) ,)
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_DOC" 		, "" , nItemLine ) ,)
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_SERIE" 	, "" , nItemLine ) ,)
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_PDV" 		, "" , nItemLine ) ,)
+		IIf(lRet , lRet := STDSPBasket( "SL2" , "L2_SITUA" 	, "" , nItemLine ) ,)
+	EndIf
+
+Else
+	lRet := .F.
+EndIf
+
+//--------------------------------------
+// Restaura Rows, Atualiza View
+//--------------------------------------
+FWRestRows( aSaveLines ) 
+
+Return lRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBSearchPrice
+Busca o preco do produto para exibi-lo na tela.
+
+@param  cItemCode - Codigo do Item
+@author  Varejo
+@version P11.8
+@since   26/09/2012
+@return  nPrice - Preco do item
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBSearchPrice(cItemCode)
+
+Local aFindItem 	:= {}			// Array da bisca de itens
+Local nPrice		:= 0			// PReco
+
+Default  cItemCode := ""
+
+ParamType 0 Var 	cItemCode 	As Character	Default 	""
+
+aFindItem	:= STWFindItem( cItemCode ) 
+		
+// Encontrou o item?
+If aFindItem[ITEM_ENCONTRADO]	
+	
+	/*/
+		2 - Busca preco do item caso nao tenha sido informada por parametro 
+	/*/
+	If nPrice <= 0
+		nPrice 	:= STWFormPr( 	cItemCode	)
+										
+		/*
+			Se nao achou preco
+		*/
+		If nPrice <= 0
+			lRet := .F.
+			STFMessage("ItemRegistered","STOP",STR0001) //"Preço não encontrado"
+		EndIf
+												
+	EndIf	
+	
+EndIf
+
+Return nPrice
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBSearchPrice
+Busca o preco do produto para exibi-lo na tela.
+
+@param   nItemLine		Linha do Item
+@author  Varejo
+@version P11.8
+@since   26/09/2012
+@return  lRet - Retorna se encontrou o preco
+@obs
+@sample
+/*/ 
+//-------------------------------------------------------------------
+Function STBRefshItBasket( nItemLine, aInfoItem )
+
+Local lRet						:= .T.		// Retorno função
+Local aTesImpInf				:= {}		// Array de Aliquotas de Imposto por TES
+Local cIndImp					:= 0		// Posição do imposto variável
+Local nX						:= 0		// Contador de for
+Local ntotal					:= 0 		// Valor total do Item 
+Local aAlqLeiTr					:= {0,0,0,0,}												//array utilizado para pegar as aliquotas das lei dos impostos
+Local cMvFisCTrb				:= SuperGetMV("MV_FISCTRB",,"1")	// Informar metodo de consulta do percentual de carga tributaria.Informe 1 para tratamento legado ou 2 aliquotas da Nota Fiscal e CGA/CGB.                 
+Local cMvFisAlCT				:= SuperGetMV("MV_FISALCT",,"3")	// Informar qual o metodo de composicao da carga tributaria quando MV_FISCTRB = 2.                      
+Local nIt_Total					:= 0		// valor total somado ao acrescimo, já que a MATXFIS nao retorna o valor do acrescimo somado ao IT_TOTAL
+Local nFrtSegDes                := 0        // O valor do Frete Seguro e Despesa tem que ser subitraido do valor do item
+Local lBasIpiLiq				:= .F. //Define se a base do IPI será calculada sobre o valor Bruto ou valor Líquido
+
+Default nItemLine := 0
+Default aInfoItem := {}
+
+ParamType 0 Var 	nItemLine 		As Numeric	 Default 	0
+
+If nItemLine <= STDPBLength("SL2")
+	lRet := .T.
+EndIf
+
+If lRet
+	nFrtSegDes 	:= STBTaxRet(nItemLine,"IT_FRETE") + STBTaxRet(nItemLine,"IT_SEGURO") + STBTaxRet(nItemLine,"IT_DESPESA") 
+	nIt_Total 	:= STBTaxRet(nItemLine, "IT_TOTAL") + STBTaxRet(nItemLine, "IT_ACRESCI") - nFrtSegDes
+	lBasIpiLiq 	:= Posicione("SF4", 1, xFilial("SF4") + STBTaxRet(nItemLine, "IT_TES"), "F4_TPIPI") == "L" 
+	
+	//Abate IPI quando valor Líquido
+	If lBasIpiLiq 
+		nIt_Total -= STBTaxRet(nItemLine,"IT_VALIPI") 
+	EndIf
+	
+	STDSPBasket( "SL2" , "L2_QUANT"					, STBTaxRet(nItemLine,"IT_QUANT"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VRUNIT"				, nIt_Total / STBTaxRet(nItemLine,"IT_QUANT")					, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VLRITEM"				, nIt_Total														, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_DESCPRO"				, STBTaxRet(nItemLine,"IT_DESCTOT"					)			, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VALDESC"				, STBTaxRet(nItemLine,"IT_DESCONTO"					)		, nItemLine  	) // Valor do Desconto	
+	STDSPBasket( "SL2" , "L2_DESC"					, STBDiscConvert( STBTaxRet(nItemLine,"IT_DESCONTO") , "V" , STBTaxRet(nItemLine,"IT_VALMERC") )[2]		, nItemLine  	) // Percentual de desconto
+	STDSPBasket( "SL2" , "L2_TES"					, AllTrim(STBTaxRet(nItemLine,"IT_TES"			  ))		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_CF"					, AllTrim(STBTaxRet(nItemLine,"IT_CF"				  ))		, nItemLine  	) // Codigo Fiscal de Operacao
+	
+	//Impostos		
+	STDSPBasket( "SL2" , "L2_VALIPI"				, STBTaxRet(nItemLine,"IT_VALIPI"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VALISS"				, STBTaxRet(nItemLine,"IT_VALISS"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_PRCTAB"				, STBTaxRet(nItemLine,"IT_PRCUNI"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VALPIS"				, STBTaxRet(nItemLine,"IT_VALPIS"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VALCOFI"				, STBTaxRet(nItemLine,"IT_VALCOF"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VALCSLL"				, STBTaxRet(nItemLine,"IT_VALCSL"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_BASEPS2"				, STBTaxRet(nItemLine,"IT_BASEPS2"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VALPS2"				, STBTaxRet(nItemLine,"IT_VALPS2" 						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_ALIQPS2"				, STBTaxRet(nItemLine,"IT_ALIQPS2"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_BASECF2"				, STBTaxRet(nItemLine,"IT_BASECF2"						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_VALCF2"				, STBTaxRet(nItemLine,"IT_VALCF2" 						)		, nItemLine  	)
+	STDSPBasket( "SL2" , "L2_ALIQCF2"				, STBTaxRet(nItemLine,"IT_ALIQCF2"						)		, nItemLine  	)
+	
+	//valores de impostos por ente tributario da lei dos impostos, na atribuicao de total na venda
+	If ValType( aInfoItem ) == "A" 
+		
+		If Len(aInfoItem) == 0 	//caso não esteja preenchido, passara aqui. Estara vazio quando vem chamado do total da venda (F7)
+			//busca as informacoes do item para passar a funcao de lei dos impostos
+			aInfoItem	:= STWFindItem( STDGPBasket( "SL2" , "L2_PRODUTO" , nItemLine ) )
+			If FindFunction("STBLImpItem") .And. (Len(aInfoItem) >= 23)
+				aAlqLeiTr := STBLImpItem(aInfoItem[ITEM_POSIPI]  ,aInfoItem[ITEM_EX_NCM] ,aInfoItem[ITEM_CODISS], aInfoItem[ITEM_CODIGO]  )
+				
+				If Len(aAlqLeiTr) == 4 .OR. !(cMvFisAlCT == "3" .AND. cMvFisCTrb == "2")
+    			    //carrega as aliquotas
+                  aInfoItem[ITEM_TOTIMP] := aAlqLeiTr[1] 
+                  aInfoItem[ITEM_TOTFED] := aAlqLeiTr[2] 
+                  aInfoItem[ITEM_TOTEST] := aAlqLeiTr[3]
+                  aInfoItem[ITEM_TOTMUN] := aAlqLeiTr[4] 
+				ElseIf Len(aAlqLeiTr) == 8
+    				//carrega os valores
+    				aInfoItem[ITEM_TOTIMP] := aAlqLeiTr[5] 
+    				aInfoItem[ITEM_TOTFED] := aAlqLeiTr[6] 
+    				aInfoItem[ITEM_TOTEST] := aAlqLeiTr[7]
+    				aInfoItem[ITEM_TOTMUN] := aAlqLeiTr[8]    			
+    			EndIf	
+			EndIf
+		EndIF		
+		
+       If aInfoItem[ITEM_TOTIMP] > 0 // se tem algum indice de lei dos impostos carregado, faz os calculos
+          If Len(aAlqLeiTr) == 4 .OR. !(cMvFisAlCT == "3" .AND. cMvFisCTrb == "2")
+               nItTotal := STBTaxRet(nItemLine,"IT_TOTAL")
+               STDSPBasket( "SL2" , "L2_TOTIMP"             , STBNoRound((nItTotal * aInfoItem[ITEM_TOTIMP])/100)    , nItemLine    )
+                
+               //Lei dos impostos por Ente Tributario   
+               If lCpoImpEnt .AND. Len(aInfoItem) >=23 //garantir que o define ITEM_TOTFED exista
+                   STDSPBasket( "SL2" , "L2_TOTFED"         , STBNoRound((nItTotal * aInfoItem[ITEM_TOTFED])/100)    , nItemLine    )
+                   STDSPBasket( "SL2" , "L2_TOTEST"         , STBNoRound((nItTotal * aInfoItem[ITEM_TOTEST])/100)    , nItemLine    )
+                   STDSPBasket( "SL2" , "L2_TOTMUN"         , STBNoRound((nItTotal * aInfoItem[ITEM_TOTMUN])/100)    , nItemLine    )
+               EndIf             
+           ElseIf Len(aAlqLeiTr) == 8               
+               STDSPBasket( "SL2" , "L2_TOTIMP"			, aInfoItem[ITEM_TOTIMP], nItemLine  	)           		
+               //Lei dos impostos por Ente Tributario	
+               If lCpoImpEnt .AND. Len(aInfoItem) >=23 //garantir que o define ITEM_TOTFED exista
+                   STDSPBasket( "SL2" , "L2_TOTFED"		, aInfoItem[ITEM_TOTFED], nItemLine  	)
+                   STDSPBasket( "SL2" , "L2_TOTEST"		, aInfoItem[ITEM_TOTEST], nItemLine  	)
+                   STDSPBasket( "SL2" , "L2_TOTMUN"		, aInfoItem[ITEM_TOTMUN], nItemLine  	)
+               EndIf           
+           EndIf    
+       EndIf	
+	EndIf
+	
+	// Controle de impostos IVA
+	aTesImpInf  := TesImpInf( AllTrim(STBTaxRet(nItemLine,"IT_TES" )))
+	
+	/* Estrutura do aTesImpInf
+		[n][1]-> Codigo do Imposto
+		[n][2]-> Campo no SD1 ou SD2 onde e gravado o valor  imposto
+		[n][3]-> Se o valor do imposto incide na Nota
+		[n][4]-> Se o valor do imposto incide na Duplicata
+		[n][5]-> Se o valor do imposto deve ser Creditado
+		[n][6]-> Campo no SF1 ou SF2 onde e gravado o valor  imposto
+		[n][7]-> Campo no SD1 ou SD2 onde e gravada a base  do imposto
+		[n][8]-> Campo no SF1 ou SF2 onde e gravada a base  do imposto
+		[n][9]-> Aliquota do imposto
+	*/
+	
+	If	Len(aTesImpInf) > 0
+	
+		For nX  := 1 To Len(aTesImpInf)
+		
+			//Guarda posicao do imposto corrente
+			cIndImp := Substr("L2_"+Substr(aTesImpInf[nX][2],4,7),Len("L2_"+Substr(aTesImpInf[nX][2],4,7)),1)
+		
+			STDSPBasket( "SL2" , "L2_BASIMP"+cIndImp				, STBTaxRet( nItemLine,"IT_BASEIV"+	cIndImp	)	, nItemLine  	)
+			STDSPBasket( "SL2" , "L2_VALIMP"+cIndImp				, STBTaxRet( nItemLine,"IT_VALIV"+		cIndImp	)	, nItemLine  	)
+			STDSPBasket( "SL2" , "L2_ALQIMP"+cIndImp				, STBTaxRet( nItemLine,"IT_ALIQIV"+	cIndImp	)	, nItemLine  	)
+		
+		Next nX
+	
+	EndIf
+
+EndIf
+				
+Return lRet
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBDataBar
+Faz a leitura a interpretacao do codigo de barras
+GS1 Data Bar
+@param   Codigo Capturado pelo leitor
+@author  Varejo
+@version P11.8
+@since   08/10/2013
+@return  aReturn - Retorna codbar e data validade
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBDataBar(cCodDtaBar) 
+
+Local cSymbolId := ""	// Simbolo identificador do tipo de cod bar
+Local cAI		:= ""   // Application Identifiers
+Local aReturn	:= {}   // Retorno da funcao em 2 dimensoes
+Local cCodBar	:= ""   // Codigo de barras no padrao EAN 13
+Local dDtValid	:= ""   // Data de validade do produto
+
+
+DEFAULT cCodDtaBar := ""
+
+//Separa os simbolos do databar, verifique o documento 
+//Databar_GS1_General_Specifications_v13_Identificador_de_Simbologia.pdf (deve ser solicitado a GS1)
+cSymbolId  	:= Substr(cCodDtaBar,1,3) 
+cCodDtaBar 	:= Substr(cCodDtaBar,4,Len(cCodDtaBar)) 
+cCodBar 		:= cCodDtaBar
+
+If UPPER(cSymbolId) == "[E0" 	//GS1 DataBar
+
+	While Len(cCodDtaBar) > 0
+		cAI 	:= Substr(cCodDtaBar,1,2)
+
+		If cAI == "01" 				// Tradicional EAN 13
+			cCodBar		:= Substr(cCodDtaBar,4,13)
+			cCodDtaBar  := Substr(cCodDtaBar,17,Len(cCodDtaBar))// Remove o trecho capiturado
+			
+		ElseIf cAI == "17"			// Data de Validade YYMMDD
+			dDtValid	:=  STOD("20"+Substr(cCodDtaBar,3,6) )
+			cCodDtaBar  := Substr(cCodDtaBar,9,Len(cCodDtaBar))	// Remove o trecho capiturado
+		Else
+			//Para esse primeiro modelo nao foram desenvolvidos todos os codigos AIs
+			cCodDtaBar  := ""
+		EndIf
+	End
+Else
+	cCodBar 	:= cSymbolId + cCodDtaBar   // Caso nao encontre retorna o mesmo cod
+EndIf
+
+AAdd( aReturn, { cCodBar  }) // Tradicional EAN 13
+AAdd( aReturn, { dDtValid }) // Data de Validade
+
+Return(aReturn)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBSaleAct
+Funcao responsavel em verificar se uma venda esta em andamento ou nao
+@param   lActive
+@author  Varejo
+@version P11.8
+@since   08/10/2013
+@return  
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBSaleAct(lActive)
+Default lActive := .F.
+lSaleActive := lActive
+Return .T.
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBGetAct
+Funcao para retornar o valor da lSaleActive
+@param   
+@author  Varejo
+@version P11.8
+@since   08/10/2013
+@return  lSaleActive
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBGetAct()
+Return lSaleActive 
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBPegaIT
+Transforma o Numero Item Para 2 Bytes.
+@param   
+@author  Varejo
+@version P11.8
+@since   08/10/2013
+@return  lSaleActive
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBPegaIT(uItem)
+
+Local nX          := 0                         // Contador de For
+Local nY          := 0                         // Contador de For
+Local aTemp       := {}                        // Array temporario
+Local nTamSd2It   := TamSX3("D2_ITEM")[1] //Tamanho do campo D2_ITEM
+Local aItems := {} //Guarda o item para verificar o L2_ITEM
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Se o campo for caracter transformar em maiusculo por segurança³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If ValType(uItem) == "C"
+   uItem := Upper( Right(uItem, nTamSd2It) )
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Monta o Array Somente uma Vez³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If Len(aItems) == 0                
+      aTemp := {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
+      For nX := Asc("A") To Asc("Z")
+            AAdd(aTemp, Chr(nX))
+      Next
+      For nX := 1 To 99
+            AAdd(aItems, StrZero(nX,2,0))
+      Next
+
+      //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+      //³Tratamento para o MV_SOMAOLD³
+      //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+      If SuperGetMV("MV_SOMAOLD",NIL,.F.)
+            For nX := Asc("A") To Asc("Z")
+                  For nY := 1 To Len(aTemp)
+                        AAdd(aItems, Chr(nX)+aTemp[nY])
+                  Next
+            Next
+    Else
+            //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+            //³Tratamento para quando o MV_SOMAOLD for falso³
+            //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+            For nX := Asc("A") To Asc("Z")
+                  AAdd(aItems, "9" + chr(nX))
+            Next
+
+            For nX := Asc("A") To Asc("Z")
+                  For nY := 1 To Len(aTemp)
+                        AAdd(aItems, Chr(nX)+aTemp[nY])
+                  Next
+            Next
+    
+    EndIf
+EndIf
+If ValType(uItem) == "N"
+      uRet := aItems[uItem]
+ElseIf ValType(uItem) == "C"
+      uRet := AScan(aItems, uItem)
+EndIf
+
+Return(uRet)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBSumItem
+Soma o item registrado.
+@param   lItemFisc - Item Fiscal
+@param	  nItemLine - Numero do Item
+@author  Varejo
+@version P11.8
+@since   15/12/2014
+@return  nil
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBSumItem(lItemFisc, nItemLine)
+Local nItem := 0 //Numero do Contador
+Local cItem := "" //Codigo do Item
+
+Default lItemFisc 	:= .T.
+Default nItemLine := 0
+
+If lItemFisc
+	nItem :=  STDGPBasket("SL1","L1_TOTFISC")+1   
+	STDSPBasket("SL1","L1_TOTFISC", nItem)	
+	cItem := STBPegaIT(nItem) 	 
+	STDSPBasket("SL2", "L2_ITFISC",cItem, nItemLine)
+	
+Else
+	nItem :=  STDGPBasket("SL1","L1_TOTNFIS")+1
+	STDSPBasket("SL1","L1_TOTNFIS", nItem)	
+	cItem := STBPegaIT(nItem)  
+	STDSPBasket("SL2", "L2_ITNFISC", cItem, nItemLine)
+EndIf         		 
+
+Return
+
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} STBLImpItem
+Lei dos impostos para o cupom 
+@param   lItemFisc - Item Fiscal
+@author  Varejo
+@version P11.8
+@since   27/04/2015
+@return  nil
+@obs
+@sample
+/*/
+//-------------------------------------------------------------------
+Function STBLImpItem(cPOSIPI,cEX_NCM,cCODISS,cCODIGO)
+
+Local 			xB1ImpNcm		:= Nil								// variavel que controla o retorno da função AlqLei2741
+Local 			lAlqLei2741	:=  FindFunction("AlqLei2741")		// Funcao desenvolvida pelo fiscal para tratar a lei dos impostos 	
+Local 			aAlqLeiTr		:= {}								// array com valores da  aliquota retornado pela função fiscal (Lei transparência) 1-Aliq Total|2-Aliq Federal|3-Aliq Estadual|4-Aliq Municipal
+Local			lCpoTotImp		:= (SL2->(FieldPos("L2_TOTIMP")) > 0) .And. (SB1->(FieldPos("B1_IMPNCM")) > 0)
+Local         nIMPNCM 		:= 0
+Local			cB1CodISS		:= ""
+
+xB1ImpNcm := 0 
+
+// nova funcionalidade disponibilizada pelo Fiscal
+If lAlqLei2741 
+	xB1ImpNcm := 0 
+	xB1ImpNcm := AlqLei2741(cPOSIPI          ,cEX_NCM           ,cCODISS                      ,SA1->A1_EST, ;
+	                        SA1->A1_COD_MUN  ,cCODIGO           ,1 /*Ref Item prod Matxfis*/  ," "        , ;
+	                        /*cLoteCtl*/     ,/*cMvFisCTrb */   ,/*cMvFisAlCT*/               ,/*lMvFisFRas*/)	
+Else
+	
+	If lCpoTotImp    
+		nIMPNCM 	:= RetFldProd(SB1->B1_COD,"B1_IMPNCM")
+		xB1ImpNcm 	:= Iif(Empty(nIMPNCM ), SB1->B1_IMPNCM, nIMPNCM ) 
+	EndIf		
+					
+	If Findfunction("Lj7BuscaImp")
+		If xB1ImpNcm ==0 .AND. !Empty(SB1->B1_POSIPI)
+			cB1CodISS	:= RetFldProd(SB1->B1_COD,"B1_CODISS")
+			cB1CodISS 	:= Iif(Empty(cB1CodISS), SB1->B1_CODISS, cB1CodISS)
+			xB1ImpNcm	:= Lj7BuscaImp(SB1->B1_POSIPI,!Empty(cB1CodISS),.F.)
+		EndIf		
+	EndIF
+	
+EndIf
+
+If ValType(xB1ImpNcm) == "N"
+	aAlqLeiTr := {xB1ImpNcm,0,0,0}
+ElseIf Len(xB1ImpNcm) == 2
+	aAlqLeiTr := {xB1ImpNcm[1],0,0,0,xB1ImpNcm[2],0,0,0}
+Else	
+	aAlqLeiTr := aClone(xB1ImpNcm)
+EndIf
+
+Return aAlqLeiTr 
+
+

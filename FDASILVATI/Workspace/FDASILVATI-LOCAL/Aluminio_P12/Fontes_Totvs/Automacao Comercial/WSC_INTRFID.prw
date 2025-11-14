@@ -1,0 +1,969 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "APWEBSRV.CH"
+
+/* ===============================================================================
+WSDL Location    http://spon4221:89/INTRFID.apw?WSDL
+Gerado em        12/23/14 10:01:15
+Observações      Código-Fonte gerado por ADVPL WSDL Client 1.120703
+                 Alterações neste arquivo podem causar funcionamento incorreto
+                 e serão perdidas caso o código-fonte seja gerado novamente.
+=============================================================================== */
+
+User Function _GOXEWJL ; Return  // "dummy" function - Internal Use 
+
+/* -------------------------------------------------------------------------------
+WSDL Service WSINTRFID
+------------------------------------------------------------------------------- */
+
+WSCLIENT WSINTRFID
+
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD RESET
+	WSMETHOD CLONE
+	WSMETHOD CONSPROD
+	WSMETHOD CONTAGEM
+	WSMETHOD INVENTARIO
+	WSMETHOD NOTAENTRADA
+	WSMETHOD RETARMAZENS
+	WSMETHOD RETFILIAIS
+	WSMETHOD RETORNAPRODUTOS
+	WSMETHOD WSATIVO
+
+	WSDATA   _URL                      AS String
+	WSDATA   _HEADOUT                  AS Array of String
+	WSDATA   _COOKIES                  AS Array of String
+	WSDATA   cCFIL                     AS string
+	WSDATA   cCLOCALPROD               AS string
+	WSDATA   oWSAPARMPROD              AS INTRFID_WSPARMPROD
+	WSDATA   oWSCONSPRODRESULT         AS INTRFID_ARRAYOFWSRETPROD
+	WSDATA   cCCHAVE                   AS string
+	WSDATA   oWSAPARMCONTAG            AS INTRFID_WSPARMCONTAG
+	WSDATA   lCONTAGEMRESULT           AS boolean
+	WSDATA   oWSAPARMINVENT            AS INTRFID_WSPARMINVENT
+	WSDATA   lINVENTARIORESULT         AS boolean
+	WSDATA   oWSNOTAENTRADARESULT      AS INTRFID_ARRAYOFWSRETNE
+	WSDATA   oWSRETARMAZENSRESULT      AS INTRFID_ARRAYOFWSARMZ
+	WSDATA   oWSRETFILIAISRESULT       AS INTRFID_ARRAYOFWSFIL
+	WSDATA   cCTIPO                    AS string
+	WSDATA   oWSRETORNAPRODUTOSRESULT  AS INTRFID_ARRAYOFWSPROD
+	WSDATA   cCCONN                    AS string
+	WSDATA   lWSATIVORESULT            AS boolean
+
+	// Estruturas mantidas por compatibilidade - NÃO USAR
+	WSDATA   oWSWSPARMPROD             AS INTRFID_WSPARMPROD
+	WSDATA   oWSWSPARMCONTAG           AS INTRFID_WSPARMCONTAG
+	WSDATA   oWSWSPARMINVENT           AS INTRFID_WSPARMINVENT
+
+ENDWSCLIENT
+
+WSMETHOD NEW WSCLIENT WSINTRFID
+::Init()
+If !FindFunction("XMLCHILDEX")
+	UserException("O Código-Fonte Client atual requer os executáveis do Protheus Build [7.00.121227P-20130604] ou superior. Atualize o Protheus ou gere o Código-Fonte novamente utilizando o Build atual.")
+EndIf
+Return Self
+
+WSMETHOD INIT WSCLIENT WSINTRFID
+	::oWSAPARMPROD       := INTRFID_WSPARMPROD():New()
+	::oWSCONSPRODRESULT  := INTRFID_ARRAYOFWSRETPROD():New()
+	::oWSAPARMCONTAG     := INTRFID_WSPARMCONTAG():New()
+	::oWSAPARMINVENT     := INTRFID_WSPARMINVENT():New()
+	::oWSNOTAENTRADARESULT := INTRFID_ARRAYOFWSRETNE():New()
+	::oWSRETARMAZENSRESULT := INTRFID_ARRAYOFWSARMZ():New()
+	::oWSRETFILIAISRESULT := INTRFID_ARRAYOFWSFIL():New()
+	::oWSRETORNAPRODUTOSRESULT := INTRFID_ARRAYOFWSPROD():New()
+
+	// Estruturas mantidas por compatibilidade - NÃO USAR
+	::oWSWSPARMPROD      := ::oWSAPARMPROD
+	::oWSWSPARMCONTAG    := ::oWSAPARMCONTAG
+	::oWSWSPARMINVENT    := ::oWSAPARMINVENT
+Return
+
+WSMETHOD RESET WSCLIENT WSINTRFID
+	::cCFIL              := NIL 
+	::cCLOCALPROD        := NIL 
+	::oWSAPARMPROD       := NIL 
+	::oWSCONSPRODRESULT  := NIL 
+	::cCCHAVE            := NIL 
+	::oWSAPARMCONTAG     := NIL 
+	::lCONTAGEMRESULT    := NIL 
+	::oWSAPARMINVENT     := NIL 
+	::lINVENTARIORESULT  := NIL 
+	::oWSNOTAENTRADARESULT := NIL 
+	::oWSRETARMAZENSRESULT := NIL 
+	::oWSRETFILIAISRESULT := NIL 
+	::cCTIPO             := NIL 
+	::oWSRETORNAPRODUTOSRESULT := NIL 
+	::cCCONN             := NIL 
+	::lWSATIVORESULT     := NIL 
+
+	// Estruturas mantidas por compatibilidade - NÃO USAR
+	::oWSWSPARMPROD      := NIL
+	::oWSWSPARMCONTAG    := NIL
+	::oWSWSPARMINVENT    := NIL
+	::Init()
+Return
+
+WSMETHOD CLONE WSCLIENT WSINTRFID
+Local oClone := WSINTRFID():New()
+	oClone:_URL          := ::_URL 
+	oClone:cCFIL         := ::cCFIL
+	oClone:cCLOCALPROD   := ::cCLOCALPROD
+	oClone:oWSAPARMPROD  :=  IIF(::oWSAPARMPROD = NIL , NIL ,::oWSAPARMPROD:Clone() )
+	oClone:oWSCONSPRODRESULT :=  IIF(::oWSCONSPRODRESULT = NIL , NIL ,::oWSCONSPRODRESULT:Clone() )
+	oClone:cCCHAVE       := ::cCCHAVE
+	oClone:oWSAPARMCONTAG :=  IIF(::oWSAPARMCONTAG = NIL , NIL ,::oWSAPARMCONTAG:Clone() )
+	oClone:lCONTAGEMRESULT := ::lCONTAGEMRESULT
+	oClone:oWSAPARMINVENT :=  IIF(::oWSAPARMINVENT = NIL , NIL ,::oWSAPARMINVENT:Clone() )
+	oClone:lINVENTARIORESULT := ::lINVENTARIORESULT
+	oClone:oWSNOTAENTRADARESULT :=  IIF(::oWSNOTAENTRADARESULT = NIL , NIL ,::oWSNOTAENTRADARESULT:Clone() )
+	oClone:oWSRETARMAZENSRESULT :=  IIF(::oWSRETARMAZENSRESULT = NIL , NIL ,::oWSRETARMAZENSRESULT:Clone() )
+	oClone:oWSRETFILIAISRESULT :=  IIF(::oWSRETFILIAISRESULT = NIL , NIL ,::oWSRETFILIAISRESULT:Clone() )
+	oClone:cCTIPO        := ::cCTIPO
+	oClone:oWSRETORNAPRODUTOSRESULT :=  IIF(::oWSRETORNAPRODUTOSRESULT = NIL , NIL ,::oWSRETORNAPRODUTOSRESULT:Clone() )
+	oClone:cCCONN        := ::cCCONN
+	oClone:lWSATIVORESULT := ::lWSATIVORESULT
+
+	// Estruturas mantidas por compatibilidade - NÃO USAR
+	oClone:oWSWSPARMPROD := oClone:oWSAPARMPROD
+	oClone:oWSWSPARMCONTAG := oClone:oWSAPARMCONTAG
+	oClone:oWSWSPARMINVENT := oClone:oWSAPARMINVENT
+Return oClone
+
+// WSDL Method CONSPROD of Service WSINTRFID
+
+WSMETHOD CONSPROD WSSEND cCFIL,cCLOCALPROD,oWSAPARMPROD WSRECEIVE oWSCONSPRODRESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<CONSPROD xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CFIL", ::cCFIL, cCFIL , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("CLOCALPROD", ::cCLOCALPROD, cCLOCALPROD , "string", .F. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("APARMPROD", ::oWSAPARMPROD, oWSAPARMPROD , "WSPARMPROD", .T. , .F., 0 , NIL, .F.) 
+cSoap += "</CONSPROD>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/CONSPROD",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::oWSCONSPRODRESULT:SoapRecv( WSAdvValue( oXmlRet,"_CONSPRODRESPONSE:_CONSPRODRESULT","ARRAYOFWSRETPROD",NIL,NIL,NIL,NIL,NIL,NIL) )
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+// WSDL Method CONTAGEM of Service WSINTRFID
+
+WSMETHOD CONTAGEM WSSEND cCFIL,cCCHAVE,oWSAPARMCONTAG WSRECEIVE lCONTAGEMRESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<CONTAGEM xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CFIL", ::cCFIL, cCFIL , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("CCHAVE", ::cCCHAVE, cCCHAVE , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("APARMCONTAG", ::oWSAPARMCONTAG, oWSAPARMCONTAG , "WSPARMCONTAG", .T. , .F., 0 , NIL, .F.) 
+cSoap += "</CONTAGEM>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/CONTAGEM",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::lCONTAGEMRESULT    :=  WSAdvValue( oXmlRet,"_CONTAGEMRESPONSE:_CONTAGEMRESULT:TEXT","boolean",NIL,NIL,NIL,NIL,NIL,NIL) 
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+// WSDL Method INVENTARIO of Service WSINTRFID
+
+WSMETHOD INVENTARIO WSSEND cCFIL,cCLOCALPROD,oWSAPARMINVENT WSRECEIVE lINVENTARIORESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<INVENTARIO xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CFIL", ::cCFIL, cCFIL , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("CLOCALPROD", ::cCLOCALPROD, cCLOCALPROD , "string", .F. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("APARMINVENT", ::oWSAPARMINVENT, oWSAPARMINVENT , "WSPARMINVENT", .T. , .F., 0 , NIL, .F.) 
+cSoap += "</INVENTARIO>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/INVENTARIO",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::lINVENTARIORESULT  :=  WSAdvValue( oXmlRet,"_INVENTARIORESPONSE:_INVENTARIORESULT:TEXT","boolean",NIL,NIL,NIL,NIL,NIL,NIL) 
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+// WSDL Method NOTAENTRADA of Service WSINTRFID
+
+WSMETHOD NOTAENTRADA WSSEND cCFIL,cCCHAVE WSRECEIVE oWSNOTAENTRADARESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<NOTAENTRADA xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CFIL", ::cCFIL, cCFIL , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("CCHAVE", ::cCCHAVE, cCCHAVE , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += "</NOTAENTRADA>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/NOTAENTRADA",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::oWSNOTAENTRADARESULT:SoapRecv( WSAdvValue( oXmlRet,"_NOTAENTRADARESPONSE:_NOTAENTRADARESULT","ARRAYOFWSRETNE",NIL,NIL,NIL,NIL,NIL,NIL) )
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+// WSDL Method RETARMAZENS of Service WSINTRFID
+
+WSMETHOD RETARMAZENS WSSEND cCFIL WSRECEIVE oWSRETARMAZENSRESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<RETARMAZENS xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CFIL", ::cCFIL, cCFIL , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += "</RETARMAZENS>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/RETARMAZENS",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::oWSRETARMAZENSRESULT:SoapRecv( WSAdvValue( oXmlRet,"_RETARMAZENSRESPONSE:_RETARMAZENSRESULT","ARRAYOFWSARMZ",NIL,NIL,NIL,NIL,NIL,NIL) )
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+// WSDL Method RETFILIAIS of Service WSINTRFID
+
+WSMETHOD RETFILIAIS WSSEND cCFIL WSRECEIVE oWSRETFILIAISRESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<RETFILIAIS xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CFIL", ::cCFIL, cCFIL , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += "</RETFILIAIS>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/RETFILIAIS",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::oWSRETFILIAISRESULT:SoapRecv( WSAdvValue( oXmlRet,"_RETFILIAISRESPONSE:_RETFILIAISRESULT","ARRAYOFWSFIL",NIL,NIL,NIL,NIL,NIL,NIL) )
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+// WSDL Method RETORNAPRODUTOS of Service WSINTRFID
+
+WSMETHOD RETORNAPRODUTOS WSSEND cCFIL,cCTIPO,cCCHAVE WSRECEIVE oWSRETORNAPRODUTOSRESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<RETORNAPRODUTOS xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CFIL", ::cCFIL, cCFIL , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("CTIPO", ::cCTIPO, cCTIPO , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += WSSoapValue("CCHAVE", ::cCCHAVE, cCCHAVE , "string", .T. , .F., 0 , NIL, .F.) 
+cSoap += "</RETORNAPRODUTOS>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/RETORNAPRODUTOS",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::oWSRETORNAPRODUTOSRESULT:SoapRecv( WSAdvValue( oXmlRet,"_RETORNAPRODUTOSRESPONSE:_RETORNAPRODUTOSRESULT","ARRAYOFWSPROD",NIL,NIL,NIL,NIL,NIL,NIL) )
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+// WSDL Method WSATIVO of Service WSINTRFID
+
+WSMETHOD WSATIVO WSSEND cCCONN WSRECEIVE lWSATIVORESULT WSCLIENT WSINTRFID
+Local cSoap := "" , oXmlRet
+
+BEGIN WSMETHOD
+
+cSoap += '<WSATIVO xmlns="http://spon4221:89/">'
+cSoap += WSSoapValue("CCONN", ::cCCONN, cCCONN , "string", .F. , .F., 0 , NIL, .F.) 
+cSoap += "</WSATIVO>"
+
+oXmlRet := SvcSoapCall(	Self,cSoap,; 
+	"http://spon4221:89/WSATIVO",; 
+	"DOCUMENT","http://spon4221:89/",,"1.031217",; 
+	"http://spon4221:89/INTRFID.apw")
+
+::Init()
+::lWSATIVORESULT     :=  WSAdvValue( oXmlRet,"_WSATIVORESPONSE:_WSATIVORESULT:TEXT","boolean",NIL,NIL,NIL,NIL,NIL,NIL) 
+
+END WSMETHOD
+
+oXmlRet := NIL
+Return .T.
+
+
+// WSDL Data Structure WSPARMPROD
+
+WSSTRUCT INTRFID_WSPARMPROD
+	WSDATA   oWSVERARRAY               AS INTRFID_ARRAYOFWSPRODPARM
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSPARMPROD
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSPARMPROD
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSPARMPROD
+	Local oClone := INTRFID_WSPARMPROD():NEW()
+	oClone:oWSVERARRAY          := IIF(::oWSVERARRAY = NIL , NIL , ::oWSVERARRAY:Clone() )
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_WSPARMPROD
+	Local cSoap := ""
+	cSoap += WSSoapValue("VERARRAY", ::oWSVERARRAY, ::oWSVERARRAY , "ARRAYOFWSPRODPARM", .T. , .F., 0 , NIL, .F.) 
+Return cSoap
+
+// WSDL Data Structure ARRAYOFWSRETPROD
+
+WSSTRUCT INTRFID_ARRAYOFWSRETPROD
+	WSDATA   oWSWSRETPROD              AS INTRFID_WSRETPROD OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSRETPROD
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSRETPROD
+	::oWSWSRETPROD         := {} // Array Of  INTRFID_WSRETPROD():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSRETPROD
+	Local oClone := INTRFID_ARRAYOFWSRETPROD():NEW()
+	oClone:oWSWSRETPROD := NIL
+	If ::oWSWSRETPROD <> NIL 
+		oClone:oWSWSRETPROD := {}
+		aEval( ::oWSWSRETPROD , { |x| aadd( oClone:oWSWSRETPROD , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_ARRAYOFWSRETPROD
+	Local nRElem1, oNodes1, nTElem1
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	oNodes1 :=  WSAdvValue( oResponse,"_WSRETPROD","WSRETPROD",{},NIL,.T.,"O",NIL,NIL) 
+	nTElem1 := len(oNodes1)
+	For nRElem1 := 1 to nTElem1 
+		If !WSIsNilNode( oNodes1[nRElem1] )
+			aadd(::oWSWSRETPROD , INTRFID_WSRETPROD():New() )
+			::oWSWSRETPROD[len(::oWSWSRETPROD)]:SoapRecv(oNodes1[nRElem1])
+		Endif
+	Next
+Return
+
+// WSDL Data Structure WSPARMCONTAG
+
+WSSTRUCT INTRFID_WSPARMCONTAG
+	WSDATA   oWSVERARRAY               AS INTRFID_ARRAYOFWSCONTAGPARM
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSPARMCONTAG
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSPARMCONTAG
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSPARMCONTAG
+	Local oClone := INTRFID_WSPARMCONTAG():NEW()
+	oClone:oWSVERARRAY          := IIF(::oWSVERARRAY = NIL , NIL , ::oWSVERARRAY:Clone() )
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_WSPARMCONTAG
+	Local cSoap := ""
+	cSoap += WSSoapValue("VERARRAY", ::oWSVERARRAY, ::oWSVERARRAY , "ARRAYOFWSCONTAGPARM", .T. , .F., 0 , NIL, .F.) 
+Return cSoap
+
+// WSDL Data Structure WSPARMINVENT
+
+WSSTRUCT INTRFID_WSPARMINVENT
+	WSDATA   oWSVERARRAY               AS INTRFID_ARRAYOFWSIVENTPARM
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSPARMINVENT
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSPARMINVENT
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSPARMINVENT
+	Local oClone := INTRFID_WSPARMINVENT():NEW()
+	oClone:oWSVERARRAY          := IIF(::oWSVERARRAY = NIL , NIL , ::oWSVERARRAY:Clone() )
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_WSPARMINVENT
+	Local cSoap := ""
+	cSoap += WSSoapValue("VERARRAY", ::oWSVERARRAY, ::oWSVERARRAY , "ARRAYOFWSIVENTPARM", .T. , .F., 0 , NIL, .F.) 
+Return cSoap
+
+// WSDL Data Structure ARRAYOFWSRETNE
+
+WSSTRUCT INTRFID_ARRAYOFWSRETNE
+	WSDATA   oWSWSRETNE                AS INTRFID_WSRETNE OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSRETNE
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSRETNE
+	::oWSWSRETNE           := {} // Array Of  INTRFID_WSRETNE():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSRETNE
+	Local oClone := INTRFID_ARRAYOFWSRETNE():NEW()
+	oClone:oWSWSRETNE := NIL
+	If ::oWSWSRETNE <> NIL 
+		oClone:oWSWSRETNE := {}
+		aEval( ::oWSWSRETNE , { |x| aadd( oClone:oWSWSRETNE , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_ARRAYOFWSRETNE
+	Local nRElem1, oNodes1, nTElem1
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	oNodes1 :=  WSAdvValue( oResponse,"_WSRETNE","WSRETNE",{},NIL,.T.,"O",NIL,NIL) 
+	nTElem1 := len(oNodes1)
+	For nRElem1 := 1 to nTElem1 
+		If !WSIsNilNode( oNodes1[nRElem1] )
+			aadd(::oWSWSRETNE , INTRFID_WSRETNE():New() )
+			::oWSWSRETNE[len(::oWSWSRETNE)]:SoapRecv(oNodes1[nRElem1])
+		Endif
+	Next
+Return
+
+// WSDL Data Structure ARRAYOFWSARMZ
+
+WSSTRUCT INTRFID_ARRAYOFWSARMZ
+	WSDATA   oWSWSARMZ                 AS INTRFID_WSARMZ OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSARMZ
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSARMZ
+	::oWSWSARMZ            := {} // Array Of  INTRFID_WSARMZ():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSARMZ
+	Local oClone := INTRFID_ARRAYOFWSARMZ():NEW()
+	oClone:oWSWSARMZ := NIL
+	If ::oWSWSARMZ <> NIL 
+		oClone:oWSWSARMZ := {}
+		aEval( ::oWSWSARMZ , { |x| aadd( oClone:oWSWSARMZ , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_ARRAYOFWSARMZ
+	Local nRElem1, oNodes1, nTElem1
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	oNodes1 :=  WSAdvValue( oResponse,"_WSARMZ","WSARMZ",{},NIL,.T.,"O",NIL,NIL) 
+	nTElem1 := len(oNodes1)
+	For nRElem1 := 1 to nTElem1 
+		If !WSIsNilNode( oNodes1[nRElem1] )
+			aadd(::oWSWSARMZ , INTRFID_WSARMZ():New() )
+			::oWSWSARMZ[len(::oWSWSARMZ)]:SoapRecv(oNodes1[nRElem1])
+		Endif
+	Next
+Return
+
+// WSDL Data Structure ARRAYOFWSFIL
+
+WSSTRUCT INTRFID_ARRAYOFWSFIL
+	WSDATA   oWSWSFIL                  AS INTRFID_WSFIL OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSFIL
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSFIL
+	::oWSWSFIL             := {} // Array Of  INTRFID_WSFIL():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSFIL
+	Local oClone := INTRFID_ARRAYOFWSFIL():NEW()
+	oClone:oWSWSFIL := NIL
+	If ::oWSWSFIL <> NIL 
+		oClone:oWSWSFIL := {}
+		aEval( ::oWSWSFIL , { |x| aadd( oClone:oWSWSFIL , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_ARRAYOFWSFIL
+	Local nRElem1, oNodes1, nTElem1
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	oNodes1 :=  WSAdvValue( oResponse,"_WSFIL","WSFIL",{},NIL,.T.,"O",NIL,NIL) 
+	nTElem1 := len(oNodes1)
+	For nRElem1 := 1 to nTElem1 
+		If !WSIsNilNode( oNodes1[nRElem1] )
+			aadd(::oWSWSFIL , INTRFID_WSFIL():New() )
+			::oWSWSFIL[len(::oWSWSFIL)]:SoapRecv(oNodes1[nRElem1])
+		Endif
+	Next
+Return
+
+// WSDL Data Structure ARRAYOFWSPROD
+
+WSSTRUCT INTRFID_ARRAYOFWSPROD
+	WSDATA   oWSWSPROD                 AS INTRFID_WSPROD OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSPROD
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSPROD
+	::oWSWSPROD            := {} // Array Of  INTRFID_WSPROD():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSPROD
+	Local oClone := INTRFID_ARRAYOFWSPROD():NEW()
+	oClone:oWSWSPROD := NIL
+	If ::oWSWSPROD <> NIL 
+		oClone:oWSWSPROD := {}
+		aEval( ::oWSWSPROD , { |x| aadd( oClone:oWSWSPROD , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_ARRAYOFWSPROD
+	Local nRElem1, oNodes1, nTElem1
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	oNodes1 :=  WSAdvValue( oResponse,"_WSPROD","WSPROD",{},NIL,.T.,"O",NIL,NIL) 
+	nTElem1 := len(oNodes1)
+	For nRElem1 := 1 to nTElem1 
+		If !WSIsNilNode( oNodes1[nRElem1] )
+			aadd(::oWSWSPROD , INTRFID_WSPROD():New() )
+			::oWSWSPROD[len(::oWSWSPROD)]:SoapRecv(oNodes1[nRElem1])
+		Endif
+	Next
+Return
+
+// WSDL Data Structure ARRAYOFWSPRODPARM
+
+WSSTRUCT INTRFID_ARRAYOFWSPRODPARM
+	WSDATA   oWSWSPRODPARM             AS INTRFID_WSPRODPARM OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSPRODPARM
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSPRODPARM
+	::oWSWSPRODPARM        := {} // Array Of  INTRFID_WSPRODPARM():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSPRODPARM
+	Local oClone := INTRFID_ARRAYOFWSPRODPARM():NEW()
+	oClone:oWSWSPRODPARM := NIL
+	If ::oWSWSPRODPARM <> NIL 
+		oClone:oWSWSPRODPARM := {}
+		aEval( ::oWSWSPRODPARM , { |x| aadd( oClone:oWSWSPRODPARM , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_ARRAYOFWSPRODPARM
+	Local cSoap := ""
+	aEval( ::oWSWSPRODPARM , {|x| cSoap := cSoap  +  WSSoapValue("WSPRODPARM", x , x , "WSPRODPARM", .F. , .F., 0 , NIL, .F.)  } ) 
+Return cSoap
+
+// WSDL Data Structure WSRETPROD
+
+WSSTRUCT INTRFID_WSRETPROD
+	WSDATA   cCCODPROD                 AS string
+	WSDATA   nNCUSTOREPO               AS float
+	WSDATA   nNETQATUAL                AS float
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSRETPROD
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSRETPROD
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSRETPROD
+	Local oClone := INTRFID_WSRETPROD():NEW()
+	oClone:cCCODPROD            := ::cCCODPROD
+	oClone:nNCUSTOREPO          := ::nNCUSTOREPO
+	oClone:nNETQATUAL           := ::nNETQATUAL
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_WSRETPROD
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	::cCCODPROD          :=  WSAdvValue( oResponse,"_CCODPROD","string",NIL,"Property cCCODPROD as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+	::nNCUSTOREPO        :=  WSAdvValue( oResponse,"_NCUSTOREPO","float",NIL,"Property nNCUSTOREPO as s:float on SOAP Response not found.",NIL,"N",NIL,NIL) 
+	::nNETQATUAL         :=  WSAdvValue( oResponse,"_NETQATUAL","float",NIL,"Property nNETQATUAL as s:float on SOAP Response not found.",NIL,"N",NIL,NIL) 
+Return
+
+// WSDL Data Structure ARRAYOFWSCONTAGPARM
+
+WSSTRUCT INTRFID_ARRAYOFWSCONTAGPARM
+	WSDATA   oWSWSCONTAGPARM           AS INTRFID_WSCONTAGPARM OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSCONTAGPARM
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSCONTAGPARM
+	::oWSWSCONTAGPARM      := {} // Array Of  INTRFID_WSCONTAGPARM():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSCONTAGPARM
+	Local oClone := INTRFID_ARRAYOFWSCONTAGPARM():NEW()
+	oClone:oWSWSCONTAGPARM := NIL
+	If ::oWSWSCONTAGPARM <> NIL 
+		oClone:oWSWSCONTAGPARM := {}
+		aEval( ::oWSWSCONTAGPARM , { |x| aadd( oClone:oWSWSCONTAGPARM , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_ARRAYOFWSCONTAGPARM
+	Local cSoap := ""
+	aEval( ::oWSWSCONTAGPARM , {|x| cSoap := cSoap  +  WSSoapValue("WSCONTAGPARM", x , x , "WSCONTAGPARM", .F. , .F., 0 , NIL, .F.)  } ) 
+Return cSoap
+
+// WSDL Data Structure ARRAYOFWSIVENTPARM
+
+WSSTRUCT INTRFID_ARRAYOFWSIVENTPARM
+	WSDATA   oWSWSIVENTPARM            AS INTRFID_WSIVENTPARM OPTIONAL
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_ARRAYOFWSIVENTPARM
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_ARRAYOFWSIVENTPARM
+	::oWSWSIVENTPARM       := {} // Array Of  INTRFID_WSIVENTPARM():New()
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_ARRAYOFWSIVENTPARM
+	Local oClone := INTRFID_ARRAYOFWSIVENTPARM():NEW()
+	oClone:oWSWSIVENTPARM := NIL
+	If ::oWSWSIVENTPARM <> NIL 
+		oClone:oWSWSIVENTPARM := {}
+		aEval( ::oWSWSIVENTPARM , { |x| aadd( oClone:oWSWSIVENTPARM , x:Clone() ) } )
+	Endif 
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_ARRAYOFWSIVENTPARM
+	Local cSoap := ""
+	aEval( ::oWSWSIVENTPARM , {|x| cSoap := cSoap  +  WSSoapValue("WSIVENTPARM", x , x , "WSIVENTPARM", .F. , .F., 0 , NIL, .F.)  } ) 
+Return cSoap
+
+// WSDL Data Structure WSRETNE
+
+WSSTRUCT INTRFID_WSRETNE
+	WSDATA   cCODIGO                   AS string
+	WSDATA   cNUMEROITEM               AS string
+	WSDATA   nQUANTIDADE               AS float
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSRETNE
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSRETNE
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSRETNE
+	Local oClone := INTRFID_WSRETNE():NEW()
+	oClone:cCODIGO              := ::cCODIGO
+	oClone:cNUMEROITEM          := ::cNUMEROITEM
+	oClone:nQUANTIDADE          := ::nQUANTIDADE
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_WSRETNE
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	::cCODIGO            :=  WSAdvValue( oResponse,"_CODIGO","string",NIL,"Property cCODIGO as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+	::cNUMEROITEM        :=  WSAdvValue( oResponse,"_NUMEROITEM","string",NIL,"Property cNUMEROITEM as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+	::nQUANTIDADE        :=  WSAdvValue( oResponse,"_QUANTIDADE","float",NIL,"Property nQUANTIDADE as s:float on SOAP Response not found.",NIL,"N",NIL,NIL) 
+Return
+
+// WSDL Data Structure WSARMZ
+
+WSSTRUCT INTRFID_WSARMZ
+	WSDATA   cCODIGO                   AS string
+	WSDATA   cDESCRICAO                AS string
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSARMZ
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSARMZ
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSARMZ
+	Local oClone := INTRFID_WSARMZ():NEW()
+	oClone:cCODIGO              := ::cCODIGO
+	oClone:cDESCRICAO           := ::cDESCRICAO
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_WSARMZ
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	::cCODIGO            :=  WSAdvValue( oResponse,"_CODIGO","string",NIL,"Property cCODIGO as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+	::cDESCRICAO         :=  WSAdvValue( oResponse,"_DESCRICAO","string",NIL,"Property cDESCRICAO as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+Return
+
+// WSDL Data Structure WSFIL
+
+WSSTRUCT INTRFID_WSFIL
+	WSDATA   cCIDADE                   AS string
+	WSDATA   cCODIGO                   AS string
+	WSDATA   cFILIAL                   AS string
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSFIL
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSFIL
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSFIL
+	Local oClone := INTRFID_WSFIL():NEW()
+	oClone:cCIDADE              := ::cCIDADE
+	oClone:cCODIGO              := ::cCODIGO
+	oClone:cFILIAL              := ::cFILIAL
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_WSFIL
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	::cCIDADE            :=  WSAdvValue( oResponse,"_CIDADE","string",NIL,"Property cCIDADE as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+	::cCODIGO            :=  WSAdvValue( oResponse,"_CODIGO","string",NIL,"Property cCODIGO as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+	::cFILIAL            :=  WSAdvValue( oResponse,"_FILIAL","string",NIL,"Property cFILIAL as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+Return
+
+// WSDL Data Structure WSPROD
+
+WSSTRUCT INTRFID_WSPROD
+	WSDATA   cCODIGO                   AS string
+	WSDATA   nQUANTIDADE               AS float
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPRECV
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSPROD
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSPROD
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSPROD
+	Local oClone := INTRFID_WSPROD():NEW()
+	oClone:cCODIGO              := ::cCODIGO
+	oClone:nQUANTIDADE          := ::nQUANTIDADE
+Return oClone
+
+WSMETHOD SOAPRECV WSSEND oResponse WSCLIENT INTRFID_WSPROD
+	::Init()
+	If oResponse = NIL ; Return ; Endif 
+	::cCODIGO            :=  WSAdvValue( oResponse,"_CODIGO","string",NIL,"Property cCODIGO as s:string on SOAP Response not found.",NIL,"S",NIL,NIL) 
+	::nQUANTIDADE        :=  WSAdvValue( oResponse,"_QUANTIDADE","float",NIL,"Property nQUANTIDADE as s:float on SOAP Response not found.",NIL,"N",NIL,NIL) 
+Return
+
+// WSDL Data Structure WSPRODPARM
+
+WSSTRUCT INTRFID_WSPRODPARM
+	WSDATA   cCODIGO                   AS string
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSPRODPARM
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSPRODPARM
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSPRODPARM
+	Local oClone := INTRFID_WSPRODPARM():NEW()
+	oClone:cCODIGO              := ::cCODIGO
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_WSPRODPARM
+	Local cSoap := ""
+	cSoap += WSSoapValue("CODIGO", ::cCODIGO, ::cCODIGO , "string", .T. , .F., 0 , NIL, .F.) 
+Return cSoap
+
+// WSDL Data Structure WSCONTAGPARM
+
+WSSTRUCT INTRFID_WSCONTAGPARM
+	WSDATA   cCODIGO                   AS string
+	WSDATA   nQUANTIDADE               AS float
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSCONTAGPARM
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSCONTAGPARM
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSCONTAGPARM
+	Local oClone := INTRFID_WSCONTAGPARM():NEW()
+	oClone:cCODIGO              := ::cCODIGO
+	oClone:nQUANTIDADE          := ::nQUANTIDADE
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_WSCONTAGPARM
+	Local cSoap := ""
+	cSoap += WSSoapValue("CODIGO", ::cCODIGO, ::cCODIGO , "string", .T. , .F., 0 , NIL, .F.) 
+	cSoap += WSSoapValue("QUANTIDADE", ::nQUANTIDADE, ::nQUANTIDADE , "float", .T. , .F., 0 , NIL, .F.) 
+Return cSoap
+
+// WSDL Data Structure WSIVENTPARM
+
+WSSTRUCT INTRFID_WSIVENTPARM
+	WSDATA   cCODIGO                   AS string
+	WSDATA   nQUANTIDADE               AS float
+	WSMETHOD NEW
+	WSMETHOD INIT
+	WSMETHOD CLONE
+	WSMETHOD SOAPSEND
+ENDWSSTRUCT
+
+WSMETHOD NEW WSCLIENT INTRFID_WSIVENTPARM
+	::Init()
+Return Self
+
+WSMETHOD INIT WSCLIENT INTRFID_WSIVENTPARM
+Return
+
+WSMETHOD CLONE WSCLIENT INTRFID_WSIVENTPARM
+	Local oClone := INTRFID_WSIVENTPARM():NEW()
+	oClone:cCODIGO              := ::cCODIGO
+	oClone:nQUANTIDADE          := ::nQUANTIDADE
+Return oClone
+
+WSMETHOD SOAPSEND WSCLIENT INTRFID_WSIVENTPARM
+	Local cSoap := ""
+	cSoap += WSSoapValue("CODIGO", ::cCODIGO, ::cCODIGO , "string", .T. , .F., 0 , NIL, .F.) 
+	cSoap += WSSoapValue("QUANTIDADE", ::nQUANTIDADE, ::nQUANTIDADE , "float", .T. , .F., 0 , NIL, .F.) 
+Return cSoap
+
+

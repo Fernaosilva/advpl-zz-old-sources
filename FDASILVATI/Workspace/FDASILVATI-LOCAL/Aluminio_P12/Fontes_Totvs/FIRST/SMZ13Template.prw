@@ -1,0 +1,55 @@
+#Include 'Protheus.ch'
+
+Function SmZ13Template()
+
+If SmCanTemplate("Z13")
+	SmArrTemplate("Z13", template())
+EndIf
+
+Return
+
+Static Function template()
+Local aRet := { ;
+	{"Z13_CODIGO", "Z13_DESCRI"};
+,	{"001", "OPERADORA"};
+}
+
+aAdd(aRet,{"002","GETNET"})
+aAdd(aRet,{"003","BIN"})
+aAdd(aRet,{"004","BANCO DO ESTADO DO RIO GRANDE DO SUL S.A."})
+aAdd(aRet,{"005","BIGCARD ADM. DE CONVENIOS E SERV."})
+aAdd(aRet,{"006","STONE PAGAMENTOS S.A."})
+aAdd(aRet,{"007","REDECARD S/A"})
+aAdd(aRet,{"008","BRASIL CARD ADMINISTRADORA DE CARTÃO"})
+aAdd(aRet,{"009","CIELO S.A."})
+aAdd(aRet,{"010","LOJAS RIACHUELO S.A."})
+aAdd(aRet,{"011","BANCO BRADESCO CARTOES S.A"})
+aAdd(aRet,{"012","CABAL BRASIL LTDA"})
+aAdd(aRet,{"013","ELAVON BRASIL SOLUCOES PAGTO SA"})
+aAdd(aRet,{"014","FUNCIONAL CARD LTDA"})
+aAdd(aRet,{"015","HIPERCARD BCO MULTIP S A"})
+aAdd(aRet,{"016","POLICARD SYSTEMS E SERVIÇOS LTDA"})
+aAdd(aRet,{"017","ADM DE CARTÕES SICREDI LTDA"})
+aAdd(aRet,{"018","BANCO BANKPAR S/A"})
+aAdd(aRet,{"019","BANCO SANTANDER (BRASIL) S.A."})
+aAdd(aRet,{"020","BANCO TRIANGULO S.A."})
+aAdd(aRet,{"021","BANESTES S/A - BANCO DO ESTADO DO E"})
+aAdd(aRet,{"022","BIGGOLD CARTAO CREDITO MULT. EMPR."})
+aAdd(aRet,{"023","BRASILCARD ADMINISTRADORA CARTOES"})
+aAdd(aRet,{"024","CIA BRASILEIRA SOLUCOES E SERVICOS"})
+aAdd(aRet,{"025","CREDPAR"})
+aAdd(aRet,{"026","CREDPAR PROM DE NEG DE CREDITO LTDA"})
+aAdd(aRet,{"027","ECX CARD ADMINISTRADORA E PROCESSAD"})
+aAdd(aRet,{"028","EMPORIO CARD LTDA"})
+aAdd(aRet,{"029","EMPRESA BRAS TEC ADM CONV HOM LTDA"})
+aAdd(aRet,{"030","FORTBRASIL ADM DE CARTOES DE CRED"})
+aAdd(aRet,{"031","GOIASCARD"})
+aAdd(aRet,{"032","JETPAR"})
+aAdd(aRet,{"033","NACIONAL S/A ADMINISTRADORA DE CART"})
+aAdd(aRet,{"034","PROVAR NEGOCIOS DE VAREJO LTDA"})
+aAdd(aRet,{"035","SODEXO PASS DO BRASIL SERV E COM SA"})
+aAdd(aRet,{"036","TECNOLOGIA BANCARIA S/A"})
+aAdd(aRet,{"037","TICKET SERVICOS S.A."})
+aAdd(aRet,{"038","TRIVALE ADMINISTRACAO LTDA"})
+
+Return aRet

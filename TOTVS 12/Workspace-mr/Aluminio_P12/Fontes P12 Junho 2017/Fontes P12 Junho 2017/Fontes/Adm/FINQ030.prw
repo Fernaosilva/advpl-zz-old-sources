@@ -1,0 +1,30 @@
+#include "protheus.ch"
+#include "quicksearch.ch"
+#include "finq030.ch"
+
+QSSTRUCT FINQ030 DESCRIPTION STR0001 MODULE 6		//"Saldos bancarios"
+
+QSMETHOD INIT QSSTRUCT FINQ030
+
+	//Relacionamento das tabelas	
+	QSTABLE "SA6" JOIN "SE8" // baseado no SX9
+	
+	// campos do SX3 e indices do SIX		
+	QSPARENTFIELD "E8_BANCO","E8_AGENCIA","E8_CONTA" INDEX ORDER 1 LABEL STR0002		//"Banco + Agencia + Conta"
+	QSPARENTFIELD "A6_NOME" INDEX ORDER 2 SET RELATION TO "E8_BANCO","E8_AGENCIA","E8_CONTA" WITH "A6_COD","A6_AGENCIA","A6_NUMCON" LABEL STR0003	//"Nome Banco"
+
+	// campos do SX3
+	QSFIELD "E8_BANCO"   LABEL STR0004		//"Banco"
+	QSFIELD "E8_AGENCIA" LABEL STR0005		//"Agencia"
+	QSFIELD "E8_CONTA"   LABEL STR0006		//"Conta"
+	QSFIELD "E8_DTSALAT" LABEL STR0007		//"Data"
+	QSFIELD "E8_SALATUA" LABEL STR0008		//"Saldo"
+	QSFIELD "A6_NOME"    LABEL STR0009		//"Nome"
+
+	// acoes do menudef, MVC ou qualquer rotina
+	QSACTION MENUDEF "MATA070" OPERATION 1 LABEL STR0010		//"Visualizar Banco"
+
+	//Filtros (o primeiro é o padrão)
+	QSFILTER STR0011 WHERE "SE8.R_E_C_N_O_ IN (SELECT MAX(R_E_C_N_O_) FROM " + RETSQLNAME("SE8") + " SE8B WHERE SE8B.E8_FILIAL = SE8.E8_FILIAL AND SE8B.E8_BANCO = SE8.E8_BANCO AND SE8B.E8_AGENCIA = SE8.E8_AGENCIA AND SE8B.E8_CONTA = SE8.E8_CONTA AND SE8B.E8_DTSALAT <= '"+DTOS(Date())+"' AND SE8B.D_E_L_E_T_ = ' ')"		//"Saldos Bancarios"
+
+Return

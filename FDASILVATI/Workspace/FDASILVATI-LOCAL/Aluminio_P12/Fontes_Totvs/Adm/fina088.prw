@@ -1,0 +1,2082 @@
+#Include "FINA088.CH"
+#Include "PROTHEUS.CH"
+#INCLUDE "RWMAKE.CH"
+Static lFWCodFil := FindFunction("FWCodFil")
+ /*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ FINA088  ¦ Autor ¦ BRUNO SOBIESKI        ¦ Data ¦ 12.05.99 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ CANCELAMENTO DO RECIBO.                                    ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Uso       ¦                                                            ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+//Wagner Montenegro *  08/06/10 * Implementado tratamento para cancelamento
+//                             * do ITF e contabilização
+*/
+Function Fina088(nOpcAuto)
+Local lPanelFin := If (FindFunction("IsPanelFin"),IsPanelFin(),.F.)
+Local lPergunte := .F.
+Local cChave
+Local cArqTrab
+Local aCampos := {}
+Local cIndOrdPag
+Local cIndArqTmp
+Local aCpos := {}
+Local cPerg := "FIN088"
+Local lF088NP1 := ExistBlock ("F088NP1")
+Local lF088NP2 := ExistBlock ("F088NP2")
+Local aCores := {}
+Private lFindITF := FindFunction("FinProcITF")
+If lPanelFin
+	lPergunte := PergInPanel(cPerg,.T.)
+Else
+   lPergunte := pergunte(cPerg,.T.)
+Endif	
+
+If !lPergunte
+	Return
+EndIf
+
+Private cCond	:= ".T."
+Private nDecs := MsDecimais(mv_par06)
+Private cCadastro := OemToAnsi(STR0009) 
+Private aPos:= {  8,  4, 11, 74 }
+Private lInverte := .F.
+Private cMarcaTR       
+Private cCodDiario := ""
+Private aDiario :={}
+
+DEFAULT nOpcAuto := 0
+
+AADD(aCampos,{ "MARK"     , "C", 2, 0 })
+AADD(aCampos,{ "SERIE "   , "C", TamSX3("EL_SERIE")[1], 0 })
+AADD(aCampos,{ "NUMERO"   , "C", TamSX3("EL_RECIBO")[1], 0 })
+AADD(aCampos,{ "CLIENTE"  , "C", TamSX3("EL_CLIENTE")[1], 0 })
+AADD(aCampos,{ "SUCURSAL" , "C", TamSX3("EL_LOJA")[1], 0 })
+AADD(aCampos,{ "CLIORIG"  , "C", TamSX3("EL_CLIORIG")[1], 0 })
+AADD(aCampos,{ "SUCORIG"  , "C", TamSX3("EL_LOJORIG")[1], 0 })
+AADD(aCampos,{ "TOTALBRUT", "N", 17, nDecs })
+AADD(aCampos,{ "TOTALRET" , "N", 17, nDecs })
+AADD(aCampos,{ "TOTALRAS" , "N", 17, nDecs })
+AADD(aCampos,{ "TOTALNETO", "N", 17, nDecs })
+AADD(aCampos,{ "EMISION"  , "D",  8, 0 })
+If cPaisLoc=="ARG"
+	AADD(aCampos,{ "NATUREZA", "C",  TamSX3("EL_NATUREZA")[1], 0 })
+	AADD(aCampos,{ "CHEQUE"  , "C",  1, 0 })
+Endif	
+AADD(aCampos,{ "CANCELADA", "C",  1, 0 })
+AADD(aCampos,{ "PODE", "C",  1, 0 })
+AADD(aCampos,{ "COBRADOR", "C", TamSX3("EL_COBRAD")[1], 0 })
+
+If cPaisLoc = "MEX" .and. lF088NP1
+  aCampos := ExecBlock ("F088NP1",.F.,.F.,aCampos)
+EndIf
+
+cArqTrab   :=	CriaTrab(aCampos,.T.)
+cIndOrdPag :=	CriaTrab(Nil,.F.)
+cIndArqTmp :=	CriaTrab(Nil,.F.)
+
+// Filtro sera feito na funcao GeraTRB
+//cCond := 'EL_FILIAL == xFilial("SEL") .and. EL_RECIBO >= "'+mv_par02+'" .and. EL_RECIBO<= "'+mv_par03+'"'
+
+cChave   := "EL_FILIAL+EL_CLIENTE+EL_LOJA+EL_SERIE+EL_RECIBO" 
+
+dbUseArea(.T.,, cArqTrab,"TRB",.F.,.F.)
+DbSelectArea("SEL")
+If ExistBlock('F088FLT')
+	cCond	:=	ExecBlock('F088FLT',.F.,.F.)
+Endif
+IndRegua("SEL",cIndArqTmp,cChave,,cCond,OemToAnsi(STR0043))  // "Creando Archivo..."
+nIndex   := Retindex("SEL")
+#IFNDEF TOP
+	DbSetIndex(cIndArqtmp+OrdBagExt())
+#ENDIF
+DbSetOrder(nIndex+1)
+
+Processa({|| GeraTRB()})
+
+Retindex("SEL")
+Ferase(cIndArqTmp+OrdBagExt())
+
+IndRegua("TRB",cIndOrdPag,"SERIE+NUMERO",,,OemToAnsi(STR0001)) // "Seleccionando Registros..."
+
+If BOF() .and. EOF()
+	Help(" ",1,"RECNO")
+Else
+	aCpos:={}
+	AADD(aCpos,{ "MARK"     , "","" })
+	AADD(aCpos,{ "SERIE"   , "", OemToAnsi(STR0023) })  //"Serie"
+	AADD(aCpos,{ "NUMERO"   , "", OemToAnsi(STR0002) })  //"Recibo"
+	AADD(aCpos,{ "CLIORIG"  , "", OemToAnsi(STR0050) })  //"Cliente"
+	AADD(aCpos,{ "SUCORIG" , "", OemToAnsi(STR0003) })  //"Suc."
+	AADD(aCpos,{ "TOTALBRUT", "", OemToAnsi(STR0004),PesqPict("SEL","EL_VALOR",16,mv_par06) })  //"Total Bruto"
+	
+	If cPaisLoc == "ARG"
+		AADD(aCpos,{ "TOTALRET" , "", OemToAnsi(STR0005) })  //"Retenciones"
+	Endif
+	
+	AADD(aCpos,{ "TOTALRAS" , "", OemToAnsi(STR0006),PesqPict("SEL","EL_VALOR",16,mv_par06) })  //"RCs. Anticipados"
+	AADD(aCpos,{ "TOTALNETO", "", OemToAnsi(STR0007),PesqPict("SEL","EL_VALOR",16,mv_par06) })  //"Total Neto"
+	AADD(aCpos,{ "EMISION"  , "", OemToAnsi(STR0008) })  //"Emitida"
+        
+	If cPaisLoc = "MEX" .and. lF088NP2
+  		aCpos := ExecBlock ("F088NP2",.F.,.F.,aCpos)
+	EndIf
+
+	Private aRotina := MenuDef()
+	
+	lInverte:=.F.
+	cMarcaTR := GetMark()
+	
+	If ( nOpcAuto > 0 )
+		F088TEL("TRB","MARK","CANCELADA+PODE",aCpos,cMarcaTR,nOpcAuto)		
+	Else	
+      If cPaisLoc=="ARG"
+			aAdd(aCores,{' Empty(CANCELADA) .and. Empty(TRB->PODE) .and. Empty(TRB->CHEQUE)'	, "BR_VERDE"   })
+			Aadd(aCores,{' Empty(CANCELADA) .and. TRB->PODE == "C"  '							, "BR_PINK" })
+			Aadd(aCores,{'!Empty(CANCELADA) .OR. !Empty(TRB->PODE) .OR.  TRB->CHEQUE=="U"  '	, "BR_VERMELHO"})
+      		Aadd(aCores,{' Empty(CANCELADA) .and. Empty(TRB->PODE) .and. TRB->CHEQUE=="L"  '	, "BR_AMARELO" })
+      		Aadd(aCores,{' Empty(CANCELADA) .and. Empty(TRB->PODE) .and. TRB->CHEQUE=="N"  '	, "BR_LARANJA" })
+  			MarkBrow("TRB","MARK","CANCELADA+PODE",aCpos,,cMarcaTR,"FA088MkAll('TRB','TRB->NUMERO')",.F.,,,"FA088CkCan('TRB',TRB->NUMERO)",,,,aCores)
+      Else
+			MarkBrow("TRB","MARK","CANCELADA+PODE",aCpos,,cMarcaTR,,.F.)
+		Endif
+	Endif
+		
+ENDIF
+TRB->(DbCloseArea())
+Ferase(cIndOrdPag+OrdBagExt())
+Ferase(cArqTrab+OrdBagExt())
+Ferase(cArqTrab+GetDBExtension())
+RETURN
+
+/*/
+_____________________________________________________________________________
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ GeraTRB  ¦ Autor ¦ Bruno Sobieski        ¦ Data ¦ 12/07/98 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ Genera el archivo de trabajo.                              ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Uso       ¦ PAG0018                                                    ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+/*/
+
+Static Function GeraTRB()
+Local aRegs 		:= {}
+Local cPode		:= ""
+Local lQuery		:= .F.
+Local cQuery		:= ""
+Local cNomeArq	:= ""
+Local cAliasSEL 	:= ""
+Local lFilCanc 	:= If( mv_par01==1,.T.,.F.)
+Local lF088NP3 	:= ExistBlock("F088NP3")
+Local nTB 			:= 0
+Local nTR 			:= 0
+Local nTRA 		:= 0 
+Local nI 			:= 0   
+Local nComp		:= 0
+Local nOrdSE1		:= (SE1->(indexord()))
+Local cRcboAnt
+Local cForAnt
+Local cLojaAnt 
+Local cSerAnt
+Local nRet
+
+SE1->(DbSetOrder(2))
+
+#IFDEF TOP
+	If TcSrvType() != "AS/400"
+		lQuery	:=	.T.
+	EndIf	
+#ENDIF
+
+If !lQuery
+	DbSelectArea("SEL")
+	DbSetOrder(8)
+	Dbseek(xfilial("SEL")+MV_PAR07+ MV_PAR02,.t.)
+	cAliasSEL := "SEL"
+Else
+	If Select("TRB1") <> 0
+		dbSelectArea("TRB1")
+		dbCloseArea()
+	EndIf
+	    
+	dbSelectArea("SEL")
+	aStruTRB := dbStruct()
+		
+	cQuery := "SELECT  "
+		
+	For nI:=1 To Len(aStruTRB)
+		cQuery += aStruTRB[nI][1]+","
+	Next nI
+		
+	cNomeArq:=CriaTrab( aStruTRB, .T. )
+	dbUseArea(.T.,__LocalDriver,cNomeArq,"TRB1",.T.,.F.)
+	cQuery += " SEL.R_E_C_N_O_  "
+	cQuery += "  FROM "+	RetSqlName("SEL") + " SEL "
+	cQuery += "  WHERE SEL.EL_RECIBO BETWEEN '"+MV_PAR02+"' And '"+MV_PAR03+"' And SEL.EL_SERIE = '" +MV_PAR07+"'"
+	If lFilCanc
+		cQuery += "	  AND  SEL.EL_CANCEL <> 'T' " 
+	EndIf 
+	cQuery += "   AND  SEL.EL_FILIAL = '" + xFilial("SEL") + "'"
+	cQuery += "	  AND  SEL.EL_TIPODOC <> 'TJ' "
+	cQuery += "   AND  SEL.D_E_L_E_T_ <> '*' "
+	MsAguarde({|| SqlToTrb(cQuery, aStruTRB, 'TRB1' )},OemToAnsi(STR0043))
+	DbSelectArea("TRB1")
+	TRB1->(DbGoTop())
+	cAliasSEL := "TRB1"
+ENDIF 
+ProcRegua(Reccount())
+WHILE !TRB1->(EOF()) .And. (TRB1->EL_RECIBO >= mv_par02 .And. TRB1->EL_RECIBO <= Lower(mv_par03)) .And. TRB1->EL_SERIE == mv_par07
+	nTB:=0
+	nTR:=0
+	nTRa:=0    
+	nComp:=0
+	//VldUltOp()
+	IF !(lFilCanc.And.EL_CANCEL) .And. EL_TIPODOC <> "TJ" .And. &cCond
+		cSerAnt   :=    EL_SERIE
+		cRcboAnt  :=	EL_RECIBO
+		cForAnt   :=	EL_CLIENTE
+		cLojaAnt  :=	EL_LOJA
+		cPode	  := ""
+		TRB->(DbAppend())
+		TRB->CLIENTE  :=EL_CLIENTE
+		TRB->SUCURSAL :=EL_LOJA
+		TRB->EMISION  :=EL_DTDIGIT
+		TRB->SERIE    :=EL_SERIE
+		TRB->NUMERO   :=EL_RECIBO
+		TRB->CANCELADA:=IIF(EL_CANCEL,"S","")
+		TRB->COBRADOR	:=EL_COBRAD
+		TRB->CLIORIG 	:=EL_CLIORIG
+		TRB->SUCORIG 	:=EL_LOJORIG
+      If cPaisLoc=="ARG"
+			TRB->NATUREZA	:=EL_NATUREZA
+		Endif
+		If cPaisLoc = "MEX" .and. lF088NP3
+		  ExecBlock ("F088NP3",.F.,.F.,"TRB")
+		EndIf
+		
+		If GetMV("MV_DATAFIN") >= EL_DTDIGIT 
+			cPode:= "N"
+		Endif    
+		aRegs := {}
+		Do While EL_RECIBO==cRcboAnt .And. EL_SERIE == cSerAnt
+			IncProc()
+			If Subs(EL_TIPODOC,1,2)=="TB"
+				If EL_TIPO $ MVRECANT+"/"+MV_CRNEG
+					nComp+= If( mv_par06==1,EL_VLMOED1,xMoeda(EL_VALOR,Max(Val(EL_MOEDA),1),mv_par06,EL_DTDIGIT,nDecs+1))
+				Else
+					nTB+= If( mv_par06==1,EL_VLMOED1,xMoeda(EL_VALOR,Max(Val(EL_MOEDA),1),mv_par06,EL_DTDIGIT,nDecs+1))
+				Endif
+			ElseIf   Subs(EL_TIPODOC,1,2)$"RI|RG|RB|RS"
+				nTR+= If( mv_par06==1,EL_VLMOED1,xMoeda(EL_VALOR,Max(Val(EL_MOEDA),1),mv_par06,EL_DTDIGIT,nDecs+1))
+			Else
+				
+				//Controle de Conciliação Bancária
+				aAdd(aRegs,{(cAliasSEL)->EL_PREFIXO,(cAliasSEL)->EL_NUMERO,(cAliasSEL)->EL_PARCELA,(cAliasSEL)->EL_TIPO,(cAliasSEL)->EL_CLIENTE,(cAliasSEL)->EL_LOJA,(cAliasSEL)->EL_BANCO,(cAliasSEL)->EL_AGENCIA,(cAliasSEL)->EL_CONTA})
+				
+				If cPode==""
+					If  (cAliasSEL)->EL_TIPODOC <> "CH"
+						SE1->(DbSeek(xFilial("SE1")+(cAliasSEL)->EL_CLIENTE+(cAliasSEL)->EL_LOJA+(cAliasSEL)->EL_PREFIXO+(cAliasSEL)->EL_NUMERO+(cAliasSEL)->EL_PARCELA+(cAliasSEL)->EL_TIPO) )
+					Else
+						SE1->(DbSeek(xFilial("SE1")+(cAliasSEL)->EL_CLIENTE+(cAliasSEL)->EL_LOJA+(cAliasSEL)->EL_PREFIXO+(cAliasSEL)->EL_NUMERO+(cAliasSEL)->EL_PARCELA+(cAliasSEL)->EL_TIPODOC) )
+					Endif
+					If SE1->(FOUND()).And.(IIf(Subs(EL_TIPODOC,1,2)=="RA",.F.,!SE1->E1_SITUACA$"0 ").OR.SE1->E1_SALDO <> SE1->E1_VALOR)
+						If cPaisLoc<>"ARG"
+							If SE1->E1_STATUS == "B" 
+								cPode:="N"
+							Else
+								cPode:=""
+							EndIf	
+						Else
+							If RTRIM(EL_TIPODOC) <> "CH"
+								cPode:="N"
+							Else
+								nRet:=FA088CkSEF(EL_BCOCHQ,EL_AGECHQ,EL_CTACHQ,EL_PREFIXO,EL_NUMERO) //verifica se existe historico ou foi usado na OP
+								If nRet == 0 .Or. SE1->E1_STATUS == "B" 
+									TRB->CHEQUE:="U"
+									cPode:="N"
+								Elseif nRet==2
+									TRB->CHEQUE:="L"
+								Else
+									TRB->CHEQUE:="N"
+								Endif
+							Endif
+						Endif
+					Endif
+				Endif
+				
+				If Subs((cAliasSEL)->EL_TIPODOC,1,2)=="RA"
+					nTRa+=If( mv_par06==1,EL_VLMOED1,xMoeda(EL_VALOR,Max(Val(EL_MOEDA),1),mv_par06,EL_DTDIGIT,nDecs+1))
+				Endif
+			Endif
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Verificar se o documento foi ajustado por diferencia ³
+			//³de cambio com data posterio a OP                     ³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			If cPaisLoc $ "ARG|URU|BOL" 
+				SIX->(DbSetOrder(1))
+				If SIX->(DbSeek('SFR'))
+					DbSelectArea('SFR')
+					DbSetOrder(1)
+					DbSeek(xFilial()+"1"+(cAliasSEL)->EL_CLIENTE+(cAliasSEL)->EL_LOJA+(cAliasSEL)->EL_PREFIXO+(cAliasSEL)->EL_NUMERO+(cAliasSEL)->EL_PARCELA+(cAliasSEL)->EL_TIPO+Dtos((cAliasSEL)->EL_DTDIGIT),.T.)
+					If FR_FILIAL==xFilial() .And.	FR_CHAVOR==(cAliasSEL)->EL_CLIENTE+(cAliasSEL)->EL_LOJA+(cAliasSEL)->EL_PREFIXO+(cAliasSEL)->EL_NUMERO+(cAliasSEL)->EL_PARCELA+(cAliasSEL)->EL_TIPO.And.;
+						SFR->FR_CARTEI=="1".And.(cAliasSEL)->EL_DTDIGIT <= SFR->FR_DATADI
+						cPode	:=	'N'
+					Endif			
+					DbSelectArea(cAliasSEL)
+				Endif
+			Endif                                        
+			TRB1->(DbSkip())
+		Enddo
+		
+		//Conciliação Bancária
+		If cPaisLoc $ "ARG"
+			If FindFunction("F472VldConc")
+				If F472VldConc(aRegs)
+					cPode := "C" //Conciliado		
+				EndIf
+			EndIf		
+		EndIf
+		
+		TRB->PODE:=cPode
+		TRB->TOTALBRUT:=Round(nTB,nDecs)
+		If cPaisLoc $ "ARG|URU"
+			TRB->TOTALRET :=Round(nTR,nDecs)
+		Endif
+		TRB->TOTALRAS :=Round(nTRa,nDecs)
+		TRB->TOTALNETO:=nTB-nTR-nComp+nTRa
+	Else
+		IncProc()
+		TRB1->(DbSkip())
+	Endif
+EndDo
+SE1->(Dbsetorder(nOrdSE1))
+If Select("TRB1") <> 0
+	dbSelectArea("TRB1")
+	TRB1->(dbCloseArea())
+	Ferase(cNomeArq+GetDBExtension())
+EndIf
+Return        // incluido pelo assistente de conversao do AP5 IDE em 09/09/99
+
+
+/*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ RCBO019  ¦ Autor ¦ BRUNO SOBIESKI        ¦ Data ¦ 20.01.99 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ CANCELACION DE LA ORDEN DE RCBO                            ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Uso       ¦ FINA088                                                    ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦  DATA    ¦ BOPS ¦                  ALTERACAO                          ¦¦¦
+¦¦+----------+------+-----------------------------------------------------¦¦¦
+¦¦¦19.05.99	 ¦Melhor¦Modificacion para impedir que sean cancelados recibos¦¦¦
+¦¦¦        	 ¦      ¦con algun cheque que no esta en cartera.   			  ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+*/
+Function fa088Cancel(cAlias,nReg,nOpcx)
+Local lOk := .T.           
+
+If ExistBlock("FA088OK")
+	lOk := ExecBlock("FA088OK",.F.,.F.)
+Endif
+
+If lOk
+	If ( FindFunction( "UsaSeqCor" ) .And. UsaSeqCor() ) 
+		If !FinOkDiaCTB()
+			lOk := .F.
+		endif
+	Endif
+	
+	If nOpcx == 3
+		lBorrar := .F.
+	Else
+		lBorrar := .T.
+	Endif
+	
+	If lBorrar
+		If MsgYesNo(OemToAnsi(STR0054))
+			Processa({||Cancela(lBorrar)})
+		EndIf
+	ElseIf lOk
+		Processa({||Cancela(lBorrar)})
+	EndIf
+EndIf
+
+Return
+
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+Static Function Cancela(lBorrar)
+Local cAlias		:= ""
+Local cKeyImp		:= ""
+Local lDigita		:= If( mv_par04==1,.T.,.F.)
+Local lAglutina		:= If( mv_par05==1,.T.,.F.)
+Local cArquivo		:= ""
+Local nHdlPrv		:= 0
+Local nTotalLanc	:= 0
+Local cLoteCom		:= ""
+Local nLinha		:= 2
+Local cPadrao		:= "576" 
+Local lLanctOk		:= .F.
+Local lLancPad		:= .F.
+Local aFlagCTB		:= {}
+Local lUsaFlag		:= SuperGetMV( "MV_CTBFLAG" , .T. /*lHelp*/, .F. /*cPadrao*/)
+Local nOrdSE5		:= 0 //Usada para posicionar no indice E5_FILIAL+E5_PROCTRA
+Local aTitRec		:= {}
+Local aChaveCH		:= {}
+Local nChaveCH		:= 0
+Local cFilSEF		:= ""
+Local cFilFRF		:= ""
+Local cChaveCH		:= ""   
+Local nRegSM0 		:= SM0->(RecNo())
+Local nRegAnt		:= SM0->(RecNo())	
+Local nColig		:=GetNewPar("MV_RMCOLIG",0)//integracao Protheus X TOP Argentina/Mexico
+Local lMsgUnica:=(Iif( FindFunction("IsIntegTop"),IsIntegTop(),.F.))
+Local lRet		:=.T.//so sera possivel cancelar o recibo se o RA nao estiver associado no Totvs Obras e projetos.
+Local cFilLoop :=""
+Local cChaveSE1 := ""
+
+Private aRatAFT :={} //utilizado na integracao com o TOP
+Private aBaixaSE5 := {}	//Atualizada pela função Sel070Baixa()
+
+lBorrar := Iif(lBorrar==Nil,.F.,lBorrar)
+nRegSM0 := SM0->(Recno())
+SA1->(DbSetOrder(1))             
+
+BeginTran()
+
+DbSelectArea("TRB")
+DbGoTop()
+ProcRegua(Reccount())
+Do While !EOF() .and. lRet
+	IncProc()
+
+	If IsMArk("MARK",cMarcaTR,lInverte)
+		If Fa088VldCa(TRB->NUMERO)  
+			//+--------------------------------------------------------------------------------+
+			//¦Chequeo que no se puedan cancelar recibos cuyos cheques no estan en Cartera     ¦
+			//+--------------------------------------------------------------------------------+
+
+			// Posiciona Cliente - Sergio Camurca
+			SA1->(DbSeek(xFilial("SA1")+TRB->CLIENTE+TRB->SUCURSAL))
+			/**/
+			cFilLoop:=""
+			While SM0->(!Eof()) .And. SM0->M0_CODIGO == cEmpAnt .And. lRet .And. alltrim(xFilial("SEL")) == PadR(SM0->M0_CODFIL,Len(Alltrim(xFilial("SEL"))))
+			IF (PadR(cFilLoop,Len(Alltrim(xFilial("SEL")))) == PadR(SM0->M0_CODFIL,Len(Alltrim(xFilial("SEL"))))) .and. IIF(empty(PadR(SM0->M0_CODFIL,Len(Alltrim(xFilial("SEL"))))),!empty(cFilLoop),.T.)
+				SM0->(DbSkip())
+				Loop
+			Endif   
+			cFilLoop :=SM0->M0_CODFIL
+		   	cFilAnt	:= IIf( lFWCodFil, FWGETCODFILIAL, SM0->M0_CODFIL )
+		   	nRegAnt	:= SM0->(RecNo())	
+				DbSelectArea("SEL")
+				DbSetOrder(8)
+				DbSeek(FwxFilial("SEL")+TRB->SERIE+TRB->NUMERO)
+				Do While FwxFilial("SEL")==EL_FILIAL.AND.TRB->NUMERO==EL_RECIBO .AND. TRB->SERIE==EL_SERIE .And. lRet
+			    	If nColig >0  .and. IntePMS() .And. SEL->EL_TIPODOC=="RA" .and. !lMsgUnica
+						lRet:=FA088PMS()
+					Endif
+			    	If !(Subs(EL_TIPODOC,1,2) $ "RG|RI|RB|RS")
+				    	
+				    	SM0->(dbGoTo(nRegSM0))
+						cFilAnt := SM0->M0_CODFIL
+						F088AtuaSE1(TRB->SERIE,TRB->NUMERO,,,@cChaveSE1)       
+						SM0->(dbGoTo(nRegAnt))
+						cFilAnt := SM0->M0_CODFIL
+					
+					Endif
+				
+					If cPaisLoc == "COS"
+						aAdd(aTitRec,SEL->(FwxFilial("SE1")+EL_PREFIXO+EL_NUMERO+EL_PARCELA+EL_TIPO))
+					EndIf
+					RecLock("SEL",.F.)
+					Replace EL_CANCEL With .T.
+					MsUnLock()
+					If lRet
+						If ExistBlock("FA088CAN")
+							ExecBlock("FA088CAN",.F.,.F.)	
+						EndIf
+						IF !Empty(SEL->EL_COBRAD) .and. !(Alltrim(SEL->EL_TIPODOC) $"TB|RA")
+							fa088Comis()
+						EndIf
+						If cPaisLoc $ "ARG|COS" .AND. ALLTRIM(SEL->EL_TIPODOC) == "CH"
+							Aadd(aChaveCH,{SEL->EL_BCOCHQ,SEL->EL_AGECHQ,SEL->EL_CTACHQ,SEL->EL_PREFIXO,SEL->EL_NUMERO})
+						Endif
+						SEL->(DbSkip())
+					Endif
+				EndDo
+				F088DelSE5(TRB->SERIE,TRB->NUMERO)
+				F088DelRet(aTitRec,TRB->SERIE,TRB->NUMERO)  // Borra todos los documentos relativos a Retenciones.
+				F088DelNCC(TRB->SERIE,TRB->NUMERO)  // excluir as NCCs geradas a partir do recibo excluido
+				If cPaisLoc == "MEX" .And. X3Usado("ED_OPERADT")
+					FA088DelRA()	//Deleta os titulos RA gerados pelo processo de adiantamento
+				EndIf
+				
+				// Após processo de manutenção na movimentação (SE5), atualizar a data da baixa do título.
+				// Sel070Baixa() - Preenche a variavel aBaixaSE5 com as possiveis baixas do titulo atual
+				aAreaSE1 := SE1->(GetArea())
+				SE1->(dbSetOrder(1))
+				If SE1->(dbSeek(cChaveSE1))
+					SE1->(Sel070Baixa( "VL /V2 /BA /RA /CP /LJ /" + MV_CRNEG,E1_PREFIXO,E1_NUM,E1_PARCELA,E1_TIPO,,,E1_CLIENTE,E1_LOJA,,,,,,.T.))
+					cChaveSE1 := ""
+				EndIf
+				// Se houver outras baixas mantem, no titulo, a data da última.
+				If !Empty(aBaixaSE5)
+					RecLock("SE1",.F.)
+					E1_BAIXA := Atail(aBaixaSE5)[7]
+					SE1->(MSUnLock())
+					aBaixaSE5 := {}
+				EndIf
+				RestArea(aAreaSE1)
+				
+				DbSelectArea("TRB")
+				RecLock("TRB",.f.)
+				Replace MARK      With IIF(lInverte,cMarcaTR,"  ")
+				Replace CANCELADA With "Si"
+				MsUnLock() 
+				SM0->(DbSkip())
+		  	End
+			//+--------------------------------------------------------------+
+			//¦ Genera asiento contable.                                     ¦
+			//+--------------------------------------------------------------+
+			If lRet
+			   SM0->(dbGoTo(nRegSM0))
+				cFilAnt := SM0->M0_CODFIL 
+	
+				cPadrao := "576"
+				lLancPad := VerPadrao(cPadrao)
+				
+				If lLancPad // .and. !__TTSInUse
+				
+					//+--------------------------------------------------------------+
+					//¦ Posiciona numero do Lote para Lancamentos do Financeiro      ¦
+					//+--------------------------------------------------------------+
+					dbSelectArea("SX5")
+					dbSeek(xFilial()+"09FIN")
+					cLoteCom:=IIF(Found(),Trim(X5_DESCRI),"FIN")
+					//nHdlPrv:=HeadProva(cLoteCom,"FINA088",Subs(cUsuario,7,6),@cArquivo)
+					nHdlPrv := HeadProva( cLoteCom,;
+					                      "FINA088",;
+					                      Substr( cUsuario, 7, 6 ),;
+					                      @cArquivo )
+				
+					If nHdlPrv <= 0
+						Help(" ",1,"A100NOPROV")
+					EndIf
+				EndIf
+				If nHdlPrv > 0 //.and. !__TTSInUse
+					SEL->(DbSetOrder(8))
+					SEL->(DbSeek(xFilial("SEL")+TRB->SERIE+TRB->NUMERO,.F.))
+					Do while !SEL->(EOF()).And.SEL->EL_RECIBO==TRB->NUMERO .And. SEL->EL_SERIE == TRB->SERIE
+						If ( FindFunction( "UsaSeqCor" ) .And. UsaSeqCor() )
+							aDiario := {{"SEL",SEL->(recno()),cCodDiario,"EL_NODIA","EL_DIACTB"}}
+						endif
+					
+						SA6->(DbsetOrder(1))
+						SA6->(DbSeek(xFilial("SA6")+SEL->EL_BANCO+SEL->EL_AGENCIA+SEL->EL_CONTA,.F.))
+						SE1->(DbsetOrder(2))
+						SE1->(DbSeek(xFilial("SE1")+SEL->EL_CLIORIG+SEL->EL_LOJORIG+SEL->EL_PREFIXO+SEL->EL_NUMERO+SEL->EL_PARCELA+SEL->EL_TIPO,.F.))
+						If SEL->EL_LA=="S"
+							Do Case
+								Case ( Alltrim(SEL->EL_TIPO) == Alltrim(GetSESnew("NCC")) )
+									cAlias := "SF1"
+								Case ( Alltrim(SEL->EL_TIPO) == Alltrim(GetSESnew("NDE")) )
+									cAlias := "SF1"         
+								Otherwise
+									cAlias := "SF2"    
+							EndCase
+							cKeyImp := 	xFilial(cAlias)	+;
+										SE1->E1_NUM		+;
+										SE1->E1_PREFIXO	+;
+										SE1->E1_CLIENTE	+;
+										SE1->E1_LOJA			
+							If ( cAlias == "SF1" )
+								cKeyImp += SE1->E1_TIPO
+							Endif
+							Posicione(cAlias,1,cKeyImp,"F"+SubStr(cAlias,3,1)+"_VALIMP1")
+							If lUsaFlag  // Armazena em aFlagCTB para atualizar no modulo Contabil
+								aAdd( aFlagCTB, {"EL_LA", "C", "SEL", SEL->( Recno() ), 0, 0, 0} )
+							Else
+								RecLock("SEL",.F.)
+								Replace EL_LA With "C"
+								MsUnLock()
+							Endif
+			
+							nTotalLanc := nTotalLanc + DetProva( 	nHdlPrv,;
+												                    "576",;
+											                    "FINA088",;
+											                    cLoteCom,;
+											                    nLinha,;
+											                    /*lExecuta*/,;
+											                    /*cCriterio*/,;
+											                    /*lRateio*/,;
+											                    /*cChaveBusca*/,;
+											                    /*aCT5*/,;
+											                    /*lPosiciona*/,;
+											                    @aFlagCTB,;
+											                    /*aTabRecOri*/,;
+											                    /*aDadosProva*/ )
+						Endif
+						SEL->(DbSkip())
+					ENDDO
+					IF cPaisLoc $ "PER|BOL"
+						nOrderSE5:=SE5->(IndexOrd())
+						SE5->(dBSetOrder(8))
+						IF SE5->(DbSeek(xFilial("SE5")+TRB->NUMERO+TRB->SERIE))
+							Do While (xFilial("SE5")==SE5->E5_FILIAL .And. TRB->NUMERO==SE5->E5_ORDREC .And. TRB->SERIE == SE5->E5_SERREC)
+						   		If !(SE5->E5_TIPODOC $ "BA/JR/MT/OG/DC") .And. SE5->E5_TIPO!="CH"  
+							  		nRecOldE5:=SE5->(Recno())  
+							  		nProcITF:=SE5->E5_PROCTRA
+							  		nOrdSE5 := SE5ProcInd()						  		
+							  		SE5->(DbSetOrder(nOrdSE5))
+							  		IF SE5->(DBSeek(xFilial("SE5")+nProcITF))
+						   	 		While !SE5->(Eof()) .And. SE5->E5_PROCTRA == nProcITF
+			                     			If lFindITF .And. FinProcITF( SE5->( Recno() ),2 )
+					                	   		FinProcITF( SE5->( Recno() ),5,, .F.,{ nHdlPrv, "573", "", "FINA089", cLotecom } , @aFlagCTB )
+				             				EndIf								
+				              		 		SE5->(DBSkip())
+				           		 		Enddo
+				        	  		Endif      						   
+				        	  		SE5->(dBSetOrder(8))
+				        	  		SE5->(DbGoTo(nRecOldE5))
+				           		ENDIF	  
+				           		SE5->(DBSkip())
+							ENDDO
+						ENDIF 
+						SE5->(DbSetOrder(nOrderSE5))
+					ENDIF
+					//+-----------------------------------------------------+
+					//¦ Envia para Lancamento Contabil, se gerado arquivo   ¦
+					//+-----------------------------------------------------+
+					RodaProva(  nHdlPrv,;
+								nTotalLanc)
+						//+-----------------------------------------------------+
+						//¦ Envia para Lancamento Contabil, se gerado arquivo   ¦
+						//+-----------------------------------------------------+
+					lLanctOk := cA100Incl( cArquivo,;
+								           nHdlPrv,;
+								           3,;
+								           cLoteCom,;
+								           lDigita,;
+								           lAglutina,;
+								           /*cOnLine*/,;
+								           /*dData*/,;
+								           /*dReproc*/,;
+								           @aFlagCTB,;
+								           /*aDadosProva*/,;
+								           aDiario )
+					aFlagCTB := {}  // Limpa o coteudo apos a efetivacao do lancamento
+			
+					If !lLanctOk
+						SEL->(DbSeek(xFilial("SEL")+TRB->SERIE+TRB->NUMERO))
+						Do while TRB->NUMERO==SEL->EL_RECIBO .AND. TRB->SERIE==SEL->EL_SERIE .AND. SEL->(!EOF())
+							RecLock("SEL",.F.)
+			           		Replace SEL->EL_LA With "S"
+							MsUnLock()
+							SEL->(DbSkip())
+						Enddo
+					EndIf
+				Endif
+				If lBorrar
+					F088NumPend(TRB->SERIE,TRB->NUMERO)
+					dbSelectArea("SEL")
+					DbSeek(xFilial("SEL")+TRB->SERIE+TRB->NUMERO)
+					Do While xFilial("SEL")==SEL->EL_FILIAL .AND. TRB->NUMERO==SEL->EL_RECIBO .AND. TRB->SERIE==SEL->EL_SERIE
+						RecLock("SEL",.F.)
+						dbDelete()
+						MsUnLock()
+						SEL->(dbSkip())
+					EndDo
+					dbSelectArea("TRB")
+					RecLock("TRB",.F.)			
+					dbDelete()
+					MsUnLock()
+				EndIf
+	      		/*
+	      		Atualiza os arquivos de controle de cheques recebidos*/
+	      		If !Empty(aChaveCH)
+					cFilSEF := xFilial("SEF")
+					cFilFRF := xFilial("FRF")
+	      			For nChaveCH := 1 To Len(aChaveCH)
+					 	/*
+					 	apaga os registros do historico */
+						If FRF->(dbSeek(cFilFRF + aChaveCH[nChaveCH,1] + aChaveCH[nChaveCH,2] + aChaveCH[nChaveCH,3] + aChaveCH[nChaveCH,4] + aChaveCH[nChaveCH,5]))
+							While !FRF->(Eof()) .And. FRF->FRF_FILIAL == cFilFRF .And. FRF->FRF_BANCO == aChaveCH[nChaveCH,1]  .And. FRF->FRF_AGENCIA == aChaveCH[nChaveCH,2] ;
+								.And. FRF->FRF_CONTA == aChaveCH[nChaveCH,3]  .And. FRF->FRF_PREFIX == aChaveCH[nChaveCH,4] .And. FRF->FRF_NUM == aChaveCH[nChaveCH,5]
+							 	RecLock("FRF",.F.)
+							 	FRF->(DbDelete())
+							 	FRF->(MsUnLock())
+								FRF->(dbSkip())
+							EndDo
+						Endif
+					 	/*
+					 	apaga o registro do cheque */
+					 	cChaveCH := cFilSEF + aChaveCH[nChaveCH,1] + aChaveCH[nChaveCH,2] + aChaveCH[nChaveCH,3] + aChaveCH[nChaveCH,5]
+		      			If SEF->(DbSeek(cChaveCH))
+						 	RecLock("SEF",.F.)
+						 	SEF->(DbDelete())
+						 	SEF->(MsUnLock())
+						 Endif
+					Next
+	      			aChaveCH := {} 
+	      		Endif
+	      		/**/
+	      		If cPaisLoc $ "PER|BOL" 
+		      		If !(lLancPad) .OR. nHdlPrv <= 0
+						nOrderSE5:=SE5->(IndexOrd())
+						SE5->(dBSetOrder(8))
+						IF SE5->(DbSeek(xFilial("SE5")+TRB->NUMERO+TRB->SERIE))
+							Do While (xFilial("SE5")==SE5->E5_FILIAL .And. TRB->NUMERO==SE5->E5_ORDREC .And. TRB->SERIE == SE5->E5_SERREC)
+							   If !(SE5->E5_TIPODOC $ "BA/JR/MT/OG/DC") .And. SE5->E5_TIPO!="CH"  
+								  nRecOldE5:=SE5->(Recno())
+								  nProcITF:=SE5->E5_PROCTRA
+							  	  nOrdSE5 := SE5ProcInd()						  		
+							  	  SE5->(DbSetOrder(nOrdSE5))
+								  IF SE5->(DBSeek(xFilial("SE5")+nProcITF))
+							     		While !SE5->(Eof()) .and. SE5->E5_PROCTRA == nProcITF
+									     	If lFindITF .And. FinProcITF( SE5->( Recno() ),2 )
+							                	FinProcITF( SE5->( Recno() ),5,, .F.)
+						                 	EndIf								
+					              			 SE5->(DBSkip())
+					           		 	Enddo
+					        	  Endif      						   
+					        	  SE5->(dBSetOrder(8))
+					        	  SE5->(DbGoTo(nRecOldE5))
+					           EndIf	  
+					           SE5->(DBSkip())
+							ENDDO
+						ENDIF
+						SE5->(DbSetOrder(nOrderSE5))
+						ENDIF
+					EndIf
+				EndIf
+			Endif
+	Endif
+DbSelectArea("TRB")
+DbSkip()
+EndDo
+If lRet
+	EndTran()
+Else
+	DisarmTransaction()
+	MsUnlockAll()
+Endif
+DbSelectArea("SEL")
+DbSetOrder(1)
+Return
+
+/*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ xAtuaSE1 ¦ Autor ¦ BRUNO SOBIESKI        ¦ Data ¦ 20.01.99 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ Actualizar los titulos del cuentas a Recibir.              ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦Uso       ¦ RCBO019                                                    ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+*/
+Function f088AtuaSE1(cSerie,cRecibo,lUpdtDados,cParamParcela,cChaveSE1)
+Local cAliasAnt  := Alias()
+Local nOrderAnt  := IndexOrd()
+Local nRecno     := Recno()
+Local nRecAnt    := 0   
+Local cRecTmp    := ""
+Local cNumero    := ""
+Local cSerTmp    := ""
+Local cTitAnt    := ""
+Local cCliente   := ""
+Local aAreaSE1   := {}
+Local nVlrSld    := 0
+Local nVlrBaiP   := 0
+Local nVlrDac    := 0
+Local lAtuSld    := .F.
+Local nRecSE5    := 0
+Local nValorBaix := 0
+Local aAreaAnt   := {}
+Local nSaldoAnt  := 0
+Local lExistFJU := AliasIndic("FJU") .and. FindFunction("FinGrvEx")
+Local cFilOrig  :=""
+
+Default lUpdtDados    := .T.
+Default cParamParcela := ""  
+
+// Posiciona Order - Sergio Camurca
+SA1->(DbSetOrder(1))             
+
+DbSelectArea("SE1")
+DbSetOrder(1)      
+
+SE5->(dBSetOrder(7))
+IF SE5->(DbSeek(xFilial("SE5")+SEL->EL_PREFIXO + SEL->EL_NUMERO + SEL->EL_PARCELA + SEL->EL_TIPO + SEL->EL_CLIORIG + SEL->EL_LOJORIG ))
+	cFilOrig:= xFilial("SE1",SE5->E5_FILORIG)	
+Else        
+	cFilOrig:= xFilial("SE1")
+Endif 
+
+cChaveSE1     := cFilOrig+ SEL->EL_PREFIXO + PadR(SEL->EL_NUMERO,TamSX3("E1_NUM")[1]) + SEL->EL_PARCELA 
+
+If Subs(SEL->EL_TIPODOC,1,2) == "TB"
+	cChaveSE1 += SEL->EL_TIPO
+Else
+	cChaveSE1 += PadR(SEL->EL_TIPODOC,TamSX3("E1_TIPO")[1])
+Endif
+
+If DbSeek(cChaveSE1)
+	
+	// Posiciona Cliente - Sergio Camurca
+	SA1->(DbSeek(xFilial()+SE1->E1_CLIENTE+SE1->E1_LOJA))	
+	RecLock("SE1",.F.)
+
+	If Subs(SEL->EL_TIPODOC,1,2) == "TB"
+		cRecTmp := SEL->EL_RECIBO
+		cSerTmp := SEL->EL_SERIE
+		cNumero := Padr(SE1->E1_NUM,TamSX3("EL_NUMERO")[1])
+		SE5->(DbSetOrder(2))
+		//Nos casos de baixas parciais pelo recibo gera registros com a mesma chave.
+		//A diferenca estah no campo E5_ORDREC(numero do recibo)		
+		If SE5->(DbSeek(xFilial("SE5")+IIF(SE1->E1_SITUACA$"27","V2","BA")+;
+							 SEL->EL_PREFIXO+SEL->EL_NUMERO+SEL->EL_PARCELA+SEL->EL_TIPO))
+			While xFilial("SE5") == SE5->E5_FILIAL .And. SEL->EL_PREFIXO == SE5->E5_PREFIXO .And.;
+				SEL->EL_NUMERO == SE5->E5_NUMERO .And. SEL->EL_PARCELA == SE5->E5_PARCELA .And.;
+				SEL->EL_TIPO == SE5->E5_TIPO .And. IIF(SE1->E1_SITUACA$"27",SE5->E5_TIPODOC=="V2",SE5->E5_TIPODOC=="BA") .And.!SE5->(Eof())
+				
+				If SE5->E5_SITUACA == "C"
+					SE5->(dbSkip())
+					Loop
+				EndIf
+					
+				If SE5->E5_ORDREC == cRecTmp .And. SE5->E5_SERREC== cSerTmp .And. nVlrBaiP == 0
+					nVlrBaiP := Iif(cPaisLoc<>"BRA",SE5->E5_VLMOED2,SE5->E5_VALOR)
+					nRecSE5	 :=	SE5->(Recno())   
+				ElseIf SE5->E5_ORDREC == cRecTmp .And. SE5->E5_SERREC== cSerTmp .And. nVlrBaiP <> 0 .And. cPaisLoc=="MEX"
+					nVlrBaiP := SE5->E5_VLMOED2
+					nRecSE5	 :=	SE5->(Recno()) 
+				ElseIf SE5->E5_MOTBX == "DAC" .And. Empty(SE5->E5_SITUACA) .And.;
+					SEL->EL_CLIENTE+SEL->EL_LOJA == SE5->E5_CLIFOR+SE5->E5_LOJA
+					nVlrDac	:= Iif(cPaisLoc<>"BRA",SE5->E5_VLMOED2,SE5->E5_VALOR)
+        			aAreaSE1:=GetArea()
+					Reclock("SE5")
+					SE5->E5_SITUACA := "C"
+					MsUnlock()
+					RestArea(aAreaSE1)
+				EndIf			
+				SE5->(DbSkip())
+		   EndDo
+       EndIf         
+       
+       SE5->(MsGoTo(nRecSE5))
+
+       If lUpdtDados
+       	nSaldoAnt := E1_SALDO
+			Replace E1_DESCONT With (E1_DESCONT - xMoeda(SE5->E5_VLDESCO,1,E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2))
+			Replace E1_VALLIQ  With (E1_VALLIQ  - xMoeda(SE5->E5_VALOR,1,E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2))
+			Replace E1_JUROS   With (E1_JUROS   - xMoeda(SE5->E5_VLJUROS,1,E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2))
+			Replace E1_MULTA   With (E1_MULTA   - xMoeda(SE5->E5_VLMULTA,1,E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2))
+			Replace E1_SALDO   With E1_SALDO + If(nVlrDac=E1_SALDO,0,nVlrDac) + If(nVlrBaiP=E1_SALDO .And. E1_STATUS == "B",0,xMoeda((nVlrBaiP), 1,SE1->E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2)) + xMoeda((SE5->E5_VLDESCO - SE5->E5_VLJUROS - SE5->E5_VLMULTA), 1,SE1->E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2)
+
+			/*ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			*³A consistência acima sobre o saldo deixa de atualizá-lo quando³
+			*³existem dois ou mais recebimentos no mesmo valor , pois o     ³
+			*³saldo e o valor de recebimento podem acabar com o mesmo valor ³
+			*ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙÄÄÄÄÄÄ*/
+			If E1_SALDO == nSaldoAnt .And. cPaisLoc $ "COS"
+				Replace E1_SALDO With E1_SALDO + nVlrDac + nVlrBaiP + xMoeda((SE5->E5_VLDESCO - SE5->E5_VLJUROS - SE5->E5_VLMULTA),1,SE1->E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2)
+			EndIf
+
+			//Apenas para evitar saldos negativos
+			If E1_SALDO < 0
+				Replace E1_SALDO With 0
+			EndIf
+
+			Replace E1_STATUS  With If(SE1->E1_SALDO<=0,"B","A")
+			
+			//lAtuSld := .T.
+		EndIf
+
+		nValorBaix :=	nVlrDac + nVlrBaiP + xMoeda((SE5->E5_VLDESCO - SE5->E5_VLJUROS - SE5->E5_VLMULTA),1,SE1->E1_MOEDA,E1_BAIXA,4,1,SE5->E5_VALOR/SE5->E5_VLMOED2)
+
+		/*ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		*³Verifica se h  abatimentos para voltar a carteira			    	³
+		*ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ*/
+		aAreaSE1:=GetArea()
+		dbSetOrder(1)
+
+		If lUpdtDados
+			cTitAnt := SE1->E1_FILIAL+SE1->E1_PREFIXO+SE1->E1_NUM+SE1->E1_PARCELA
+		Else
+			cTitAnt := SE1->E1_FILIAL+SE1->E1_PREFIXO+SE1->E1_NUM+cParamParcela
+		EndIf
+
+		cCliente := SE1->E1_CLIENTE+SE1->E1_LOJA
+		nVlrSld  := E1_VALOR - E1_SALDO
+
+		If DbSeek(cTitAnt)
+			While !SE1->(Eof()) .and. cTitAnt == SE1->E1_FILIAL+SE1->E1_PREFIXO+SE1->E1_NUM+SE1->E1_PARCELA
+ 				If !SE1->E1_TIPO $ MVABATIM .Or. (SE1->E1_CLIENTE+SE1->E1_LOJA != cCliente)
+					SE1->(dbSkip())
+					Loop
+				EndIf
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Retornar o valor do abatimento           ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				If SE1->E1_VALOR == nVlrSld
+					RecLock("SE1",.F.)
+					Replace SE1->E1_SALDO With nVlrSld
+					Replace SE1->E1_BAIXA With Ctod(Spac(08))
+					MsUnLock()
+					lAtuSld := .T.
+				EndIf
+				SE1->(dbSkip())
+			Enddo
+		Endif
+
+		RestArea(aAreaSE1)
+
+		If lAtuSld
+			E1_SALDO += nVlrSld
+		EndIf
+
+		If lUpdtDados
+			AtuSalDup(IIF(SE1->E1_TIPO$MVRECANT+"/"+MV_CRNEG,"-","+"),nValorBaix,SE1->E1_MOEDA,SE1->E1_TIPO,,SE1->E1_EMISSAO)
+		EndIf
+
+  		DbSelectArea("SE1")
+		SEL->(DbSetOrder(2))
+		SEL->(DbSeek(xFilial("SEL")+SE1->E1_PREFIXO+cNumero+SE1->E1_PARCELA+SE1->E1_TIPO+;
+				SE1->E1_CLIENTE+SE1->E1_LOJA))
+		While SEL->(!EOF()) .AND. SEL->EL_PREFIXO==SE1->E1_PREFIXO .AND. SEL->EL_NUMERO==cNumero;
+				.AND. SEL->EL_PARCELA==SE1->E1_PARCELA .AND. SEL->EL_TIPO==SE1->E1_TIPO .AND.;
+				SEL->EL_CLIENTE==SE1->E1_CLIENTE .AND. SEL->EL_LOJA==SE1->E1_LOJA
+				If !SEL->EL_CANCEL .and. SEL->EL_RECIBO <> cRecTmp .and. SEL->EL_SERIE <> cSerTmp 
+					nRecAnt    := SEL->(RecNo())
+				EndIf
+				SEL->(DbSkip())
+		EndDo
+
+		If	nRecAnt > 0 // Existe outra baixa
+			SEL->(DbGoTo(nRecAnt))
+			Replace E1_BAIXA  With SEL->EL_DTDIGIT
+			Replace E1_RECIBO WITH SEL->EL_RECIBO 
+			Replace E1_SERREC WITH SEL->EL_SERIE
+		Else // Unica Baixa
+			Replace E1_BAIXA  With Ctod("  /  /  ")
+			Replace E1_RECIBO With Space(LEN(SEL->EL_RECIBO))
+			Replace E1_SERREC With Space(LEN(SEL->EL_SERIE))
+		EndIf
+				
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Se possui a integração Protheus x RM Classis Net, entao³
+		//³cancela a baixa do titulo também no corpore            ³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		If GetNewPar('MV_RMCLASS',.F.) .And. lUpdtDados
+			If SE1->E1_IDLAN > 0
+				ClsProcCan(SE1->(Recno()),"1","FIN088")
+			Endif
+		EndIf
+
+	ElseIf lUpdtDados
+   		AtuSalDup(IIF(SE1->E1_TIPO$MVRECANT+"/"+MV_CRNEG,"+","-"),SE1->E1_VALOR,SE1->E1_MOEDA,SE1->E1_TIPO,(SE1->E1_VLCRUZ/SE1->E1_VALOR),SE1->E1_EMISSAO)
+		SEA->(DbSetOrder(1))
+
+		If SEA->(DbSeek(xFilial("SEA")+SE1->E1_NUMBOR+SE1->E1_PREFIXO+SE1->E1_NUM+SE1->E1_PARCELA+SE1->E1_TIPO))
+			aAreaAnt := GetArea()
+			DbSelectarea("SEA")
+			RecLock("SEA",.F.)
+			SEA->(DbDelete())
+			MsUnLock()		
+			RestArea(aAreaAnt)
+		EndIf
+		If lExistFJU 
+			FinGrvEx("R")
+		Endif		
+		SE1->(DbDelete())		
+	Endif
+
+	MsUnLock()
+	
+EndIf
+
+DbSelectArea(cAliasAnt)
+DbSetOrder(nOrderant)
+DbGoTo(nRecno)
+
+Return
+
+/*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ xDelSE5  ¦ Autor ¦ BRUNO SOBIESKI        ¦ Data ¦ 20.01.99 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ Borrar los movimientos en SE5.                             ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+Uso       ¦ RCBO019                                                    ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+*/
+// Substituido pelo assistente de conversao do AP5 IDE em 09/09/99 ==> Function xDelSE5
+Function F088DelSE5(cSerie,cNumero)
+Local aBaixaSE3 := {}
+Local cAliasAnt:=ALIAS()
+Local nOrderAnt:=IndexOrd()
+Local cSeq     := ""
+
+DbSelectArea("SE5")
+dBSetOrder(8)
+If DbSeek(xFilial("SE5")+cNumero+cSerie)
+	Do While (xFilial("SE5")==E5_FILIAL) .And. (cNumero==E5_ORDREC) .And. (cSerie == E5_SERREC)
+		If SE5->E5_SITUACA == "C"
+			SE5->(dbSkip())
+			Loop
+		EndIf
+	 
+		cSeq := SE5->E5_SEQ
+		Exit
+	EndDo	
+EndIf
+
+Do While (xFilial("SE5")==E5_FILIAL) .And. (cNumero==E5_ORDREC) .And. (cSerie == E5_SERREC)
+	If !(E5_TIPODOC $ "BA/JR/MT/OG/DC") .And. E5_TIPO!="CH"
+		AtuSalBco(E5_BANCO,E5_AGENCIA,E5_CONTA,E5_DATA,E5_VALOR,"-")
+	Endif
+	If E5_RECPAG=="R" .Or. (E5_RECPAG=="P" .And. E5_TIPODOC=="ES")
+		aadd(aBaixaSE3,{ SE5->E5_MOTBX , SE5->E5_SEQ+SE5->E5_PARCELA , SE5->(Recno()) })
+		RecLock("SE5",.F.)
+//		DbDelete()
+		Replace E5_SITUACA WITH "C"
+		MsUnLock()
+	Endif
+	DbSkip()
+EndDo
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Estorna Comissao                            ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Fa440DeleB(aBaixaSE3,.F.,.F.,"FINA087")
+//
+
+DbSelectArea(cAliasAnt)
+DbSetOrder(nOrderant)
+
+Return
+
+
+/*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ xDelNCC  ¦ Autor ¦ Guilherme/Leonardo    ¦ Data ¦ 27.07.01 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ Borrar los movimientos en SE1 referente aos NCC gerados aut¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦+Uso       ¦ FINA088                                                    ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+*/
+Function F088DelNCC(cSerie,cNumero,cVersao)
+Local aArea := GetArea()
+Local lExistFJU := AliasIndic("FJU") .and. FindFunction("FinGrvEx")
+
+//
+DbSelectArea("SEL")
+DbSetOrder(8)
+DbSeek(xFilial("SEL")+cSerie+cNumero)
+//
+While !EOF() .AND. xFilial('SEL')+cSerie+cNumero == EL_FILIAL+EL_SERIE+EL_RECIBO
+	If cVersao == Nil .Or. cVersao == EL_VERSAO
+		DbSelectArea("SE1")
+		DbSetOrder(2)
+		SE1->(DbSeek(xFilial("SE1")+SEL->EL_CLIENTE+SEL->EL_LOJA+"REC"+SEL->EL_RECIBO))
+		Do While !SE1->(Eof()) .and. ;
+				SE1->E1_FILIAL+SE1->E1_CLIENTE+SE1->E1_LOJA+"REC"+SE1->E1_NUM = xFilial("SE1")+SEL->EL_CLIENTE+;
+				SEL->EL_LOJA+"REC"+SEL->EL_RECIBO
+			If (SE1->E1_TIPO $ MV_CRNEG+","+MVRECANT) .And. (Upper(AllTrim(SE1->E1_ORIGEM)) = "FINA087A" .Or.Upper(AllTrim(SE1->E1_ORIGEM)) = 'FINA840')
+				If lExistFJU
+					FingrvEx("R")
+				EndIf
+				SE1->(RecLock("SE1",.F.))
+				SE1->(DbDelete())
+				SE1->(MsUnLock())
+			EndIf   
+			SE1->(DbSkip())
+		EndDo
+	Endif
+	DbSelectArea('SEL')
+	dBsKIP()
+EnddO
+RestArea(aArea)
+
+Return         
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³FA088DelRAºAutor  ³Microsiga           º Data ³  26/06/12   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Valida se os titulos do tipo RA (processo de adiantamento) º±±
+±±º          ³ foram compensados e caso não os exclui.                    º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ SIGAFIN - Mexico                                           º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FA088DelRA()
+Local aArea		:= GetArea()
+Local aAreaSE1	:= SE1->(GetArea())
+Local aAreaSEL	:= SEL->(GetArea())
+Local cAliasQry := GetNextAlias()
+Local cQuery	:= ""
+
+DbSelectArea("SEL")
+DbSetOrder(8) //EL_FILIAL+EL_SERIE+EL_RECIBO+EL_TIPODOC+EL_PREFIXO+EL_NUMERO+EL_PARCELA+EL_TIPO
+If DbSeek(xFilial("SEL")+TRB->SERIE+TRB->NUMERO)
+
+	cQuery := "	SELECT SE1.R_E_C_N_O_ SE1_RECNO							   	"+CRLF
+	cQuery += "		FROM " + RetSQLName("SE1") + " SE1					   	"+CRLF
+	cQuery += "			INNER JOIN "+ RetSQLName("SED")+" SED ON		   	"+CRLF
+	cQuery += "				SE1.E1_NATUREZ = SED.ED_CODIGO				   	"+CRLF
+	cQuery += "		WHERE SE1.E1_FILIAL		= '" + XFilial("SE1") + "'	   	"+CRLF
+	cQuery += "			AND SED.ED_FILIAL	= '" + XFilial("SED") + "'	   	"+CRLF
+	cQuery += "			AND SE1.D_E_L_E_T_	= ''						   	"+CRLF
+	cQuery += "			AND SED.D_E_L_E_T_	= ''						  	"+CRLF
+	cQuery += "			AND SE1.E1_CLIENTE	= '" + SEL->EL_CLIENTE + "'	   	"+CRLF
+	cQuery += "			AND SE1.E1_LOJA		= '" + SEL->EL_LOJA + "'		"+CRLF
+	cQuery += "			AND SE1.E1_TIPO		= '" + Substr(MVRECANT,1,3) + "'"+CRLF //"RA" no Mexico
+	cQuery += "			AND SE1.E1_RECIBO	= '" + SEL->EL_RECIBO + "'		"+CRLF
+	cQuery += "			AND SE1.E1_ORIGEM	= 'FINA087A'					"+CRLF
+	cQuery += "			AND SED.ED_OPERADT	= '1'							"+CRLF //Operacao de adiantamento igual a SIM
+
+	cQuery := ChangeQuery(cQuery)
+
+	DbUseArea(.T.,'TOPCONN',TcGenQry(,,cQuery),cAliasQry,.T.,.T.)
+
+	While (cAliasQry)->(!Eof())
+
+		SE1->(DbGoTo((cAliasQry)->SE1_RECNO))
+		RecLock("SE1",.F.)
+		SE1->(DbDelete())
+		SE1->(MsUnLock())
+
+	(cAliasQry)->(DbSkip())
+	EndDo
+
+	(cAliasQry)->(DbCloseArea())
+
+EndIf
+
+RestArea(aAreaSEL)
+RestArea(aAreaSE1)
+RestArea(aArea)
+
+Return Nil
+
+/*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ RCBO020  ¦ Autor ¦ BRUNO SOBIESKI        ¦ Data ¦ 12.05.99 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ CANCELACION DEL Recibo (Visualizacao)                      ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Uso       ¦ FINA088                                                    ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+*/
+Function fa088Visual(cAlias)        // incluido pelo assistente de conversao do AP5 IDE em 09/09/99
+
+Local cRecibo   
+Local cSerie 
+Local cCliOrig
+Local cLojOrig
+Local nZ := 0
+Local aAux := {}
+Local nA := 0
+
+Private aHeader :={}
+Private aCols :={}
+
+If Empty(cAlias)
+	nDecs    := MsDecimais(Val(SEL->EL_MOEDA))
+	mv_par06 := Val(SEL->EL_MOEDA)
+EndIf
+
+DbSelectArea("SX3")
+DbSetOrder(2)
+DbSeek("EK_VALOR")
+Aadd(aHeader,{OemToAnsi(STR0022) ,"DETALLE"    ,"@!",15,0,".T.",X3_usado,"C","SEL"}) //"Tipo de Valor"
+Aadd(aHeader,{OemToAnsi(STR0058) ,"EL_PREFIXO" ,"@!",3 ,0,".T.",X3_usado,"C","SEL"}) //"Prefixo"
+Aadd(aHeader,{OemToAnsi(STR0023) ,"EL_SERIE"   ,"@!",3 ,0,".T.",X3_usado,"C","SEL"}) //"Serie"
+Aadd(aHeader,{OemToAnsi(STR0024) ,"EL_NUMERO"  ,"@!",12,0,".T.",X3_usado,"C","SEL"}) //"Numero"
+Aadd(aHeader,{OemToAnsi(STR0025) ,"EL_PARCELA" ,"@!",1 ,0,".T.",X3_usado,"C","SEL"}) //"Cuota"
+Aadd(aHeader,{OemToAnsi(STR0026) ,"EL_TIPO"    ,"@!",3 ,0,".T.",X3_usado,"C","SEL"}) //"Tipo"
+Aadd(aHeader,{OemToAnsi(STR0027+GetMv("MV_MOEDA"+Str(mv_par06,1))) ,"EL_VLMOED1" ,PesqPict("SEL","EL_VALOR",17,mv_par06),17 ,nDecs,".t.",X3_usado,"N","SEL"}) //"Valor "
+Aadd(aHeader,{OemToAnsi(STR0028) ,"EL_DTDIGIT" ,""  , 8,0,".T.",X3_usado,"D","SEL"}) //"Emision"
+
+aCols:={}
+DbSelectArea("SEL")
+DbSetOrder(8)
+If ! Empty(cAlias)
+	cCliente	:= TRB->CLIENTE
+	cLoja		:= TRB->SUCURSAL   
+	cSerie      := TRB->SERIE
+	cRecibo		:= TRB->NUMERO 
+	cCliOrig	:= TRB->CLIORIG
+	cLojOrig	:= TRB->SUCORIG
+	DbSeek(xFilial("SEL")+TRB->SERIE+TRB->NUMERO)
+Else      
+	cSerie      := SEL->EL_SERIE
+	cRecibo		:= SEL->EL_RECIBO 
+	cCliOrig	:= SEL->EL_CLIORIG
+	cLojOrig	:= SEL->EL_LOJORIG
+	DbSeek(xFilial("SEL")+SEL->EL_SERIE+SEL->EL_RECIBO )
+Endif
+
+cRecibo := SEL->EL_RECIBO  
+cSerie  := SEL->EL_SERIE
+
+nZ:=0
+While xFilial("SEL")==EL_FILIAL .And. cRecibo==EL_RECIBO .And. cSerie == EL_SERIE
+	nZ		:=nZ+1
+	aAux	:={}
+	Aadd(aAux,Space(20))
+	For nA:=2  to Len(aHeader)
+		Aadd(aAux,Criavar(aHeader[nA,2]))
+	Next
+
+	Aadd(aAux,.F.)
+	Aadd(aCols,aAux)
+
+	Do Case
+		Case Subs(SEL->EL_TIPODOC,1,2)=="TB"
+			aCols[nZ][1]:= OemToAnsi(STR0029)  // "Titulo Cobrado"
+		Case Subs(SEL->EL_TIPODOC,1,2)=="RA"
+			aCols[nZ][1]:= OemToAnsi(STR0030)	// "Rec.Anticipado"
+		Case Subs(SEL->EL_TIPODOC,1,2)=="RG"
+			aCols[nZ][1]:= OemToAnsi(STR0031)	// "Ret. Ganancias"
+		CASE Subs(SEL->EL_TIPODOC,1,2) =="RV"
+			aCols[nZ][1]:= OemToAnsi(STR0032)	// "Ret. I.V.A."
+		Case Subs(SEL->EL_TIPODOC,1,2)=="RI"
+			aCols[nZ][1]:= OemToAnsi(STR0033)	// "Ret.Ing.Brut."
+		OtherWise
+			aCols[nZ][1]:= OemToAnsi(STR0034)	// "Valor Recib."
+	EndCase
+
+	aCols[nZ][2]:=SEL->EL_PREFIXO  
+	aCols[nZ][3]:=SEL->EL_SERIE
+	aCols[nZ][4]:=SEL->EL_NUMERO
+	aCols[nZ][5]:=SEL->EL_PARCELA
+	aCols[nZ][6]:=SEL->EL_TIPO
+	aCols[nZ][7]:=Round(If( mv_par06==1,EL_VLMOED1,xMoeda(EL_VALOR,Max(Val(EL_MOEDA),1),mv_par06,EL_DTDIGIT,nDecs+1)),nDecs)
+	aCols[nZ][8]:=SEL->EL_DTDIGIT
+
+	SEL->(DbSkip()	)
+EndDo
+
+// @ 65,0  To 280,600 Dialog oDialog Title OemToAnsi(STR0011)  // "Visualizar"
+oDialog := MSDialog():New(65, 0, 280, 600, OemToAnsi(STR0011),,,,,,,,,.t.,,,)
+@  1,4  To 30,297
+IW_MultiLine(33,4,105,297,.F.,.F.,,500)
+@  7,6  Say OemToAnsi(STR0035) + cSerie + Iif(Empty(cSerie),' ',"-")+ cRecibo  SIZE 200,10  //"Detalles del Recibo Nro  "
+@ 19,6  Say OemToAnsi(STR0036) + cCliOrig SIZE 80,10   //"Cliente : "
+@ 19,64 Say OemToAnsi(STR0037) + cLojOrig SIZE 60,10   //"Sucursal :"
+Activate Dialog oDialog CENTERED
+
+If !Empty(cAlias)
+	DbSelectArea("TRB")
+EndIf	
+
+Return
+
+
+/*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦ RCBO021  ¦ Autor ¦ BRUNO SOBIESKI        ¦ Data ¦ 12.05.99 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ AxPesqui para cancelacion de Recibo.                       ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Uso       ¦ FINA088                                                    ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+*/
+Function fa088Buscar()        // incluido pelo assistente de conversao do AP5 IDE em 09/09/99
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Declaracao de variaveis utilizadas no programa atraves da funcao    ³
+//³ SetPrvt, que criara somente as variaveis definidas pelo usuario,    ³
+//³ identificando as variaveis publicas do sistema utilizadas no codigo ³
+//³ Incluido pelo assistente de conversao do AP5 IDE                    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+SetPrvt("CCAMPO,CORD,AORD,NOPT1,")
+
+cCampo := Space(TamSx3("EL_SERIE")[1]) + Space(TamSx3("EL_RECIBO")[1])
+cOrd   := OemToAnsi(STR0002) // "Recibo"
+aOrd   := {}
+Aadd(aOrd,OemToAnsi(STR0002)) // "Recibo"
+@ 5,5 TO 68,400 DIALOG oDlg TITLE OemToAnsi(STR0038) //"Buscar"
+
+@ 1.6 ,002 COMBOBOX cOrd ITEMS aOrd SIZE 165,44 // ON CHANGE (nOpt1:=oCbx:nAt)  OF oDlg
+@ 15  ,002 GET cCampo SIZE 165,10
+@ 1.6 ,170 BMPBUTTON TYPE 1 ACTION Buscar(cCampo)
+@ 14.6,170 BMPBUTTON TYPE 2 ACTION Salir()
+ACTIVATE DIALOG oDlg CENTERED
+RETURN
+
+Static Function Buscar(cCampo)
+DbSelectArea("TRB")
+TRB->(DbSeek(cCampo,.T.))
+Close(oDlg)
+Return
+
+
+Static Function Salir()
+Close(oDlg)
+Return
+
+/*
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦Funçào    ¦FA088COMIS¦ Autor ¦ Paulo Augusto         ¦ Data ¦ 15.08.02 ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Descriçào ¦ Monta array para calcular a comissao do cobrador           ¦¦¦
+¦¦+----------+------------------------------------------------------------¦¦¦
+¦¦¦Uso       ¦ FINA088                                                    ¦¦¦
+¦¦+-----------------------------------------------------------------------+¦¦
+¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦¦
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+*/
+
+Function fa088Comis()
+Local nPerc:=0         
+Local aCpoSEX:={} 
+Local aArea:=GetArea()
+// Verifica comissao de cobrador
+SEX->(DbSetorder(2))
+If SEX->(DbSeek(xFilial("SEX")+SEL->EL_COBRAD+SEL->EL_RECIBO+SEL->EL_TIPODOC+SEL->EL_NUMERO+SEL->EL_SERIE))
+	If SEX->EX_DATA <> cToD("  /  /  ")
+		SAQ->(DbSetOrder(1))
+		SAQ->(Dbseek(xFilial("SAQ")+SEL->EL_COBRAD))
+		nPerc:=SAQ->AQ_COMIS
+	 	//SE MUDAR ALGUMA POSICAO DO ARRAY ABAIXO, PRECISA CORRIGIR TB NOS FONTES FINA016/FINA87A/FINA088.	
+	 	AADD(aCpoSEX,SEL->EL_COBRAD )  
+		AADD(aCpoSEX,SEL->EL_SERIE )	 	
+		AADD(aCpoSEX,SEL->EL_RECIBO )
+		AADD(aCpoSEX,SEL->EL_DTDIGIT )
+		AADD(aCpoSEX,SEL->EL_CLIORIG)
+		AADD(aCpoSEX,SEL->EL_LOJORIG)
+		AADD(aCpoSEX,SEL->EL_VALOR * (-1))
+		AADD(aCpoSEX, nPerc)
+		AADD(aCpoSEX,Val(SEL->EL_MOEDA))
+		AADD(aCpoSEX,(SEL->EL_VALOR * (-1)) *(nPerc/100) )
+		AADD(aCpoSEX,SEL->EL_TIPODOC )	
+		AADD(aCpoSEX,SEL->EL_NUMERO)
+//		AADD(aCpoSEX,SEL->EL_PARCELA)
+		
+		Fa016Calc(aCpoSEX)
+		
+	Else
+		RecLock("SEX",.F.)
+		SEX->(dbDelete())
+		MsUnLock("SEX")
+	EndIf
+EndIf	
+RestArea(aArea)
+Return()		
+
+Function F088NumPend(cSerie,cRecibo)
+Local aArea:=GetArea() 
+Local cRecComp, cSerComp
+
+dbSelectArea("SEL")   
+DbSetOrder(8)
+DbSeek(xFilial("SEL")+cSerie+cRecibo)
+If !Empty(SEL->EL_COBRAD)
+	DbSelectArea("SAQ")
+	DbSetOrder(1)
+	If dbSeek(xFilial("SAQ")+SEL->EL_COBRAD) 
+		cTipo:=AQ_TIPOREC   
+		CSerComp:= cSerie
+		cRecComp:= cRecibo
+		DbSelectArea("SEY")
+		DbSetOrder(1)
+		If dbSeek(xFilial("SEY")+SEL->EL_COBRAD)
+			While !EOF() .and. SEL->EL_COBRAD == SEY->EY_COBRAD 	
+   			If  cTipo == SEY->EY_TIPOREC .and. cRecComp  >= SEY->EY_RECINI .and. cRecComp <= SEY->EY_RECFIN .and. cSerComp == SEY->EY_SERIE  
+   		 		RecLock("SEY",.f.)
+   		 		SEY->EY_RECPEND 	:=SEY->EY_RECPEND +1
+   		 		If SEY->EY_STATUS == "2"
+   		        	MsgStop(OemToAnsi(STR0055)+ SEY->EY_TALAO + OemToAnsi(STR0056) + SEY->EY_COBRAD + OemToAnsi(STR0057)) //"O talao numero : "###" do cobrador numero :"###"  estava encerrado e apartir deste momento sera reaberto "
+   		        	SEY->EY_STATUS	:= "1" 	
+   		 	   	EndIf
+   		 	   	
+   		 	   	MsUnlock()
+   		 		Exit
+   		 	EndIf	
+     			DbSkip()
+			Enddo
+		EndIf
+	EndIf
+EndIf   
+RestArea(aArea)
+Return()
+
+
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³FINA088   ºAutor  ³Sabrina P. Soares   º Data ³  24/06/04   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Exclusao das retencoes associadas com o recebimento        º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function F088DelRet(aTitRec,cSerie,cNumero)
+Local lEstorna := (GetNewPar("MV_DELRET","D") == "E" )  
+Local lCmpEst  := SFE->(FieldPos("FE_NRETORI")) > 0 .And. SFE->(FieldPos("FE_DTRETOR")) > 0
+Local aAreaAux := {}
+Local aRegSFE  := {}
+Local cRecibo  := ""
+Local dEmissao := CtoD('')
+Local nI
+
+Private acerts:= {}
+cAliasAnt:=ALIAS()
+nOrderAnt:=IndexOrd() 
+
+If cPaisLoc $ "ARG|PER|COS|PAR" 
+	If SIX->(DbSeek('SFE6'))
+		DbSelectArea("SFE")
+		dBsetOrder(6)   // ordem por recibo
+		DbSeek(xFilial("SFE")+Alltrim(cNumero))
+		Do While (xFilial("SFE")==FE_FILIAL .And. Alltrim(cNumero)==Alltrim(FE_RECIBO))
+
+			//-- Apaga títulos de Retenção gerados pelo configurador de impostos.
+			If cPaisLoc == "COS"
+				aAreaAux := {SE1->(GetArea()),SEL->(GetArea()),SFE->(GetArea()),GetArea()}					
+				If (nI := aScan(aTitRec,{|x| x == xFilial("SE1")+SFE->(FE_SERIE+FE_NFISCAL+FE_PARCELA+FE_TPTPAI) } )) > 0 
+					SE1->(DbSetOrder(1)) //--E1_FILIAL+E1_PREFIXO+E1_NUM+E1_PARCELA+E1_TIPO
+					SEL->(DbSetOrder(2)) //-- EL_FILIAL+EL_PREFIXO+EL_NUMERO+EL_PARCELA+EL_TIPO+EL_CLIORIG+EL_LOJORIG
+
+					//-- Se não encontrou o titulo principal em outro recibo, exclui a retenção
+					If SE1->(MsSeek(aTitRec[nI])) .And. Empty(cRecibo)
+						//-- Busca o título de Retenção e o deleta
+						If SE1->(MsSeek(Left(aTitRec[nI],Len(aTitRec[nI])-Len(SEL->EL_TIPO))+SFE->FE_TPTIMP))
+							RecLock("SE1" ,.F.,.T.)
+							dbDelete()
+							MsUnLock()
+						EndIf
+					EndIf
+					aEval( aAreaAux, {|xArea| RestArea(xArea) })
+				EndIf
+				//Atualiza os documentos de retenção criados proporcionalmente pela baixa parcial-
+				F088UpDcRetencao(cNumero,cSerie,SFE->FE_FILIAL,SFE->FE_SERIE,SFE->FE_NFISCAL,SFE->FE_PARCELA,SFE->FE_TPTIMP,FE_CLIENTE,SFE->FE_LOJCLI,SFE->FE_VALIMP,SFE->FE_TPTPAI)
+			EndIf
+
+
+			If Empty(SFE->FE_FORNECE) .And. Empty(SFE->FE_DTESTOR) .And. lEstorna .And. lCmpEst		// Gera um registro de estorno das retenções.
+
+				// Atualiza o registro da retenção atual com a data do estorno		
+				RecLock("SFE",.F.)
+				Replace SFE->FE_DTESTOR With dDatabase
+				MsUnLock()
+				
+				If cPaisLoc == "ARG"
+					If SFE->FE_TIPO == "G"
+						cImp:="GANAN"
+					ElseIf SFE->FE_TIPO == "B"
+						cImp:="IB "	
+					ElseIf SFE->FE_TIPO == "I"
+						cImp:="IVA"	
+					ElseIf SFE->FE_TIPO == "S"
+						cImp:="SU "
+					ElseIf SFE->FE_TIPO == "L"
+						cImp:="SI "
+					ElseIf SFE->FE_TIPO == "Z"
+						cImp:="SIS"
+					EndIf	
+				ElseIf cPaisLoc == "PER
+					If SFE->FE_TIPO == "I"
+						cImp:="IGV"	
+					EndIf	
+				ElseIf cPaisLoc == "COS"
+					//cImp := SFE->FE_TPTIMP
+				EndIf
+				
+				nRecReg :=SFE->(Recno())
+				nValImp:= SFE->FE_VALIMP * (-1)
+				nValBase:= SFE->FE_VALBASE * (-1)		                   
+				nValReten:= SFE->FE_RETENC * (-1)
+				nValDeduc:= SFE->FE_DEDUC * (-1)
+				nDtRetOrig := SFE->FE_EMISSAO
+				nNroOrig := SFE->FE_NROCERT			
+				dDtEstor := dDatabase
+				nRecInc := 0               
+				
+				PmsCopyReg("SFE",nRecReg,{{"FE_EMISSAO",dDtEstor},{"FE_VALIMP",nValImp},{"FE_VALBASE",nValBase},{"FE_RETENC",nValReten},{"FE_DEDUC",nValDeduc},{"FE_DTRETOR",nDtRetOrig},{"FE_NRETORI",nNroOrig}},@nRecInc)
+			ElseIf !lEstorna						  
+				RecLock("SFE",.F.)
+				DbDelete()
+				MsUnLock()
+			EndIf
+
+			SFE->(DbSkip())
+		EndDo
+	Endif
+Endif
+
+DbSelectArea(cAliasAnt)
+DbSetOrder(nOrderant)
+
+Return
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³MenuDef   ³ Autor ³ Ana Paula N. Silva     ³ Data ³22/11/06 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³ Utilizacao de menu Funcional                               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Retorno   ³Array com opcoes da rotina.                                 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³Parametros do array a Rotina:                               ³±±
+±±³          ³1. Nome a aparecer no cabecalho                             ³±±
+±±³          ³2. Nome da Rotina associada                                 ³±±
+±±³          ³3. Reservado                                                ³±±
+±±³          ³4. Tipo de Transa‡„o a ser efetuada:                        ³±±
+±±³          ³		1 - Pesquisa e Posiciona em um Banco de Dados     ³±±
+±±³          ³    2 - Simplesmente Mostra os Campos                       ³±±
+±±³          ³    3 - Inclui registros no Bancos de Dados                 ³±±
+±±³          ³    4 - Altera o registro corrente                          ³±±
+±±³          ³    5 - Remove o registro corrente do Banco de Dados        ³±±
+±±³          ³5. Nivel de acesso                                          ³±±
+±±³          ³6. Habilita Menu Funcional                                  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³   DATA   ³ Programador   ³Manutencao efetuada                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³          ³               ³                                            ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Static Function MenuDef()
+Local lFA088BTN := ExistBlock("FA088BTN")
+Local aRotina 
+aRotina:= {	{ OemToAnsi(STR0010),'fa088Buscar',0 ,1,,.F.},; // "bUscar"
+					{ OemToAnsi(STR0011),'fa088Visual',0 ,1},;  // "Visualizar"
+					{ OemToAnsi(STR0053),'fa088Cancel',0 ,3},;  // "Analuar   "
+					{ OemToAnsi(STR0012),'fa088Cancel',0 ,4},;  // "Borrar"
+					{ OemToAnsi(STR0070),"FA088Leg",0,5,0,.F.}}	//"Legenda"		
+
+If lFA088BTN
+	aRotina := Execblock("FA088BTN",.F.,.F.,aRotina)
+EndIF
+
+						
+Return(aRotina)
+            
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³F088TEL   ºAutor  ³Mauricio Pequim Jr  º Data ³  21/05/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Monta tela com a markbrowse para escolha dos recibos a se-  º±±
+±±º          ³rem cancelados.                                             º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ Cancelamento de Recibos (Painel Financeiro apenas)         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Static Function F088TEL(cAlias,cCpoMark,cCpo,aCampos,cMarca,nOpcAuto)
+                         
+Local nOpca   := 0
+Local aCores  := {}
+
+Aadd(aCores, { 'Empty(CANCELADA) .and. Empty(TRB->PODE)', "BR_VERDE" } )//"Titulo Protestado"
+Aadd(aCores, { '!Empty(CANCELADA) .OR. !Empty(TRB->PODE)', "BR_VERMELHO" } )// "Titulo em Carteira"
+
+aSize := MSADVSIZE()
+
+DEFINE MSDIALOG oDlg TITLE STR0009 From aSize[7],0 To aSize[6],aSize[5] OF oMainWnd PIXEL  //"Cancelamento do Recibo"
+oDlg:lMaximized := .T.
+
+(cALIAS)->(Dbgotop())
+
+oMark:=MsSelect():New(cAlias,cCpoMark,cCpo,aCampos,,cMarca,{02,1,123,316},,,,,aCores)
+oMark:oBrowse:lhasMark := .t.
+oMark:oBrowse:lCanAllmark := .t.
+oMark:oBrowse:Align := CONTROL_ALIGN_ALLCLIENT                                 •
+oMark:oBrowse:REFRESH()	
+
+ACTIVATE MSDIALOG oDlg  ON INIT (FaMyBar(oDlg,{|| nOpca := 1,oDlg:End()},{|| nOpcA := 0,oDlg:End()}))
+
+DbSelectArea("SEL")
+FinVisual("SEL",FinWindow,SE1->(Recno()))
+
+If nOpca == 1
+	Fa088Cancel(cAlias,nOpcAuto)
+Endif
+
+Return
+
+
+
+
+/*/
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o    ³FinA088T   ³ Autor ³ Marcelo Celi Marques ³ Data ³ 27.03.08 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³ Chamada semi-automatica utilizado pelo gestor financeiro   ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ FINA088                                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function FinA088T(aParam)
+
+	cRotinaExec := "FINA088"
+	ReCreateBrow("SEL",FinWindow)      	
+	FinA088(aParam[1])
+	ReCreateBrow("SEL",FinWindow)      	
+	dbSelectArea("SEL")
+	
+	INCLUI := .F.
+	ALTERA := .F.
+
+Return .T.	
+
+/*/
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o    ³Fa088VldCa  ³ Autor ³ Ana Paula Nasc. Silva³Data ³ 26.11.09 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³ validação do cancelamento para verificar apuração(Peru)    ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ FINA088                                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function Fa088VldCa(cNumero,lHelp)
+Local aArea		:= GetArea()
+Local aAreaSE1	:= SE1->(GetArea())
+Local aAreaSEL	:= SEL->(GetArea())
+Local cAliasQry := GetNextAlias()
+Local aDatas	:= {}
+Local aFiles	:= Iif(cPaisLoc=="PER",Array(ADIR("*.IG")),{}) 
+Local aHelpEng	:= {}
+Local aHelpEsp	:= {}
+Local aHelpPor	:= {}
+Local cQuery	:= ""
+Local lRet		:= .T.
+Local nX		:= 0
+Default lHelp	:=	.T.
+If cPaisLoc=="PER"
+	DbSelectArea("SFE") 
+	DbSetOrder(6)   // / Pesquisa por recibo
+	If	SFE->(dbSeek(xFilial("SFE")+ cNumero+ "P"))
+		//Exemplo de nome de arquivo de apuração: ADDMMAADDMMAA0101.II, onde:
+		//A	Indica que o arquivo em questão é de apuração de impostos.
+		//DDMMAA	Data inicial do processamento (dia, com dois caracteres, mês, com dois caracteres e ano, com dois caracteres)
+		//DDMMAA	Data final do processamento (dia, com dois caracteres, mês, com dois caracteres e ano, com dois caracteres)
+		//01	Código da empresa que está efetuando a apuração.
+		//01	Código da filial que está efetuando a apuração.
+		//II	Indica o imposto apurado, sendo:
+			//IG = IGV;
+			//IS = ISC
+		ADIR("A????????????"+cEmpAnt+cFilAnt+".IG", aFiles)
+		For nX:=1 TO Len(aFiles)
+			AAdd(aDatas,{Ctod(Substr(aFiles[nX],2,2)+"/"+Substr(aFiles[nX], 4,2)+"/"+Substr(aFiles[nX],6,2)),;
+					Ctod(Substr(aFiles[nX],8,2)+"/"+Substr(aFiles[nX],10,2)+"/"+Substr(aFiles[nX],12,2))})
+		Next
+		For nX:= 1 To Len(aDatas)
+			If SFE->FE_EMISSAO >= aDatas[nX,1] .And. SFE->FE_EMISSAO <= aDatas[nX,2]
+				If Aviso(STR0059,STR0060+CHR(13)+CHR(10)+STR0061,{STR0062,STR0063}) == 2
+					lRet	:=	.F.	
+				Endif			
+				Exit
+			Endif
+		Next	
+	Endif
+
+ElseIf cPaisLoc == "MEX" .And. X3Usado("ED_OPERADT")
+	
+	DbSelectArea("SEL")
+	DbSetOrder(8) //EL_FILIAL+EL_SERIE+EL_RECIBO+EL_TIPODOC+EL_PREFIXO+EL_NUMERO+EL_PARCELA+EL_TIPO
+	If DbSeek(xFilial("SEL")+TRB->SERIE+TRB->NUMERO)
+	
+		cQuery := "	SELECT SE1.R_E_C_N_O_ SE1_RECNO							   	"+CRLF
+		cQuery += "		FROM " + RetSQLName("SE1") + " SE1					   	"+CRLF
+		cQuery += "			INNER JOIN "+ RetSQLName("SED")+" SED ON		   	"+CRLF
+		cQuery += "				SE1.E1_NATUREZ = SED.ED_CODIGO				   	"+CRLF
+		cQuery += "		WHERE SE1.E1_FILIAL		= '" + XFilial("SE1") + "'	   	"+CRLF
+		cQuery += "			AND SED.ED_FILIAL	= '" + XFilial("SED") + "'	   	"+CRLF
+		cQuery += "			AND SE1.D_E_L_E_T_	= ''						   	"+CRLF
+		cQuery += "			AND SED.D_E_L_E_T_	= ''						  	"+CRLF
+		cQuery += "			AND SE1.E1_CLIENTE	= '" + SEL->EL_CLIENTE + "'	   	"+CRLF
+		cQuery += "			AND SE1.E1_LOJA		= '" + SEL->EL_LOJA + "'		"+CRLF
+		cQuery += "			AND SE1.E1_TIPO		= '" + Substr(MVRECANT,1,3) + "'"+CRLF //"RA" no Mexico
+		cQuery += "			AND SE1.E1_BAIXA	<> ''                           "+CRLF
+		cQuery += "			AND SE1.E1_RECIBO	= '" + SEL->EL_RECIBO + "'		"+CRLF
+		cQuery += "			AND SE1.E1_ORIGEM	= 'FINA087A'					"+CRLF
+		cQuery += "			AND SED.ED_OPERADT	= '1'							"+CRLF //Operacao de adiantamento igual a SIM
+
+		cQuery := ChangeQuery(cQuery)
+
+		DbUseArea(.T.,'TOPCONN',TcGenQry(,,cQuery),cAliasQry,.T.,.T.)
+
+		If (cAliasQry)->(!Eof())
+			lRet := .F.
+
+			aHelpPor := {"Há titulo(s) de adiantamento total ou","parcialmente compensado(s)."}
+			aHelpEsp := {"Hay titulo(s) de anticipo total o"	,"parcialmente compensado(s)."}
+			aHelpEng := {"There are advance bills partially or"	,"totally paid."}
+			PutHelp("PFA088VLDCOMP",aHelpPor,aHelpEng,aHelpEsp,.F.)
+
+			aHelpPor := {"Verifique o(s) documento(s) de saida no","qual houve a compensação."}
+			aHelpEsp := {"Verifique el/los documento(s) de salida","en el cual se produjo la compensacion."}
+			aHelpEng := {"Check the outbound documents paid."}
+			PutHelp("SFA088VLDCOMP",aHelpPor,aHelpEng,aHelpEsp,.F.)				
+
+			Help(" ",1,"FA088VLDCOMP")
+			
+		EndIf
+
+		(cAliasQry)->(DbCloseArea())
+
+	EndIf
+
+EndIf
+
+RestArea(aAreaSEL)
+RestArea(aAreaSE1)
+RestArea(aArea)
+
+Return (lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³SE5ProcIndºAutor  ³ Pedro Pereira Lima º Data ³  12/05/11   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Retorna a posição onde esta o indice E5_FILIAL+E5_PROCTRA  º±±
+±±º          ³ pois esses indices estão em desacordo no dicionario atual  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ FINA088 - exclusão de cobranças diversas                  º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function SE5ProcInd()
+Local nOrdem := 0
+
+DbSelectArea("SIX")
+DbSetOrder(1)
+DbSeek("SE5")
+While SIX->INDICE == "SE5" .And. !SIX->(Eof())
+	nOrdem++
+	If SIX->ORDEM == "F" .Or. SIX->CHAVE $ "E5_PROCTRA" //Verifico se o indice posicionado contem o campo E5_PROCTRA
+		Exit
+	EndIf
+	SIX->(DbSkip())
+EndDo
+
+Return nOrdem
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³FA088CkSEF  ºAutor ³ Wagner Montenegro º Data ³ 18/08/2011 º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDescricao ³ Validação status do cheque p/Geração TRB cancel. recibo   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±³ Uso      ³ Argentina                                                 ³±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+FUNCTION FA088CkSEF(cBcoCH,cAgeCH,cCtaCH,cPrxCH,cNumCH) 
+Local aAreaSEF:=SEF->(GetArea())
+Local nRet:=2
+	SEF->(DbSetOrder(6))
+	If SEF->(DbSeek(xFilial("SEF")+"R"+cBcoCH+cAgeCH+cCtaCH+Substr(cNumCH,1,TamSX3("EF_NUM")[1])+cPrxCH))
+	   If SEF->EF_STATUS<>"00"
+			If SEF->EF_STATUS<>"01"
+			   nRet:=0
+			Elseif SEF->EF_STATUS=="01" .and. FRF->(dbSeek(xFilial("FRF")+SEF->EF_BANCO+SEF->EF_AGENCIA+SEF->EF_CONTA+SEF->EF_PREFIXO+SEF->EF_NUM))
+   	      nRet:=0
+   	   Else
+   	   	nRet:=1
+			Endif
+		Else
+			If FRF->(dbSeek(xFilial("FRF")+SEF->EF_BANCO+SEF->EF_AGENCIA+SEF->EF_CONTA+SEF->EF_PREFIXO+SEF->EF_NUM))
+				nRet:=0
+			Else
+				nRet:=2
+			Endif
+		Endif
+   Endif
+
+SEF->(RestArea(aAreaSEF))		
+Return(nRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³FA088MkAll  ºAutor ³ Marcos Berto      º Data ³ 06/08/12   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDescricao ³ Validação de seleção p/ cancelamento do recibo (ALL)      º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±³ Uso      ³ Argentina                                                 ³±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function FA088MkAll(cAlias,cCampo)
+
+While !(cAlias)->(Eof())
+
+	FA088CkCan(cAlias,(cAlias)->&cCampo)
+	(cAlias)->(dbSkip())	
+
+EndDo 
+
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³FA088CkCan  ºAutor ³ Wagner Montenegro º Data ³ 18/08/2011 º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDescricao ³ Validação de seleção no TRB p/ cancelamento do recibo     º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±³ Uso      ³ Argentina                                                 ³±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function FA088CkCan(cAlias,cRecibo)
+Local lRet:=.T. 
+Local lMarca := NIL
+If Empty((cAlias)->MARK) 
+	If Empty((cAlias)->PODE) .and. Empty((cAlias)->CANCELADA)
+	 	If (cAlias)->CHEQUE=="N" 
+	  		If !IsInCallStack("FA088MkAll")
+	  			Help(" ",1,"HELP",STR0064,STR0065,1,0)//"FA088 - CHEQUE EM CARTEIRA"//"Este recibo possui cheque em carteira no Controle de Cheques."
+	  		EndIf
+	  		lRet:=.F.
+	   Elseif (cAlias)->CHEQUE=="U" 
+	  		If !IsInCallStack("FA088MkAll")
+	  			Help(" ",1,"HELP",STR0066,STR0067,1,0)//"FA088 - RECIBO LIQUIDADO"//"Este recibo não pode ser cancelado ou excluido."
+	  		EndIf
+	  		lRet:=.F.	   
+	  	Endif
+		If lRet
+		   If (lMarca==NIL)
+		   	lMarca := ((cAlias)->MARK== cMarcaTR)
+		   Endif
+		   TRB->MARK := If(lMarca,"",cMarcaTR)
+		Endif
+	Else
+		If (cAlias)->PODE == "C"
+			Help(" ",1,"HELP",STR0080,STR0081,1,0)//"FA088 - MOV. COMPENSADO"//"Este recibo possui mov. bancários compensados"	
+		ElseIf !IsInCallStack("FA088MkAll")
+			Help(" ",1,"HELP",STR0068,STR0069,1,0)//"FA088 - RECIBO LIQUIDADO"//"Este recibo não pode ser cancelado ou excluido."
+		EndIf
+		lRet:=.F.
+	Endif
+Else
+   (cAlias)->MARK := ""
+Endif	
+
+Return(lRet)
+
+/*/
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o    ³FA088Leg³ Autor ³Wagner Montenegro        ³ Data ³18.08.2011 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao ³Exibe uma janela contendo a legenda                          ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso       ³                                                             ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function FA088Leg()
+
+Local aCores     := {}
+aAdd(aCores,{"BR_VERDE"		,STR0071}) //"Disponivel"
+aAdd(aCores,{"BR_VERMELHO"	,STR0072}) //"Indisponivel"
+If cPaisLoc=="ARG"
+	aAdd(aCores,{"BR_LARANJA"	,STR0073}) //"Possui Cheque em Carteira"
+	aAdd(aCores,{"BR_AMARELO"	,STR0074}) //"Pendente de Cancelamento"
+	aAdd(aCores,{"BR_PINK"		,STR0079}) //"Pendente de Cancelamento"
+Endif 
+
+BrwLegenda(cCadastro,STR0075,aCores) //Legenda//"Status para Cancelamento"
+
+Return
+
+/*/
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o    ³FA088PMS   ³ Autor ³Jandir Deodato        ³ Data ³04/09/12   ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao ³Valida se o recibo está apropriado no Totvs Obras e Projetos ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso       ³                                                             ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Static Function FA088PMS()
+Local aArea
+Local aAreaSE1
+Local aAreaAFT
+Local cAliasTMP
+Local lRet:=.T.
+aArea:=GetArea()
+dbSelectArea("SE1")
+aAreaSE1:=SE1->(GetArea())
+SE1->(dbSetOrder(1))//FILIAL+PREFIXO+NUM+PARCELA+TIPO
+dbSelectArea("AFT")
+aAreaAFT:=AFT->(GetArea())
+AFT->(dbSetOrder(2))//FILIAL+PREFIXO+NUM+PARCELA+TIPO+CLIENTE+LOJA+PROJETO+REVISAO+TAREFA
+cAliasTMP:=GetNextAlias()
+If SE1->(dbSeek(xFilial("SE1")+SEL->EL_PREFIXO+SEL->EL_NUMERO+SEL->EL_PARCELA+SEL->EL_TIPO))
+	If AFT->(dbSeek(xFilial("SE2")+SEL->EL_PREFIXO+SEL->EL_NUMERO+SEL->EL_PARCELA+SEL->EL_TIPO+SEL->EL_CLIENTE+SEL->EL_LOJA))
+		cQuery:="SELECT AFT_VIAINT FROM " +RetSqlName("AFT")
+		cQuery+=" WHERE AFT_FILIAL = '"+xFilial("AFT") + "' AND AFT_PREFIX ='"+SEL->EL_PREFIXO+"' AND AFT_NUM ='"+SEL->EL_NUMERO+"'"
+		cQuery+=" AND AFT_PARCEL='"+SEL->EL_PARCELA+"' AND AFT_TIPO='"+SEL->EL_TIPO+"' AND AFT_CLIENT='"+SEL->EL_CLIENTE+"'"
+		cQuery+=" AND AFT_LOJA='"+SEL->EL_LOJA+"' AND D_E_L_E_T_ =' ' "
+		cQuery:=ChangeQuery(cQuery)
+		If Select(cAliasTMP)>0
+			(cAliasTMP)->(dbCloseArea())
+		EndIf
+		dbUseArea(.T., "TOPCONN", TCGenQry(,,cQuery), cAliasTMP, .T., .T.)
+		(cAliasTMP)->(dbGoTop())
+		While (cAliasTMP)->(!EOF()) .and. lRet
+			If (cAliasTMP)->AFT_VIAINT=='S'
+				lRet:=.F.
+				Help( " ", 1, "PMSXTOP",, OemToAnsi(STR0076)+" "+"("+SEL->EL_TIPO+")"+" "+rTrim(SEL->EL_NUMERO)+" " +OemToAnsi(STR0077)+CRLF+OemToAnsi(STR0078), 1, 0 )//O Título + "vinculado a este recibo esta apropriado  no Totvs Obras e Projetos." +"Desfaça a apropriação no TOP antes de cancelar o recibo"
+			Endif
+			(cAliasTMP)->(dbSkip())
+		EndDo
+		(cAliasTMP)->(dbCloseArea())
+		If lRet
+			PMSWriteRC(2,"SE1")//extorno
+			PMSWriteRC(3,"SE1")//exclusao
+		Endif
+	Endif
+Endif
+RestArea(aAreaAFT)
+RestArea(aAreaSE1)
+RestArea(aArea)
+Return lREt
+
+/*/
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o    ³FA088PMS   ³ Autor ³Daniel Mendes        ³ Data ³08/05/14    ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao ³Valida os documentos de retencao gerados proporcionalmente   ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso       ³Uso exclusivo da Costa Rica que gera retencao na baixa       ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Static Function F088UpDcRetencao(cTrbNumero,cTrbSerieD,cFilialRet,cPrefixRet,cNumeroRet,cParcelRet,cTipoDocRet,cClientRet,cLojCliRet,cVlrDocRet,cTipPaiRet)
+Local aAreaAuxTb := {}
+Local cParAuxDoc := ""
+local cTitAuxPai := ""
+Local cAliasAnt  := ""
+Local lAchouDcto := .F.
+Local lVlrDctoIg := .F.
+Local nOrdemSEL  := 0
+
+	If cTipoDocRet$MVABATIM .And. cPaisLoc $ "COS"
+		aAreaAux   := {SE1->(GetArea()),SEL->(GetArea()),GetArea()}
+		cParAuxDoc := cParcelRet
+		cAliasAnt  := Alias()
+		SE1->(DbSetOrder(1))
+
+		If SE1->(DbSeek(xFilial("SE1")+cPrefixRet+cNumeroRet+cParcelRet+cTipoDocRet+cClientRet+cLojCliRet))
+			cTitAuxPai := SE1->E1_TITPAI
+			lVlrDctoIg := SE1->E1_VALOR == cVlrDocRet
+
+			//Faz a busca pelo documento que originou a retenção, a parcela pode ser diferente, portanto é feita uma busca até encontrar o mesmo
+			If !SE1->(DbSeek(xFilial("SE1")+cPrefixRet+cNumeroRet+cParcelRet+cTipPaiRet+cClientRet+cLojCliRet))
+				While !Empty(AllTrim(cParAuxDoc)) .And. !lAchouDcto
+					If AllTrim(cParAuxDoc) == "1"//Parcela anterior é vazia
+						cParAuxDoc := Space(Len(SE1->E1_PARCELA))
+					Else
+						cParAuxDoc := Chr(Asc(cParAuxDoc) - 1)
+					EndIf
+					If SE1->(DbSeek(xFilial("SE1")+cPrefixRet+cNumeroRet+cParAuxDoc+cTipPaiRet+cClientRet+cLojCliRet))
+						If AllTrim(SE1->E1_PREFIXO+SE1->E1_NUM+SE1->E1_PARCELA+SE1->E1_TIPO+SE1->E1_CLIENTE+SE1->E1_LOJA) == AllTrim(cTitAuxPai)
+							nOrdemSEL := SEL->(IndexOrd())
+							SEL->(DbSetOrder(2))
+							If SEL->(DbSeek(xFilial("SEL")+SE1->E1_PREFIXO+SE1->E1_NUM+SE1->E1_PARCELA+SE1->E1_TIPO+SE1->E1_CLIENTE+SE1->E1_LOJA))
+								lAchouDcto := .T.
+								F088AtuaSE1(cTrbSerieD,cTrbNumero,.F.,cParcelRet)
+							EndIf
+							SEL->(DbSetOrder(nOrdemSEL))
+						EndIf
+					EndIf
+				EndDo
+			EndIf
+
+			//Apaga o documento de retenção encontrado, caso o documento original também seja encontrado
+			If lAchouDcto .And. lVlrDctoIg
+				SE1->(DbSeek(xFilial("SE1")+cPrefixRet+cNumeroRet+cParcelRet+cTipoDocRet+cClientRet+cLojCliRet))
+				RecLock("SE1",.F.)
+				Replace SE1->E1_BAIXA  With Ctod("  /  /  ")
+				Replace SE1->E1_RECIBO With Space(Len(SE1->E1_RECIBO))
+				Replace SE1->E1_SERREC With Space(Len(SE1->E1_SERREC))
+				Replace SE1->E1_SALDO  With cVlrDocRet
+				SE1->(DbDelete())
+				SE1->(MsUnLock())
+			EndIf
+		EndIf
+
+		aEval(aAreaAuxTb,{|xArea| RestArea(xArea)})
+		dbSelectArea(cAliasAnt)
+	EndIf
+Return

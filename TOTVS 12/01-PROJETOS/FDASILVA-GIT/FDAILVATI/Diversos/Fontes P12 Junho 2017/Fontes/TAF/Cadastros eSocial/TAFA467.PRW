@@ -1,0 +1,795 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "FWMVCDEF.CH"
+#INCLUDE "TAFA467.CH"
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFA467
+
+Cadastro MVC de Tabela de Carreiras do eSocial
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFA467() 
+
+Local	oBrw	:= FWmBrowse():New()
+	
+If(TAFAlsInDic("T5K"))
+	oBrw:SetDescription(STR0001) //"Cadastro de Tabela de Carreiras Públicas"
+	oBrw:SetAlias("T5K")
+	oBrw:SetMenuDef("TAFA467")
+	oBrw:SetFilterDefault( "T5K_ATIVO == '1'" ) //Filtro para que apenas os registros ativos sejam exibidos (1 = Ativo, 2 = Inativo)
+	oBrw:AddLegend( "T5K_EVENTO == 'I' ", "GREEN" , STR0006 ) //"Registro Incluído"
+	oBrw:AddLegend( "T5K_EVENTO == 'A' ", "YELLOW", STR0007 ) //"Registro Alterado"
+	oBrw:AddLegend( "T5K_EVENTO == 'E' ", "RED"   , STR0008 ) //"Registro Excluído"
+	
+	oBrw:Activate()
+EndIf
+
+Return()
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} MenuDef
+
+Funcao generica MVC com as opcoes de menu
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function MenuDef()
+
+Local aFuncao := { 	{ "" , "TAF467Xml" , "1" },;
+					{ "" , "TAF467Vld" , "2" },;
+					{ "" , "xFunHisAlt( 'T5K' , 'TAFA467' )", "3" } ,;
+					{ "" , "TAFXmlLote( 'T5K', 'S-1035' , 'evtTabCarreira' , 'TAF467Xml' )" , "5" } }
+
+Local aRotina := {}
+
+lMenuDif := Iif( Type( "lMenuDif" ) == "U", .F., lMenuDif )
+
+If lMenuDif
+	ADD OPTION aRotina Title STR0009 Action 'VIEWDEF.TAFA467' OPERATION 2 ACCESS 0 //"Visualizar"
+Else
+	aRotina	:=	xFunMnuTAF( "TAFA467" , , aFuncao)
+EndIf
+
+Return( aRotina )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ModelDef
+
+Funcao generica MVC do model
+
+@return oModel - Objeto do Modelo MVC
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ModelDef()
+
+Local oStruT5K  := FwFormStruct(1,"T5K")
+
+Local oModel    := MPFormModel():New("TAFA467",,,{|oModel| SaveModel(oModel)})
+
+lVldModel := Iif( Type( "lVldModel" ) == "U", .F., lVldModel )
+
+If lVldModel
+	oStruT5K:SetProperty( "*", MODEL_FIELD_VALID, {|| lVldModel })
+EndIf
+
+oModel:AddFields("MODEL_T5K",/*cOwner*/,oStruT5K)
+
+oModel:GetModel("MODEL_T5K" ):SetPrimaryKey({"T5K_CODIGO","T5K_DTINI","T5K_DTFIN"})
+	
+Return(oModel)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ViewDef
+
+Funcao generica MVC do View
+
+@return oView - Objeto da View MVC
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ViewDef()
+
+Local oModel   := FwLoadModel("TAFA467")
+Local oStruT5K := FwFormStruct(2,"T5K")
+Local oView    := FwFormView():New()
+
+oView:SetModel(oModel)
+oView:AddField("VIEW_T5K",oStruT5K,"MODEL_T5K")
+oView:EnableTitleView("VIEW_T5K", STR0001 )
+
+
+oView:CreateHorizontalBox("FIELDST5K",100)
+oView:SetOwnerView("VIEW_T5K","FIELDST5K")
+
+
+
+/*-----------------------------------------------------------------------------------
+Esconde campos de controle interno
+-------------------------------------------------------------------------------------*/
+lMenuDif := Iif( Type( "lMenuDif" ) == "U", .F., lMenuDif )
+
+If !lMenuDif
+	xFunRmFStr(@oStruT5K,"T5K")
+EndIf
+
+Return(oView)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SaveModel
+
+Funcao de gravacao dos dados, chamada no final, no momento da
+confirmacao do modelo
+
+@Param  oModel -> Modelo de dados
+
+@Return .T.
+
+@Author Vitor Siqueira
+@Since 12/01/2017
+@Version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function SaveModel( oModel )
+
+Local cVerAnt		:= ""
+Local cProtocolo	:= ""
+Local cEvento		:= ""
+Local cVersao		:= ""
+Local cChvRegAnt	:= ""
+Local nOperation	:= oModel:GetOperation()
+Local nT5K			:= 0
+Local aGrava		:= {}
+Local oModelT5K		:= Nil
+Local lRetorno		:= .T.
+
+Begin Transaction
+
+	If nOperation == MODEL_OPERATION_INSERT
+		oModel:LoadValue( "MODEL_T5K", "T5K_VERSAO", xFunGetVer() )
+		FwFormCommit( oModel )
+
+	ElseIf nOperation == MODEL_OPERATION_UPDATE .or. nOperation == MODEL_OPERATION_DELETE
+
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Seek para posicionar no registro antes de realizar as validacoes,³
+		//³visto que quando nao esta posicionado nao eh possivel analisar   ³
+		//³os campos nao usados como _STATUS                                ³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	    T5K->( DbSetOrder( 5 ) )
+	    If T5K->( MsSeek( xFilial( 'T5K' ) + FwFldGet('T5K_ID') + '1' ) )
+	    
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Se o registro ja foi transmitido³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			If T5K->T5K_STATUS == "4" 
+	
+				oModelT5K := oModel:GetModel( "MODEL_T5K" )
+	
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Busco a versao anterior do registro para gravacao do rastro³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				cVerAnt    := oModelT5K:GetValue( "T5K_VERSAO" )
+				cProtocolo := oModelT5K:GetValue( "T5K_PROTUL" )
+				cEvento    := oModelT5K:GetValue( "T5K_EVENTO" )
+		
+				If nOperation == MODEL_OPERATION_DELETE .And. cEvento == "E" 
+					// Não é possível excluir um evento de exclusão já transmitido
+					TAFMsgVldOp(oModel,"4")
+					lRetorno := .F.
+				Else
+	
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Neste momento eu gravo as informacoes que foram carregadas na tela³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					For nT5K := 1 to Len( oModelT5K:aDataModel[ 1 ] )
+						aAdd( aGrava, { oModelT5K:aDataModel[ 1, nT5K, 1 ], oModelT5K:aDataModel[ 1, nT5K, 2 ] } )
+					Next nT5K
+
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Seto o campo como Inativo e gravo a versao do novo registro³
+					//³no registro anterior                                       ³
+					//|                                                           |
+					//|ATENCAO -> A alteracao destes campos deve sempre estar     |
+					//|abaixo do Loop do For, pois devem substituir as informacoes|
+					//|que foram armazenadas no Loop acima                        |
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					FAltRegAnt( 'T5K', '2' ,.F.,FwFldGet("T5K_DTFIN"),FwFldGet("T5K_DTINI"),T5K->T5K_DTINI )
+		
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Neste momento eu preciso setar a operacao do model como Inclusao³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					oModel:DeActivate()
+					oModel:SetOperation( 3 )
+					oModel:Activate()
+		
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Neste momento o usuario ja fez as modificacoes que          ³
+					//³precisava e as mesmas estao armazenadas em memoria, ou seja,³
+					//³nao devem ser consideradas agora                            ³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					For nT5K := 1 to Len( aGrava )
+						oModel:LoadValue( "MODEL_T5K", aGrava[ nT5K, 1 ], aGrava[ nT5K, 2 ] )
+					Next nT5K
+		
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Neste momento eu realizo a inclusao do novo registro ja³
+					//³contemplando as informacoes alteradas pelo usuario     ³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					For nT5K := 1 to Len( aGrava )
+						oModel:LoadValue( "MODEL_T5K", aGrava[ nT5K, 1 ], aGrava[ nT5K, 2 ] )
+					Next nT5K
+
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Busco a versao que sera gravada³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					cVersao := xFunGetVer()
+		
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//|ATENCAO -> A alteracao destes campos deve sempre estar     |
+					//|abaixo do Loop do For, pois devem substituir as informacoes|
+					//|que foram armazenadas no Loop acima                        |
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					oModel:LoadValue( "MODEL_T5K", "T5K_VERSAO", cVersao )
+					oModel:LoadValue( "MODEL_T5K", "T5K_VERANT", cVerAnt )
+					oModel:LoadValue( "MODEL_T5K", "T5K_PROTPN", cProtocolo )
+					oModel:LoadValue( "MODEL_T5K", "T5K_PROTUL", "" )
+					
+					If nOperation == MODEL_OPERATION_DELETE
+						oModel:LoadValue( 'MODEL_T5K', 'T5K_EVENTO', "E" )
+					ElseIf cEvento == "E"
+						oModel:LoadValue( 'MODEL_T5K', 'T5K_EVENTO', "I" )
+					Else
+						oModel:LoadValue( 'MODEL_T5K', 'T5K_EVENTO', "A" )
+					EndIf
+
+					FwFormCommit( oModel )
+				EndIf
+			
+			Elseif T5K->T5K_STATUS == "2"
+				//Não é possível alterar um registro com aguardando validação
+				TAFMsgVldOp(oModel,"2")
+				lRetorno := .F. 			
+			
+			Else
+	
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Caso o registro nao tenha sido transmitido ainda, gravo sua chave³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				cChvRegAnt := T5K->( T5K_ID + T5K_VERANT )
+	
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³No caso de um evento de Exclusao deve-se perguntar ao usuario se ele realmente deseja realizar a exclusao.³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				If T5K->T5K_EVENTO == "E"
+					If nOperation == MODEL_OPERATION_DELETE
+						If Aviso( xValStrEr("000754"), xValStrEr("000755"), { xValStrEr("000756"), xValStrEr("000757") }, 1 ) == 2 //##"Registro Excluído" ##"O Evento de exclusão não foi transmitido. Deseja realmente exclui-lo ou manter o evento de exclusão para transmissão posterior ?" ##"Excuir" ##"Manter"
+								cChvRegAnt := ""
+						EndIf
+					Else
+						oModel:LoadValue( "MODEL_T5K", "T5K_EVENTO", "A" )
+					EndIf
+				EndIf
+	
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³Executo a operacao escolhida³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				If !Empty( cChvRegAnt )
+	
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Funcao responsavel por setar o Status do registro para Branco³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					TAFAltStat( "T5K", " " )
+					FwFormCommit( oModel )
+	
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+					//³Caso a operacao seja uma exclusao...³
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					If nOperation == MODEL_OPERATION_DELETE
+						//Funcao para setar o registro anterior como Ativo
+						TAFRastro( "T5K", 1, cChvRegAnt, .T. )
+					EndIf
+	
+				EndIf
+	
+			EndIf 
+		EndIf
+	EndIf
+
+End Transaction
+
+Return( lRetorno )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAF467Rul
+
+Funcao de gravacao para atender o registro S-1035 (Tabela de Carreiras)
+
+@Parametros:
+cLayout - Nome do Layout que esta sendo enviado, existem situacoes onde o mesmo fonte
+          alimenta mais de um regsitro do E-Social, para estes casos serao necessarios
+          tratamentos de acordo com o layout que esta sendo enviado.
+nOpc   -  Opcao a ser realizada ( 3 = Inclusao, 4 = Alteracao, 5 = Exclusao )
+cFilEv -  Filial do ERP, de onde as informacoes deverao ser importadas
+oXML   -  Objeto com as informacoes a serem manutenidas ( Outras Integracoes )
+
+@Return
+lRet    - Variavel que indica se a importacao foi realizada, ou seja, se as
+          informacoes foram gravadas no banco de dados
+aIncons - Array com as inconsistencias encontradas durante a importacao
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAF467Grv( cLayout, nOpc, cFilEv, oXML )    
+
+Local cCabec     := "/eSocial/evtTabCarreira/infoCarreira"
+Local cCmpsNoUpd := "|T5K_FILIAL|T5K_ID|T5K_VERSAO|T5K_DTINI|T5K_DTFIN|T5K_VERANT|T5K_PROTUL|T5K_PROTPN|T5K_EVENTO|T5K_STATUS|T5K_ATIVO|"
+Local cValChv    := ""
+Local cNewDtIni  := ""
+Local cNewDtFin  := ""
+Local nIndChv    := 2
+Local nIndIDVer  := 1
+Local nlI        := 0
+Local lRet       := .F.
+Local aIncons    := {}
+Local aRules     := {}
+Local aChave     := {}
+Local aNewData   := { Nil, Nil }
+Local oModel     := Nil 
+Local cValorXml	 := ''
+Local cEnter	 := Chr(13) + Chr(10)
+Local cMensagem	 := ""
+Local nSeqErrGrv := 0
+Local cInconMsg  := ""
+
+Private lVldModel:= .T. //Caso a chamada seja via integracao seto a variavel de controle de validacao como .T.
+Private oDados   := {}
+
+Default cLayout  := ""
+Default nOpc 	 := 1 			
+Default cFilEv   := ""			
+Default oXML	 := Nil 			
+
+
+oDados := oXML
+
+If nOpc == 3
+	cTagOper := "/inclusao"  
+ElseIf nOpc == 4        
+	cTagOper := "/alteracao"    
+ElseIf nOpc == 5
+	cTagOper := "/exclusao"     
+EndIf
+
+//Verificar se o codigo foi informado para a chave ( Obrigatorio ser informado )
+cValChv := FTafGetVal( cCabec + cTagOper + "/ideCarreira/codCarreira", 'C', .F., @aIncons, .F., '', '' )
+If !Empty( cValChv )
+	Aadd( aChave, { "C", "T5K_CODIGO", cValChv, .T.} )
+	nIndChv := 4
+EndIf	
+
+//Verificar se a data inicial foi informado para a chave( Se nao informado sera adotada a database internamente )
+cValChv := FTafGetVal( cCabec + cTagOper + "/ideCarreira/iniValid", 'C', .F., @aIncons, .F., '', '' )
+cValChv := TAF467Format("T5K_DTINI", cValChv)
+If !Empty( cValChv )
+	Aadd( aChave, { "C", "T5K_DTINI", cValChv, .T. } )
+	nIndChv := 6
+EndIf
+
+//Verificar se a data final foi informado para a chave( Se nao informado sera adotado vazio )
+cValChv := FTafGetVal( cCabec + cTagOper + "/ideCarreira/fimValid", 'C', .F., @aIncons, .F., '', '' )
+cValChv := TAF467Format("T5K_DTFIN", cValChv)
+If !Empty(cValChv)		
+	Aadd( aChave, { "C", "T5K_DTFIN", cValChv, .T.} )
+	nIndChv := 2
+EndIf
+
+
+
+If nOpc == 4	
+	If oDados:XPathHasNode( cCabec + cTagOper + "/novaValidade/iniValid", 'C', .F., @aIncons, .F., '', ''  )
+		cNewDtIni := TAF467Format("T5K_DTINI", FTafGetVal( cCabec + cTagOper + "/novaValidade/iniValid", 'C', .F., @aIncons, .F., '', '' ))	
+		aNewData[1] := cNewDtIni
+	EndIf
+
+	If oDados:XPathHasNode( cCabec + cTagOper + "/novaValidade/fimValid", 'C', .F., @aIncons, .F., '', ''  )
+		cNewDtFin := TAF467Format("T5K_DTFIN", FTafGetVal( cCabec + cTagOper + "/novaValidade/fimValid", 'C', .F., @aIncons, .F., '', '' ))
+		aNewData[2] := cNewDtFin
+	EndIf
+EndIf
+
+Begin Transaction											
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³Funcao para validar se a operacao desejada pode ser realizada³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If FTafVldOpe( "T5K", nIndChv, @nOpc, cFilEv, @aIncons, aChave, @oModel, "TAFA467", cCmpsNoUpd, nIndIDVer, .T., aNewData )
+							
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Quando se tratar de uma Exclusao direta apenas preciso realizar ³
+		//³o Commit(), nao eh necessaria nenhuma manutencao nas informacoes³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		If nOpc <> 5 
+
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Carrego array com os campos De/Para de gravacao das informacoes³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			aRules := TAF467Rul( cTagOper, @cInconMsg, @nSeqErrGrv )
+
+		   	oModel:LoadValue( "MODEL_T5K", "T5K_FILIAL", T5K->T5K_FILIAL )
+            			
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³Rodo o aRules para gravar as informacoes³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			For nlI := 1 To Len( aRules )                 					
+			 	cValorXml := FTafGetVal( aRules[ nlI, 02 ], aRules[nlI, 03], aRules[nlI, 04], @aIncons, .F., , aRules[ nlI, 01 ] )
+			 	oModel:LoadValue( "MODEL_T5K", aRules[ nlI, 01 ], cValorXml )
+			Next			        							
+		EndIf
+		
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Efetiva a operacao desejada³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		If Empty(cInconMsg)			
+			If TafFormCommit( oModel )
+				Aadd(aIncons, "ERRO19")
+			Else
+				lRet := .T.
+			EndIf	 
+		Else			
+			Aadd(aIncons, cInconMsg)		
+		EndIf						 			   
+		
+		oModel:DeActivate()		         			    							
+	EndIf  
+End Transaction  	 				
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Zerando os arrays e os Objetos utilizados no processamento³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aSize( aRules, 0 ) 
+aRules     := Nil
+
+aSize( aChave, 0 ) 
+aChave     := Nil
+
+oModel     := Nil
+   
+Return { lRet, aIncons } 
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAF467Rul
+
+Regras para gravacao das informacoes do registro S-1035 do E-Social
+
+@Param
+cTagOper - Tag de indicacao da operacao
+
+@Return
+aRull - Regras para a gravacao das informacoes
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+
+/*/
+//-------------------------------------------------------------------
+Static Function TAF467Rul( cTagOper, cInconMsg, nSeqErrGrv)
+
+Local aRull  := {}
+Local cCabec := "/eSocial/evtTabCarreira/infoCarreira"
+
+if oDados:XPathHasNode( cCabec + cTagOper + "/ideCarreira/codCarreira")
+	aAdd( aRull, { "T5K_CODIGO", cCabec + cTagOper + "/ideCarreira/codCarreira", "C", .F., 'T5K' } ) 		//codCarreira
+EndIf
+
+if oDados:XPathHasNode(cCabec + cTagOper + "/dadosCarreira/dscCarreira")
+	aAdd( aRull, { "T5K_DESCRI", cCabec + cTagOper + "/dadosCarreira/dscCarreira", "C", .F., 'T5K' } ) 		//dscCarreira
+EndIf
+
+if oDados:XPathHasNode(cCabec + cTagOper + "/dadosCarreira/leiCarr")
+	aAdd( aRull, { "T5K_LEICAR", cCabec + cTagOper + "/dadosCarreira/leiCarr", "C", .F., 'T5K' } ) 			//leiCarr
+EndIf
+
+if oDados:XPathHasNode(cCabec + cTagOper + "/dadosCarreira/dtLeiCarr")
+	aAdd( aRull, { "T5K_DTLEI", cCabec + cTagOper + "/dadosCarreira/dtLeiCarr", "D", .F., 'T5K' } ) 		//dtLeiCarr
+EndIf
+
+if oDados:XPathHasNode(cCabec + cTagOper + "/dadosCarreira/sitCarr")
+	aAdd( aRull, { "T5K_SITCAR", cCabec + cTagOper + "/dadosCarreira/sitCarr", "C", .F., 'T5K' } ) 			//sitCarr
+EndIf
+							
+Return( aRull )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAF467Format
+
+Formata os campos do registro S-1035 do E-Social
+
+@Param
+cCampo 	  - Campo que deve ser formatado
+cValorXml - Valor a ser formatado
+
+@Return
+cFormatValue - Valor já formatado
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+
+/*/
+//-------------------------------------------------------------------
+Static Function TAF467Format(cCampo, cValorXml)
+
+Local cFormatValue, cRet := ''
+
+If (cCampo == 'T5K_DTINI' .OR. cCampo == 'T5K_DTFIN')
+	cFormatValue := StrTran( StrTran( cValorXml, "-", "" ), "/", "")
+	cRet := Substr(cFormatValue, 5, 2) + Substr(cFormatValue, 1,4)
+Else
+	cRet := cValorXml
+EndIf
+
+Return( cRet )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAF467Xml
+
+Funcao de geracao do XML para atender o registro S-1035
+Quando a rotina for chamada o registro deve estar posicionado
+
+@Param:
+cAlias - Alias da Tabela
+nRecno - Recno do Registro corrente
+nOpc   - Operacao a ser realizada
+lJob   - Informa se foi chamado por Job
+
+@Return:
+cXml - Estrutura do Xml do Layout S-1035
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+
+/*/
+//-------------------------------------------------------------------
+Function TAF467Xml(cAlias,nRecno,nOpc,lJob)
+
+Local cXml     := ""
+Local cLayout  := "1035"
+Local cReg     := "TabCarreira"
+Local cEvento  := ""
+Local cDtIni   := ""
+Local cDtFin   := ""
+Local cId 	   := ""
+Local cVerAnt  := ""
+
+Default lJob := .F.
+
+If T5K->T5K_EVENTO $ "I|A"
+
+	If T5K->T5K_EVENTO == "A"
+		cEvento := "alteracao"
+
+
+		cId := T5K->T5K_ID 
+		cVerAnt := T5K->T5K_VERANT
+		
+		BeginSql alias 'T5KTEMP'
+			SELECT T5K.T5K_DTINI,T5K.T5K_DTFIN
+			FROM %table:T5K% T5K
+			WHERE T5K.T5K_FILIAL= %xfilial:T5K% AND
+			T5K.T5K_ID = %exp:cId% AND T5K.T5K_VERSAO = %exp:cVerAnt% AND 
+			T5K.%notDel%
+		EndSql  
+		
+		//***********************************************************************************
+		//Tratamento do formato da data (T5K_DTINI e T5K_DTFIN) para geração do XML de acordo 
+		//com a nova fomulação do eSocial. Formato: AAAA-MM 
+		//***********************************************************************************
+		cDtIni := Substr(('T5KTEMP')->T5K_DTINI,3,4) +"-"+ Substr(('T5KTEMP')->T5K_DTINI,1,2)
+		
+		If ! Empty(('T5KTEMP')->T5K_DTFIN)
+			cDtFin := Substr(('T5KTEMP')->T5K_DTFIN,3,4) +"-"+ Substr(('T5KTEMP')->T5K_DTFIN,1,2)
+		EndIF
+		//-----------
+
+		
+		('T5KTEMP')->( DbCloseArea() )
+
+	Else
+		cEvento := "inclusao"
+
+	
+		//***********************************************************************************
+		//Tratamento do formato da data (T5K_DTINI e T5K_DTFIN) para geração do XML de acordo 
+		//com a nova fomulação do eSocial. Formato: AAAA-MM 
+		//***********************************************************************************
+		cDtIni := Substr(T5K->T5K_DTINI,3,4) +"-"+ Substr(T5K->T5K_DTINI,1,2)
+		
+		if ! Empty(T5K->T5K_DTFIN)
+			cDtFin := Substr(T5K->T5K_DTFIN,3,4) +"-"+ Substr(T5K->T5K_DTFIN,1,2)
+		EndIF
+		//-----------
+		
+	EndIf
+
+	cXml +=			"<infoCarreira>"
+	cXml +=				"<" + cEvento + ">"
+	cXml +=					"<ideCarreira>"
+	cXml +=						xTafTag("codCarreira",T5K->T5K_CODIGO)
+	cXml +=						xTafTag("iniValid",cDtIni)
+	cXml +=						xTafTag("fimValid",cDtFin,,.T.)
+
+	cXml +=					"</ideCarreira>"
+	cXml +=					"<dadosCarreira>"
+	cXml +=						xTafTag("dscCarreira",T5K->T5K_DESCRI)
+	cXml +=						xTafTag("leiCarr"    ,T5K->T5K_LEICAR,,.T.)
+	cXml +=						xTafTag("dtLeiCarr"  ,T5K->T5K_DTLEI)
+	cXml +=						xTafTag("sitCarr"    ,T5K->T5K_SITCAR)
+	cXml +=					"</dadosCarreira>"
+
+	If T5K->T5K_EVENTO == "A"
+		cXml +=				"<novaValidade>"
+		cXml +=					xTafTag("iniValid",Substr(T5K->T5K_DTINI,3,4) +"-"+ Substr(T5K->T5K_DTINI,1,2))	
+		cXml +=					xTafTag("fimValid",Substr(T5K->T5K_DTFIN,3,4) +"-"+ Substr(T5K->T5K_DTFIN,1,2),,.T.)
+		cXml +=				"</novaValidade>"
+	EndIf
+
+	cXml +=				"</" + cEvento + ">"
+	cXml +=			"</infoCarreira>"
+
+ElseIf T5K->T5K_EVENTO == "E"
+
+	cXml +=			"<infoCarreira>"
+	cXml +=				"<exclusao>"
+	cXml +=					"<ideCarreira>"
+	cXml +=						xTafTag("codCarreira",T5K->T5K_CODIGO)
+	cXml +=						xTafTag("iniValid",Substr(T5K->T5K_DTINI,3,4) +"-"+ Substr(T5K->T5K_DTINI,1,2))
+	cXml +=						xTafTag("fimValid",Substr(T5K->T5K_DTFIN,3,4) +"-"+ Substr(T5K->T5K_DTFIN,1,2),,.T.)
+	cXml +=					"</ideCarreira>"
+	cXml +=				"</exclusao>"
+	cXml +=			"</infoCarreira>"
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura do cabecalho³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cXml := xTafCabXml(cXml,"T5K",cLayout,cReg)
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Executa gravacao do registro³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If !lJob
+	xTafGerXml(cXml,cLayout)
+EndIf
+
+Return(cXml)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAF467Vld
+
+Validacao dos dados do registro posicionado, verificando inconsistencias
+nas informacos caso seja necessario gerar um XML
+
+@Param:
+cAlias - Alias da Tabela
+nRecno - Recno do Registro corrente
+nOpc   - Operacao a ser realizada
+lJob   - Job / Aplicacao
+
+@Return:
+
+@author Vitor Siqueira
+@since 12/01/2017
+@version 1.0
+
+/*/
+//-------------------------------------------------------------------
+Function TAF467Vld(cAlias,nRecno,nOpc,lJob)
+
+Local aLogErro := {}
+Local cChave   := ""
+Local cStatus  := ""
+Local lValida  := .F.
+Local aDadosUtil := {} 
+
+Local cT10Key := ""
+Local cT11Key := ""
+
+Default lJob   := .F.
+
+//Garanto que o Recno seja da tabela referente ao cadastro principal
+nRecno := T5K->( Recno() )
+
+lValida := ( T5K->T5K_STATUS $ ( " |1" ) )
+
+If !lValida
+	aAdd(aLogErro,{"T5K_ID", "000305", "T5K", nRecno }) //STR305 - "Registros que já foram transmitidos ao Fisco, não podem ser validados"
+Else
+
+	If T5K->T5K_EVENTO == "I"
+		xVldRegra("T5K","REGRA_TABGERAL_INCLUSAO_PERIODO_CONFLITANTE",@aLogErro,,"T5K")
+	ElseIf T5K->T5K_EVENTO == "A"
+		xVldRegra("T5K","REGRA_TABGERAL_EXISTE_REGISTRO_ALTERADO",@aLogErro,,"T5K")
+		xVldRegra("T5K","REGRA_TABGERAL_ALTERACAO_PERIODO_CONFLITANTE",@aLogErro,,"T5K")
+
+	ElseIf T5K->T5K_EVENTO == "E"
+		xVldRegra("T5K","REGRA_TABGERAL_EXISTE_REGISTRO_EXCLUIDO",@aLogErro,,"T5K")
+
+	EndIf
+	
+	aAdd(aDadosUtil, {xFunDtPer(T5K->T5K_DTINI, .F.), xFunDtPer(T5K->T5K_DTINI, .F.), cFilAnt})
+		 
+	xVldRegra("C1E","REGRA_EXISTE_INFO_EMPREGADOR",aLogErro, aDadosUtil,"T5K")       
+	     
+	//Tag obrigatoria para a geracao do XML
+
+	If Empty(T5K->T5K_DTINI)
+		aAdd(aLogErro,{"T5K_DTINI","000009","T5K",nRecno}) //STR0009 - "Data Inconsistente ou Vazia"
+	ElseIf !xVldFormDt(T5K->T5K_DTINI, "MMAAAA")
+		aAdd( aLogErro, { "T5K_DTINI", "000432", "T5K", nRecno } ) //000432 - O valor do campo difere do formato esperado.
+	EndIf
+
+	If Empty(T5K->T5K_DESCRI)
+		aAdd(aLogErro,{"T5K_DESCRI","000010","T5K",nRecno}) //STR0010 - "Campo Inconsistente ou Vazio"
+	EndIf    
+
+	//Campos nao obrigatorios serao validados somente se nao estiverem vazios
+	If !Empty(T5K->T5K_DTFIN)
+		If T5K->T5K_DTFIN < T5K->T5K_DTINI
+			aAdd(aLogErro,{"T5K_DTFIN","000294","T5K",nRecno}) //STR0294 - "A Data Final ( Se Informada ) deve ser posterior a Data Inicial"
+		EndIf
+		If !xVldFormDt(T5K->T5K_DTFIN, "MMAAAA")
+			aAdd( aLogErro, { "T5K_DTFIN", "000432", "T5K", nRecno } ) //000432 - O valor do campo difere do formato esperado.
+		EndIf
+	EndIf
+	
+	If Empty(T5K->T5K_CODIGO)
+		AADD(aLogErro,{"T5K_CODIGO","000010","T5K",nRecno }) //STR0010 - "Campo Inconsistente ou Vazio"
+	Else
+		If Upper(Substr(T5K->T5K_CODIGO,1,7)) == "ESOCIAL"
+			AADD(aLogErro,{"T5K_CODIGO","000597","T5K",nRecno }) // "O código atribuído não pode conter a expressão 'eSocial' nas 7 (sete) primeiras posições." 
+		EndIf
+	EndIf
+
+	If Empty(T5K->T5K_SITCAR)
+			Aadd(aLogErro,{"T5K_SITCAR","000010","T5K",nRecno}) //STR000010 - "Campo inconsistente ou vazio."
+	Else 
+		If !(T5K->T5K_SITCAR $ "1|2|3")
+			AADD(aLogErro,{"T5K_SITCAR","000006", "T5K", nRecno }) //STR0006 - "Conteúdo do campo não condiz com as opções possíveis"   
+		EndIf	
+	EndIf	 		
+		
+	
+	//ATUALIZO O STATUS DO REGISTRO
+	cStatus := Iif(Len(aLogErro) > 0,"1","0")
+
+	If RecLock("T5K",.F.)
+		T5K->T5K_STATUS := cStatus
+		T5K->(MsUnlock())
+	EndIf
+
+EndIf
+
+//Nao apresento o alert quando utilizo o JOB para validar³
+If !lJob
+	xValLogEr(aLogErro)
+EndIf
+
+Return(aLogErro)

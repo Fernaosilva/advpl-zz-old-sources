@@ -1,0 +1,5 @@
+#INCLUDE "PROTHEUS.CH"
+
+Function GAVA024
+
+Return Nil

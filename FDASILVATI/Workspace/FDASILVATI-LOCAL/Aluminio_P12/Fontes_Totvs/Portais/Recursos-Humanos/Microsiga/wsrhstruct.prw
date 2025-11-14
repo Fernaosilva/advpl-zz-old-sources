@@ -1,0 +1,558 @@
+#INCLUDE "APWEBSRV.CH"
+#INCLUDE "PROTHEUS.CH"
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o    ³WSRHSTRUC ³ Autor ³Emerson Grassi Rocha   ³ Data ³31/07/2003  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³ Estruturas utilizadas nos Web Services de RH	                ³±±
+±±³          ³                                                              ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³                                                              ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                              ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso       ³ Web Service                                                  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Atualizacoes sofridas desde a Construcao Inicial.                       ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador  ³ Data   ³ BOPS ³  Motivo da Alteracao                     ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³              ³        ³      ³                                          ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Definicao da estruturas utilizadas                                      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Selecao de Vaga para visualizacao.                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT VacancyChoice
+	WSDATA VacancyCode                  AS String  						//Codigo da Vaga
+	WSDATA OpenPositionDescription		AS String						//Descricao da Vaga
+	WSDATA AvaiableVacancies			AS Integer OPTIONAL				//Vagas disponiveis
+	WSDATA UserFields                   AS Array Of UserField  OPTIONAL //Campos usuario
+ENDWSSTRUCT
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao da Vaga selecionada.                          ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT VacancyView
+	WSDATA VacancyCode                  AS String  							//Codigo da Vaga
+	WSDATA OpenPositionDescription		AS String							//Descricao da Vaga
+	WSDATA AreaCode						AS String OPTIONAL 					//Codigo da Area
+	WSDATA AreaDescription				AS String OPTIONAL 					//Descricao da Area
+	WSDATA CostCenterCode				AS String OPTIONAL 					//Centro de Custos
+	WSDATA CostCenterDescription		AS String OPTIONAL 					//Descricao C.Custos
+	WSDATA FunctionCode					AS String OPTIONAL					//Codigo Funcao
+	WSDATA FunctionDescription			AS String OPTIONAL					//Descricao Funcao
+	WSDATA NumberVacancies				AS Integer OPTIONAL					//Numero de Vagas
+	WSDATA NumberClosedVacancies		AS Integer OPTIONAL					//Vagas fechadas 
+	WSDATA AvaiableVacancies			AS Integer OPTIONAL					//Vagas disponiveis
+	WSDATA Petitioner					AS String OPTIONAL					//Solicitante
+	WSDATA TermVacancy					AS Integer OPTIONAL					//Prazo
+	WSDATA OpeningDate					AS Date OPTIONAL					//Data Abertura
+	WSDATA PositionCode                 AS String OPTIONAL  				//Codigo do Cargo
+	WSDATA PositionDescription          AS String OPTIONAL  				//Descricao do Cargo
+	WSDATA PositionDetailedDescription 	AS String OPTIONAL					//Descricao Detalhada do Cargo
+	WSDATA UserFields                   AS Array Of UserField   OPTIONAL 	//Campos usuario
+ENDWSSTRUCT
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao dos Fatores do Cargo.                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT FactorsView
+	WSDATA GroupCode 					AS String  						// Grupo
+	WSDATA GroupDescription 			AS String						// Descricao do Grupo
+	WSDATA PositionCode					AS String						// Cargo
+	WSDATA PositionDescription			AS String						// Descricao do Cargo
+	WSDATA FactorCode                  	AS String  						// Codigo do Fator
+	WSDATA FactorDescription			AS String 						// Descricao do Fator
+	WSDATA DegreeCode					AS String 						// Grau do Fator
+	WSDATA DegreeDescription			AS String 						// Descricao da Graduacao do Fator
+	WSDATA FactorScore					AS Float OPTIONAL				// Pontos   
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Habilidades do Cargo.                      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT HabilityView
+	WSDATA CompetenceCode 				AS String OPTIONAL				// Codigo da Competencia
+	WSDATA CompetenceDescription		AS String OPTIONAL				// Descricao da Competencia
+	WSDATA CompetenceItemCode			AS String OPTIONAL				// Item de Competencia
+	WSDATA CompetenceItemDescription	AS String OPTIONAL				// Descricao Item Competencia
+	WSDATA HabilityCode	  				AS String 						// Habilidade
+	WSDATA HabilityDescription			AS String 						// Descricao de Habilidades   			
+	WSDATA ScaleCode		  			AS String OPTIONAL				// Escala   			
+	WSDATA ScaleDescription  			AS String OPTIONAL				// Descricao da Escala   			
+	WSDATA ScaleItemCode				AS String OPTIONAL				// Item Escala   						
+	WSDATA ScaleItemDescription			AS String OPTIONAL				// Descricao Item Escala   			
+	WSDATA ScaleItemValue				AS Integer OPTIONAL				// Valor do Item Escala
+	WSDATA ImportanceLevelCode			AS String OPTIONAL				// Grau Importancia
+	WSDATA ImportanceLevelDescription	AS String OPTIONAL				// Descricao Grau Importancia   			
+	WSDATA ImportLevelItemCode			AS String OPTIONAL				// Item Grau Importancia   			
+	WSDATA ImportLevelItemDescription	AS String OPTIONAL				// Descricao Grau Importancia 
+	WSDATA ImportLevelItemValue			AS Integer OPTIONAL				// Valor do Grau Importancia
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario	  						
+ENDWSSTRUCT 			
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao do Curriculo		                           ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT Curriculum1  
+	WSDATA Curriculum 					AS String  							//Curriculo
+	WSDATA AreaCode						AS String OPTIONAL					//Area
+	WSDATA Name 						AS String							//Nome do Candidato
+	WSDATA Address						AS String 							//Endereco
+	WSDATA AddressComplement			AS String OPTIONAL					//Complem
+	WSDATA Zone							AS String OPTIONAL					//Bairro
+	WSDATA District						AS String OPTIONAL					//Municip
+	WSDATA State						AS String OPTIONAL					//Estado
+	WSDATA ZipCode						AS String OPTIONAL					//Cep
+	WSDATA Phone						AS String OPTIONAL					//Fone
+	WSDATA Id							AS String OPTIONAL					//RG
+	WSDATA Cpf							AS String OPTIONAL					//CPF
+	WSDATA EmployBookNr					AS String OPTIONAL					//Num CP
+	WSDATA EmployBookSr					AS String OPTIONAL					//Serie CP
+	WSDATA EmployBookState				AS String OPTIONAL					//UF CP
+	WSDATA DrivingLicense				AS String OPTIONAL 					//Habilitacao
+	WSDATA ReservistCard				AS String OPTIONAL 					//Reservista
+	WSDATA VotingCard					AS String OPTIONAL					//Titulo Eleitor
+	WSDATA ElectoralDistrict			AS String OPTIONAL					//Zona Eleitoral
+	WSDATA FathersName					AS String OPTIONAL					//Pai
+	WSDATA MothersName					AS String OPTIONAL 					//Mae
+	WSDATA Gender						AS String OPTIONAL					//Sexo
+	WSDATA MaritalStatus				AS String OPTIONAL					//Estado Civil
+	WSDATA Origin						AS String OPTIONAL 					//Naturalidade
+	WSDATA Nationality					AS String OPTIONAL					//Nacionalidade
+	WSDATA ArrivalYear					AS String OPTIONAL					//Ano de Chegada
+	WSDATA DateofBirth					AS Date   OPTIONAL					//Data de Nascimento
+	WSDATA RegisterDate					AS Date   OPTIONAL					//Data de Cadastro
+	WSDATA PositonAimed					AS String OPTIONAL					//Cargo pretendido
+	WSDATA LastSalary					AS Float  OPTIONAL					//Ultimo Salario
+	WSDATA ExpectedSalary				AS Float  OPTIONAL					//Pretensao Salarial
+	WSDATA Analisys						AS String OPTIONAL 					//Analise
+	WSDATA Pis							AS String OPTIONAL					//Pis  
+	WSDATA Experience					AS String OPTIONAL					//Experiencia
+	WSDATA Designation					AS String OPTIONAL					//Indicacao
+	WSDATA TestGrade					AS Float  OPTIONAL					//Nota
+	WSDATA CurriculumStatus				AS String OPTIONAL					//Situac
+	WSDATA CostCenterCode				AS String OPTIONAL					//Centro de Custos
+	WSDATA MeansSent					AS String OPTIONAL 					//Meio Enviado
+	WSDATA TestDate						AS Date   OPTIONAL					//Data de Teste
+	WSDATA WorkedTime					AS Float  OPTIONAL					//Tempo de Trabalho
+	WSDATA ExperienceTime				AS Float  OPTIONAL					//Tempo de Experiencia na Area
+	WSDATA ApplicantGroup				AS String OPTIONAL					//Grupo do Cargo
+	WSDATA EmployeeRegistration			AS String OPTIONAL					//Matricula (Quando funcionario)
+
+	WSDATA Email						AS String OPTIONAL					//Email
+	WSDATA MobilePhone					AS String OPTIONAL					//Celular 
+	WSDATA BusinessPhone	       		AS String OPTIONAL					//Fone Comercial
+	WSDATA PassWord		       			AS String OPTIONAL					//Senha
+	
+	WSDATA JobAbroad		       		AS String OPTIONAL					//Trabalhar no Exterior
+	WSDATA Partner		       			AS String OPTIONAL					//Trabalha em Cliente/Parceiro
+	WSDATA HandCapped		       		AS String OPTIONAL					//Deficiente fisico
+	WSDATA HandCappedDesc	       		AS String OPTIONAL					//Deficiente fisico	
+	WSDATA Hierarchical	       			AS String OPTIONAL					//Nivel Hierarquico
+	WSDATA Font	       					AS String OPTIONAL					//Fonte de Recrutamento
+
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  	//Campos usuario   
+	
+	WSDATA ListOfHistory 				AS Array Of History OPTIONAL 		//Itens de Historico Profissional
+	WSDATA ListOfCourses    			AS Array Of Courses OPTIONAL 		//Itens de Cursos do Candidato
+	WSDATA ListOfQualification			AS Array Of Qualification OPTIONAL 	//Itens de Qualificacoes
+	WSDATA ListOfEvaluation				AS Array Of Evaluation OPTIONAL 	//Itens de Avaliacoes
+	WSDATA ListOfGraduation				AS Array of Graduation OPTIONAL		//Itens de Formacao
+	WSDATA ListOfLanguages				AS Array of Languages OPTIONAL		//Itens de Idiomas
+	WSDATA ListOfCertification			AS Array of Certification OPTIONAL	//Itens de Certificados
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabelas auxiliares do Curriculo            ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT Curriculum2  	
+	WSDATA ListOfArea   					AS Array of Area OPTIONAL						//Area
+	WSDATA ListOfFederalUnit				As Array of FederalUnit OPTIONAL				//Uf
+	WSDATA ListOfMaritalStatus  			As Array of MaritalStatus OPTIONAL				//Estado civil
+	WSDATA ListOfNationality				As Array of Nationality OPTIONAL				//Nacionalidade
+	WSDATA ListOfGroup						As Array of Group OPTIONAL						//Grupo
+	WSDATA ListOfCoursesCurriculum			As Array of CoursesCurriculum OPTIONAL			//Cursos do Curriculo (SQT)
+	WSDATA ListOfGraduationCurriculum   	As Array of GraduationCurriculum OPTIONAL 		//Cursos de Graduacao
+	WSDATA ListOfCertificationCurriculum   	As Array of CertificationCurriculum OPTIONAL 	//Cursos de Certificacao
+	WSDATA ListOfLanguagesCurriculum   		As Array of LanguagesCurriculum OPTIONAL 		//Cursos de Idiomas
+	WSDATA ListOfCoursesEmployee			As Array of CoursesEmployee OPTIONAL			//Cursos do Funcionario (RA1)
+	WSDATA ListOfEntitity					As Array of Entitity OPTIONAL					//Entidade do Curso (Treinamento)
+	WSDATA ListOfFactor						As Array of Factor OPTIONAL						//Fatores de Avaliacao
+	WSDATA ListOfGender						As Array of Gender OPTIONAL						//Sexo
+	WSDATA ListOfGrdGraduate				As Array of GrdGraduate OPTIONAL				//Nivel da Graduacao
+	WSDATA ListOfGrdLanguage				As Array of GrdLanguage OPTIONAL				//Nivel do Idioma
+	WSDATA ListOfJobAbroad					As Array of JobAbroad OPTIONAL					//Disponibilidade de Trabalho no Exterior
+	WSDATA ListOfHandCapped					As Array of HandCapped OPTIONAL					//Portador de Deficiencia fisica
+	WSDATA ListOfPartner					As Array of Partner OPTIONAL					//Trabalha em parceiros/Clientes
+	WSDATA ListOfHierarchical				As Array of Hierarchical OPTIONAL				//Nivel hierarquico
+	WSDATA ListOfEntity						As Array of Entity OPTIONAL						//Entidade de Ensino
+	WSDATA ListOfFont						As Array of Font OPTIONAL						//Fontes de Recrutamento
+	
+ENDWSSTRUCT  
+
+WSSTRUCT Curriculum
+	WSDATA Curric1						AS Curriculum1 OPTIONAL //Dados do Curriculo
+	WSDATA Curric2						AS Curriculum2 OPTIONAL	//Dados tabelas Auxiliares
+ENDWSSTRUCT
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Historico Profissional do Curriculo		   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT History  
+	WSDATA AdmissionDate				AS Date   OPTIONAL		//Data de Admissao
+	WSDATA DismissalDate				AS Date   OPTIONAL		//Data de Demissao
+	WSDATA AreaCode						AS String OPTIONAL		//Area  
+	WSDATA Activity						AS String OPTIONAL		//Atividades
+	WSDATA Company						AS String OPTIONAL		//Empresa  
+	WSDATA FunctionCode					AS String OPTIONAL		//Funcao
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Cursos do Curriculo						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ  
+WSSTRUCT Courses  
+	WSDATA Entity						AS String OPTIONAL		//Entidade
+	WSDATA GraduationDate				AS Date   OPTIONAL		//Data conclusao  
+	WSDATA CourseCode					AS String OPTIONAL		//Codigo do Curso
+	WSDATA CourseDescr					AS String OPTIONAL		//Descricao do Curso
+	WSDATA Education					AS String OPTIONAL		//Escolaridade
+	WSDATA Type							AS String OPTIONAL		//Tipo do Curso
+	WSDATA EmployCourse					AS String OPTIONAL		//Curso Funcionario
+	WSDATA EmployDescCourse				AS String OPTIONAL		//Desc. Curso Funcionario		
+	WSDATA EmployEntity					AS String OPTIONAL		//Entidade Funcionario		
+	WSDATA EmployDescEntity				AS String OPTIONAL		//Desc. Entidade Funcionario							
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Certificacoes do Curriculo				   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ  
+WSSTRUCT Certification  
+	WSDATA Entity						AS String OPTIONAL		//Entidade
+	WSDATA GraduationDate				AS Date   OPTIONAL		//Data conclusao  
+	WSDATA CourseCode					AS String OPTIONAL		//Codigo do Curso
+	WSDATA CourseDescr					AS String OPTIONAL		//Descricao do Curso
+	WSDATA Education					AS String OPTIONAL		//Escolaridade 
+	WSDATA Type							AS String OPTIONAL		//Tipo do Curso	
+	WSDATA EmployCourse					AS String OPTIONAL		//Curso Funcionario
+	WSDATA EmployDescCourse				AS String OPTIONAL		//Desc. Curso Funcionario		
+	WSDATA EmployEntity					AS String OPTIONAL		//Entidade Funcionario		
+	WSDATA EmployDescEntity				AS String OPTIONAL		//Desc. Entidade Funcionario							
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Qualificacoes do Curriculo				   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ  
+WSSTRUCT Qualification  
+	WSDATA Group						AS String OPTIONAL		//Grupo
+	WSDATA GroupDescr					AS String OPTIONAL		//Descricao do Grupo								
+	WSDATA Factor						AS String OPTIONAL		//Fator
+	WSDATA FatorDescr					AS String OPTIONAL		//Descricao do Fator
+	WSDATA Degree						AS String OPTIONAL		//Grau
+	WSDATA DegreeDescr					AS String OPTIONAL		//Descricao do Grau							
+	WSDATA DateFactor					AS Date   OPTIONAL		//Data
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT        
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Avaliacoes do Curriculo					   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Evaluation  
+	WSDATA Registration					AS String OPTIONAL		//Matricula func.
+	WSDATA Evaluation					AS String OPTIONAL		//Avaliacao								
+	WSDATA DescEvaluation				AS String OPTIONAL		//Descricao do Teste											
+	WSDATA Subject						AS String OPTIONAL		//Topico
+	WSDATA DescSubject					AS String OPTIONAL		//Descricao do Topico
+	WSDATA Question						AS String OPTIONAL		//Questao
+	WSDATA DescQuestion					AS String OPTIONAL		//Descricao da Questao													
+	WSDATA Alternative					AS String OPTIONAL		//Alternativa
+	WSDATA DescAlternative				AS String OPTIONAL		//Descricao do Teste	
+	WSDATA Adjustment					AS Float  OPTIONAL		//Resultado %
+	WSDATA DescAnswer					AS String OPTIONAL		//Avaliacao	
+	WSDATA Duration						AS String OPTIONAL		//Duracao	
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT        
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Formacao do Curriculo					   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ  
+WSSTRUCT Graduation  
+	WSDATA Entity						AS String OPTIONAL				//Entidade
+	WSDATA GraduationDate				AS Date   OPTIONAL				//Data conclusao  
+	WSDATA CourseCode					AS String OPTIONAL				//Codigo do Curso
+	WSDATA CourseDescr					AS String OPTIONAL				//Descricao do Curso
+	WSDATA Education					AS String OPTIONAL				//Escolaridade
+	WSDATA Type							AS String OPTIONAL				//Tipo do Curso	
+	WSDATA Grade						AS String OPTIONAL				//Nivel da Formacao	
+	WSDATA EmployCourse					AS String OPTIONAL				//Curso Funcionario
+	WSDATA EmployDescCourse				AS String OPTIONAL				//Desc. Curso Funcionario		
+	WSDATA EmployEntity					AS String OPTIONAL				//Entidade Funcionario		
+	WSDATA EmployDescEntity				AS String OPTIONAL				//Desc. Entidade Funcionario							
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT      
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Idiomas do Curriculo					   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ  
+WSSTRUCT Languages  
+	WSDATA Entity						AS String OPTIONAL				//Entidade
+	WSDATA GraduationDate				AS Date   OPTIONAL				//Data conclusao  
+	WSDATA CourseCode					AS String OPTIONAL				//Codigo do Curso
+	WSDATA CourseDescr					AS String OPTIONAL				//Descricao do Curso
+	WSDATA Education					AS String OPTIONAL				//Escolaridade   
+	WSDATA Type							AS String OPTIONAL				//Tipo do Curso 
+	WSDATA Grade						AS String OPTIONAL				//Nivel do Idioma		
+	WSDATA EmployCourse					AS String OPTIONAL				//Curso Funcionario
+	WSDATA EmployDescCourse				AS String OPTIONAL				//Desc. Curso Funcionario		
+	WSDATA EmployEntity					AS String OPTIONAL				//Entidade Funcionario		
+	WSDATA EmployDescEntity				AS String OPTIONAL				//Desc. Entidade Funcionario							
+	WSDATA UserFields                   AS Array Of UserField OPTIONAL  // Campos usuario
+ENDWSSTRUCT  
+
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Historico do Curriculo            						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT CurricHistory
+	WSDATA ListOfHistory   				AS Array of History OPTIONAL
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Cursos do Curriculo	            						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT CurricCourses
+	WSDATA ListOfCourses   				AS Array of Courses OPTIONAL			
+ENDWSSTRUCT  
+   
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Qualificacoes do Curriculo         						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT CurricQualification
+	WSDATA ListOfQualification			AS Array of Qualification OPTIONAL			
+ENDWSSTRUCT  
+     
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Evaluation do Curriculo            						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT CurricEvaluation
+	WSDATA ListOfEvaluation   			AS Array of Evaluation OPTIONAL			
+ENDWSSTRUCT  
+   
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Graduation do Curriculo            						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT CurricGraduation
+	WSDATA ListOfGraduation   			AS Array of Graduation OPTIONAL			
+ENDWSSTRUCT  
+  
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Languages do Curriculo            						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT CurricLanguages
+	WSDATA ListOfLanguages   			AS Array of Languages OPTIONAL			
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Certification do Curriculo         						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+WSSTRUCT CurricCertification
+	WSDATA ListOfCertification   			AS Array of Certification OPTIONAL			
+ENDWSSTRUCT  
+
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Areas							   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Area  
+	WSDATA AreaCode						AS String OPTIONAL		//Codigo da Area
+	WSDATA AreaDescription 				AS String OPTIONAL		//Descricao da Area
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de UF							   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT FederalUnit  	
+	WSDATA FederalUnitCode				AS String OPTIONAL		//Codigo da UF
+	WSDATA FederalUnitDescription 		AS String OPTIONAL		//Descricao UF
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Estado Civil					   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT MaritalStatus  	
+	WSDATA MaritalStatusCode			AS String OPTIONAL		//Codigo do Estado Civil
+	WSDATA MaritalStatusDescription 	AS String OPTIONAL		//Descricao do Estado Civil
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Nacionalidades				   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Nationality  	
+	WSDATA NationalityCode				AS String OPTIONAL		//Codigo da Nacionalidade
+	WSDATA NationalityDescription 		AS String OPTIONAL		//Descricao da Nacionalidade
+ENDWSSTRUCT  
+	
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Grupos						   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Group  	
+	WSDATA GroupCode					AS String OPTIONAL		//Codigo do Grupo
+	WSDATA GroupDescription 			AS String OPTIONAL		//Descricao do Grupo
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Cursos de Curriculos			   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT CoursesCurriculum  	
+	WSDATA CourseCurriculumCode			AS String OPTIONAL		//Codigo do Curso do Curriculo
+	WSDATA CourseCurriculumDescription 	AS String OPTIONAL		//Descricao Curso do Curriculo
+ENDWSSTRUCT  
+	
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Cursos de Formacao (Graduacao)   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT GraduationCurriculum  	
+	WSDATA GraduationCurriculumCode			AS String OPTIONAL		//Codigo do Curso de Formacao
+	WSDATA GraduationCurriculumDescription 	AS String OPTIONAL		//Descricao Curso de Formacao
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Certificacoes					   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT CertificationCurriculum  	
+	WSDATA CertificationCurriculumCode			AS String OPTIONAL		//Codigo do Curso de Certificacao
+	WSDATA CertificationCurriculumDescription 	AS String OPTIONAL		//Descricao Curso de Certificacao
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Certificacoes					   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT LanguagesCurriculum  	
+	WSDATA LanguagesCurriculumCode			AS String OPTIONAL		//Codigo do Curso de Idioma
+	WSDATA LanguagesCurriculumDescription 	AS String OPTIONAL		//Descricao Curso de Idioma
+ENDWSSTRUCT  
+	
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Cursos de Funcionarios		   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT CoursesEmployee  	
+	WSDATA CourseEmployeeCode			AS String OPTIONAL		//Codigo do Curso do Funcionario
+	WSDATA CourseEmployeeDescription 	AS String OPTIONAL		//Descricao Curso do Funcionario
+ENDWSSTRUCT  
+	
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Entidades	de Treinamento		   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Entitity  	
+	WSDATA EntitityCode					AS String OPTIONAL		//Codigo da Entidades de Treinamento
+	WSDATA EntitityDescription 			AS String OPTIONAL		//Descricao da Entidades de Treinamento
+ENDWSSTRUCT  
+	
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Fatores de Avaliacao			   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Factor  	
+	WSDATA FactorCode					AS String OPTIONAL		//Codigo do Fator de Avaliacao
+	WSDATA FactorDescription 			AS String OPTIONAL		//Descricao do Fator de Avaliacao   
+	WSDATA DegreeCode					AS String OPTIONAL		//Codigo da Graduacao do Fator
+	WSDATA DegreeDescription 			AS String OPTIONAL		//Descricao da Graduacao do Fator
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Sexo							   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Gender  	
+	WSDATA GenderCode					AS String OPTIONAL		//Codigo do Sexo
+	WSDATA GenderDescription 			AS String OPTIONAL		//Descricao do Sexo   
+ENDWSSTRUCT  
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Nivel de Graduacao			   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT GrdGraduate
+	WSDATA GradeCode					AS String OPTIONAL		//Codigo do Nivel da Graduacao
+	WSDATA GradeDescription 			AS String OPTIONAL		//Descricao Nivel da Graduacao  
+ENDWSSTRUCT                 
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Nivel de Idioma				   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT GrdLanguage  	
+	WSDATA GradeCode					AS String OPTIONAL		//Codigo do Nivel do Idioma
+	WSDATA GradeDescription 			AS String OPTIONAL		//Descricao Nivel do Idioma  
+ENDWSSTRUCT                 
+                            
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Dispon. de Trabalho no Exterior  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT JobAbroad  	
+	WSDATA Code					AS String OPTIONAL		//Codigo 
+	WSDATA Description 			AS String OPTIONAL		//Descricao  
+ENDWSSTRUCT 
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Portador de Deficiencia fisica   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT HandCapped 	
+	WSDATA Code					AS String OPTIONAL		//Codigo 
+	WSDATA Description 			AS String OPTIONAL		//Descricao  
+ENDWSSTRUCT 
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Trabalha em parceiros/Clientes   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Partner 	
+	WSDATA Code					AS String OPTIONAL		//Codigo 
+	WSDATA Description 			AS String OPTIONAL		//Descricao  
+ENDWSSTRUCT 
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Nivel hierarquico				   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Hierarchical 	
+	WSDATA Code					AS String OPTIONAL		//Codigo 
+	WSDATA Description 			AS String OPTIONAL		//Descricao  
+ENDWSSTRUCT 
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Entidade de Ensino			   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Entity 	
+	WSDATA Description 			AS String OPTIONAL		//Descricao  
+ENDWSSTRUCT             
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Dados para envio de senha por e-mail			   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Pers
+	WSDATA Email				As String 	//Email Candidato
+	WSDATA Pass					As String	//Senha Candidato
+	WSDATA EmailAccount			As String	//Conta de e-mail para envio
+	WSDATA EmailPass			As String	//Senha de e-mail para envio
+	WSDATA EmailServ			As String	//Servidor de e-mail para envio
+ENDWSSTRUCT             
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Estrutura de Visualizacao de Tabela de Fontes de Recrutamento		   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ 
+WSSTRUCT Font 	
+	WSDATA Code					AS String OPTIONAL		//Codigo 
+	WSDATA Description 			AS String OPTIONAL		//Descricao  
+ENDWSSTRUCT 
+
+Function wsrhstruct()
+Return

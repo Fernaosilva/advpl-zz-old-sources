@@ -1,0 +1,683 @@
+// ÉÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÍ»
+// º Versao º  024   º
+// ÈÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÍ¼
+#INCLUDE "RPTDEF.CH"
+#INCLUDE "FWPRINTSETUP.CH"
+#INCLUDE "PROTHEUS.CH"
+#include "fileio.ch"
+#Include "OFIXDEF.CH"
+
+#DEFINE PECA_GRUITE 		01 			// Grupo do Item
+#DEFINE PECA_CODITE 		02 			// Codigo do Item
+#DEFINE PECA_TIPTEM 		03 			// Tipo de Tempo
+#DEFINE PECA_NUMOSV 		04 			// Numero da Ordem de Servico
+#DEFINE PECA_QTDREQ 		05 			// Qtde da Peca Requisitada
+#DEFINE PECA_VALVO3 		06 			// Valor do Item Gravado na VO3
+#DEFINE PECA_VALDES 		07 			// Valor do Desconto
+#DEFINE PECA_PERDES 		08 			// Percentual de Desconto
+#DEFINE PECA_VALOR  		09 			// Valor do Item no Fechamento (Pode ser diferente do VO3 dependendo do Tipo de Tempo )
+#DEFINE PECA_VALBRU 		10 			// Valor Bruto Total do Item
+#DEFINE PECA_DEPINT 		11 			// Departamento Interno
+#DEFINE PECA_DEPGAR 		12 			// Departamento Garantia
+#DEFINE PECA_DESCRICAO 		13 			// Descricao do Produto
+#DEFINE PECA_MOV 			14 			// Matriz com movimentacoes de produto
+#DEFINE PECA_MOV_NOSNUM		/*14*/ 01	// Nosso Numero Requisicao (VO2_NOSNUM)
+#DEFINE PECA_MOV_DATREQ		/*14*/ 02	// Data da Requisicao
+#DEFINE PECA_MOV_REQDEV		/*14*/ 03	// Requisicao/Devolucao (VO2_DEVOLU)
+#DEFINE PECA_MOV_QTDREQ		/*14*/ 04	// Quantidade requisitada
+#DEFINE PECA_MOV_RECVO3		/*14*/ 05	// Recno da VO3
+#DEFINE PECA_MOV_VALPEC		/*14*/ 06	// Valor da Peca
+#DEFINE PECA_MOV_FUNREQ		/*14*/ 07	// Funcionario que requisitou
+#DEFINE PECA_MOV_PROREQ		/*14*/ 08	// Produtivo que esta utilizando a peca
+#DEFINE PECA_CLIENTE 		15 			// Codigo do Cliente // Faturar Para
+#DEFINE PECA_LOJA 			16 			// Loja do Cliente // Faturar Para
+#DEFINE PECA_DATLIB 		17 			// Data de Liberacao
+#DEFINE PECA_DATCAN 		18 			// Data de Cancelamento
+#DEFINE PECA_DATFEC 		19 			// Data de Fechamento
+#DEFINE PECA_INCONV_GRUPO 	20 			// Inconveniente // Grupo
+#DEFINE PECA_INCONV_CODIGO 	21 			// Inconveniente // Codigo
+#DEFINE PECA_INCONV_SEQ 	22 			// Inconveniente // Sequencia
+#DEFINE PECA_INCONV_DESCR 	23 			// Inconveniente // Descricao
+#DEFINE PECA_TES 			24 			// TES
+#DEFINE PECA_LIBVOO 		25 			// Numero da Liberacao do Tipo de Tempo (VOO_LIBVOO)
+#DEFINE PECA_OPER 			26 			// Tipo de Operacao (TES Inteligente)
+#DEFINE PECA_FORMULA 		27 			// Formula
+#DEFINE PECA_VALIMP 		28 			// Total de Impostos
+#DEFINE PECA_NUMNFI 		29 			// Numero da Nota Fiscal
+#DEFINE PECA_SERNFI 		30 			// Serie da Nota Fiscal
+#DEFINE PECA_CUSTOT 		31 			// Custo da Mercadoria
+#DEFINE PECA_FUNFEC 		32 			// Funcionario que fechou o Tipo de Tempo
+#DEFINE PECA_ICMST  		33 			// ICMS ST
+#DEFINE PECA_QTDREM  		34			// Saldo de Pecas em remessa para atendimento externo
+
+
+#DEFINE SRVC_GRUSER 		01 			// Grupo de Servico
+#DEFINE SRVC_CODSER 		02 			// Codigo do Servico
+#DEFINE SRVC_NUMOSV 		03 			// Numero da Ordem de Servico
+#DEFINE SRVC_TIPTEM 		04 			// Tipo de Tempo
+#DEFINE SRVC_TIPSER 		05 			// Tipo de Servico
+#DEFINE SRVC_INCMOB 		06 			// Tipo de Cobranca (VOK_INCMOB)
+#DEFINE SRVC_VALBRU 		07 			// Valor do Servico (Valor Bruto)
+#DEFINE SRVC_VALDES 		08 			// Valor do Desconto
+#DEFINE SRVC_VALLIQ 		09 			// Valor do Servico (Valor Liquido)
+#DEFINE SRVC_TEMPAD 		10 			// Tempo Padrao (MINUTOS CENTESIMAL)
+#DEFINE SRVC_TEMTRA 		11 			// Tempo Trabalhado (MINUTOS CENTESIMAL)
+#DEFINE SRVC_TEMCOB 		12 			// Tempo Cobranca (MINUTOS CENTESIMAL)
+#DEFINE SRVC_TEMVEN 		13 			// Tempo Vendido (MINUTOS CENTESIMAL)
+#DEFINE SRVC_APONT 			14 			// Matriz de Apontamentos do Servico
+#DEFINE SRVC_APONT_CODIGO	/*14*/ 01	// Codigo do Produtivo
+#DEFINE SRVC_APONT_DATINI	/*14*/ 02	// Data Inicial
+#DEFINE SRVC_APONT_HORINI	/*14*/ 03	// Hora Inicial
+#DEFINE SRVC_APONT_DATFIN	/*14*/ 04	// Data Final
+#DEFINE SRVC_APONT_HOTFIN	/*14*/ 05	// Hora Final
+#DEFINE SRVC_APONT_TEMTRA	/*14*/ 06	// Tempo Trabalhado (MINUTOS CENTESIMAL)
+#DEFINE SRVC_APONT_SEQUEN	/*14*/ 07	// Sequencia (VO4_SEQUEN)
+#DEFINE SRVC_APONT_RECVO4	/*14*/ 08	// Recno da VO4
+#DEFINE SRVC_APONT_NOSNUM	/*14*/ 09	// Nosso Numero Requisicao (VO4_NOSNUM)
+#DEFINE SRVC_APONT_VALLIQ	/*14*/ 10	// Valor Liquido do Servico (Por Apontamento)
+#DEFINE SRVC_APONT_RECVSC	/*14*/ 11	// Recno da VSC
+#DEFINE SRVC_APONT_NOME		/*14*/ 12	// Nome do Produtivo
+#DEFINE SRVC_APONT_TEMCOB	/*14*/ 13	// Tempo cobrado proporcional ao Tempo Trabalhado
+#DEFINE SRVC_APONT_FUNREQ	/*14*/ 14	// Funcionario que requisitou
+#DEFINE SRVC_APONT_MPAUSA	/*14*/ 15	// Motivo da Pausa
+#DEFINE SRVC_APONT_PERRAT	/*14*/ 16	// Departamento Garantia
+#DEFINE SRVC_DESCRICAO 		15			// Descricao do Servico
+#DEFINE SRVC_DESCRTIPSER 	16			// Descricao do Tipo de Servico
+#DEFINE SRVC_PERDES 		17			// Percentual de Desconto
+#DEFINE SRVC_CODSEC 		18			// Codigo da Secao
+#DEFINE SRVC_KILROD 		19			// Kilometros Rodados (Fechamento por KM)
+#DEFINE SRVC_CLIENTE 		20			// Codigo do Cliente - Faturar Para
+#DEFINE SRVC_LOJA 			21			// Loja do Cliente - Faturar Para
+#DEFINE SRVC_DATLIB			22			// Data de Liberacao
+#DEFINE SRVC_DATCAN			23			// Data de Cancelamento
+#DEFINE SRVC_DATFEC			24			// Data de Fechamento
+#DEFINE SRVC_CODFOR			25			// (Srvc. Terceiros) - Fornecedor
+#DEFINE SRVC_FOLOJA			26			// (Srvc. Terceiros) - Loja
+#DEFINE SRVC_NUMTIT			27			// (Srvc. Terceiros) - Numero do Titulo (Financeiro)
+#DEFINE SRVC_TIPTIT			28			// (Srvc. Terceiros) - Tipo do Titulo (Financeiro)
+#DEFINE SRVC_DATPAG			29			// (Srvc. Terceiros) - Data do Pagamento
+#DEFINE SRVC_CODPAG			30			// (Srvc. Terceiros) - Cond. de Pagamento
+#DEFINE SRVC_NATURE			31			// (Srvc. Terceiros) - Natureza
+#DEFINE SRVC_VALCUS			32			// (Srvc. Terceiros) - Valor do Custo
+#DEFINE SRVC_INCONV_GRUPO	33			// Inconveniente - Grupo
+#DEFINE SRVC_INCONV_CODIGO	34			// Inconveniente - Codigo
+#DEFINE SRVC_INCONV_SEQ		35			// Inconveniente - Sequencia
+#DEFINE SRVC_INCONV_DESCR	36			// Inconveniente - Descricao
+#DEFINE SRVC_SERINT			37			// Codigo Interno do Servico
+#DEFINE SRVC_LIBVOO			38			// Numero da Liberacao do Tipo de Tempo (VOO_LIBVOO)
+#DEFINE SRVC_VALIMP			39			// Total de Impostos (VEC_TOTIMP)
+#DEFINE SRVC_NUMNFI			40			// Numero da Nota Fiscal
+#DEFINE SRVC_SERNFI			41			// Serie da Nota Fiscal
+#DEFINE SRVC_FUNFEC			42			// Funcionario que fechou o Tipo de Tempo
+#DEFINE SRVC_VALHOR			43			// Valor da Hora
+#DEFINE SRVC_VALSER			44			// Valor Fixo do Servico (quando gravado do VO4)
+#DEFINE SRVC_DEPINT			45			// Departamento Interno
+#DEFINE SRVC_DEPGAR			46			// Departamento Garantia
+
+
+/*
+===============================================================================
+###############################################################################
+##+----------+------------+-------+-----------------------+------+----------+##
+##|Função    |  IMPORD    | Autor | Luis Delorme          | Data | 04/10/13 |##
+##+----------+------------+-------+-----------------------+------+----------+##
+##|Descrição |  Impressão de Ordem de Serviços                              |##
+##+----------+--------------------------------------------------------------+##
+##|Uso       |  Oficina                                                     |##
+##+----------+--------------------------------------------------------------+##
+###############################################################################
+===============================================================================
+*/
+User Function IMPORD()
+
+Local nCntFor
+
+Local lImpSrvcDet := .f.
+Local cFig := GetSrvProfString("StartPath","")
+Local nCont := 1
+
+Private oVerdana9 := TFont():New( 'Verdana' , 6 , 10 , , .F. , , , , .T. , .F. )
+Private nIni20 := 0
+Private nMaxT  := 0
+Private nMax   := 0  
+Private aFrame1 := {}
+Private aCabec1 := {}
+Private nIni5  := 0 
+Private cTipTem := ""
+//
+
+if Type("nFormul") != "U" 
+	if nFormul == 2 // variavel recebida do ofior010
+		if Type("ParamIXB") != "U" 
+			cTipTem := ParamIxb[03] 
+		Endif
+	Endif
+Endif
+
+DbSelectArea("VV1")
+DbSetOrder(1)
+DbSeek(xFilial("VV1")+VO1->VO1_CHAINT)
+//
+DbSelectArea("VV2")
+DbSetOrder(1)
+DbSeek(xFilial("VV2")+VV1->VV1_CODMAR+VV1->VV1_MODVEI)
+//
+DbSelectArea("VVC")
+DbSetOrder(1)
+DbSeek( xFilial("VVC") + VV1->VV1_CODMAR + VV1->VV1_CORVEI )
+//
+DbSelectArea("SA1")
+DbSetOrder(1)
+If ( Empty(VO1->VO1_FATPAR) .Or. !SA1->( DbSeek( xFilial("SA1")+VO1->VO1_FATPAR+VO1->VO1_LOJA ) ) )
+	SA1->( DbSeek( xFilial("SA1")+VO1->VO1_PROVEI+VO1->VO1_LOJPRO ) )
+EndIf
+if Len(Alltrim(SA1->A1_CGC)) == 14
+	cCGCCPFC := TRANS(SA1->A1_CGC,"@R 99.999.999/9999-99")
+else
+	cCGCCPFC := TRANS(SA1->A1_CGC,"@R 999.999.999-99")
+endif
+//
+DbSelectArea("VAI")
+DbSetOrder(1)
+DbSeek(xFilial("VAI")+VO1->VO1_FUNABE)
+
+//
+aOSTTPC := FMX_CALPEC(VO1->VO1_NUMOSV,cTipTem,,,,.t.,,,,,,,,,.f.)
+aOSTTSC := FMX_CALSER(VO1->VO1_NUMOSV,cTipTem,,,,.t.)
+aOSDIRE := {}
+aOSSSPC := {}
+                                              
+dbSelectArea("VST")
+dbSetOrder(1)
+dbSeek(xFilial("VST")+"2"+VO1->VO1_NUMOSV)
+While !Eof() .and. xFilial("VO1") == VO1->VO1_FILIAL .and. VST->VST_TIPO == "2" .and. VO1->VO1_NUMOSV == VST->VST_CODIGO
+	aAdd(aOSSSPC,VST->VST_DESINC )
+	aAdd(aOSDIRE,VST->VST_INFREP )
+	dbSkip()
+Enddo
+
+
+//
+CSTARTPATH := GETPVPROFSTRING(GETENVSERVER(),"StartPath","ERROR",GETADV97())
+CSTARTPATH += IIF(RIGHT(CSTARTPATH,1) <> "\","\","")
+CSTARTPATH = __RELDIR
+
+nPag := 1
+
+oPrinter := FWMSPrinter():New("OS"+STRZERO(VAL(VO1->VO1_NUMOSV),9)+"_2", IMP_PDF, .f.,CSTARTPATH , .t.)
+oPrinter:SetPortrait()
+oPrinter:SetPaperSize(DMPAPER_A4)
+oPrinter:SetMargin(0,0,0,0)
+oPrinter:cPathPDF := CSTARTPATH
+
+aVetTTLoc := {}
+for nCntFor := 1 to Len(aOSTTPC)
+	nPos := ascan(aVetTTLoc,aOSTTPC[nCntFor,PECA_TIPTEM])
+	if nPos == 0
+		aAdd(aVetTTLoc,aOSTTPC[nCntFor,PECA_TIPTEM])
+	endif
+next
+for nCntFor := 1 to Len(aOSTTSC)
+	nPos := ascan(aVetTTLoc,aOSTTSC[nCntFor,SRVC_TIPTEM])
+	if nPos == 0
+		aAdd(aVetTTLoc,aOSTTSC[nCntFor,SRVC_TIPTEM])
+	endif
+next
+cTxtTT := ""
+for nCntFor := 1 to Len(aVetTTLoc)
+	cTxtTT += Alltrim(aVetTTLoc[nCntFor])+IIF(nCntFor !=Len(aVetTTLoc),",","")
+next
+
+
+aFrame1 := {{1,0,0,4,4,"C","@!", ""},{2,0,4,24,4,"C","@!", "" },{3,0,28,8,4,"C","@!", "" }}
+
+aCabec1 := { ;
+{1,0,4,24,1,"C","@!", Alltrim(SM0->M0_NOMECOM),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{2,0,28,8,1,"C","@!", "ORDEM DE SERVIÇO",0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,1,4,24,1,"C","@!", Alltrim(SM0->M0_ENDENT),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{2,1,28,8,1,"C","@!", Alltrim(VO1->VO1_NUMOSV),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,2,4,24,1,"C","@!", Alltrim(SM0->M0_TEL) + " " + Alltrim(SM0->M0_FAX),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,2,28,4,1,"C","@!", "Dt.Emissão:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{2,2,32,4,1,"C","@!", Transform(VO1->VO1_DATABE,"@D"),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,4,24,1,"C","@!", Transform(SM0->M0_CGC,"@R 99.999.999/9999-99"),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,28,4,1,"C","@!", "Prev.Entrega:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{2,3,32,4,1,"C","@!", Transform(VO1->VO1_DATENT,"@D"),0,,{.f.,.f.,.f.,.f.}, {0,2} } }
+
+aFrame2 := { {1,0,0,36,1,"C","@!","" } }
+aCabec2 := { {1,0,0,4,1,"C","@!", "Supervisor:",0,,{.f.,.f.,.f.,.f.}, {1,2}  },;
+{1,0,4,8,1,"C","@!", LEFT(ALLTRIM(VAI->VAI_NOMTEC),30),0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,0,12,4,1,"C","@!", "Tipo:",0,,{.f.,.f.,.f.,.f.}, {1,2}  },;
+{1,0,16,8,1,"C","@!", cTxtTT,0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,0,24,4,1,"C","@!", "Cor Módulo:",0,,{.f.,.f.,.f.,.f.}, {1,2}  },;
+{1,0,28,8,1,"C","@!", " ",0,,{.f.,.f.,.f.,.f.}, {0,2}  } }  /* TODO <<COR MODULO>> */
+
+aCabec3 := { ;
+{1,0,0,36,1,"C","@!", "DADOS DO CLIENTE",0,,{.t.,.t.,.t.,.t.}, {2,2} },;
+{1,1,0,4,1,"C","@!", "Cliente:",0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,1,4,20,1,"C","@!", Alltrim(SA1->A1_COD)+" "+LEFT(ALLTRIM(SA1->A1_NOME),30) ,0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,1,24,4,1,"C","@!", "CGC/CPF:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,1,28,8,1,"C","@!", cCGCCPFC ,0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,2,4,32,1,"C","@!", "[] Usuario           [] Condutor           [] Proprietário",0,,{.f.,.f.,.f.,.f.}, {2,2}  },;
+{1,3,0,4,1,"C","@!", "Endereço:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,3,4,20,1,"C","@!", LEFT(SA1->A1_END,37) ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,24,4,1,"C","@!", "CEP:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,3,28,8,1,"C","@!", Transform(SA1->A1_CEP,"@R 99999-999") ,0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,4,0,4,1,"C","@!", "Bairro:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,4,4,8,1,"C","@!", LEFT(SA1->A1_BAIRRO,37),0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,4,12,4,1,"C","@!", "Cidade:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,4,16,8,1,"C","@!", LEFT(SA1->A1_MUN,37),0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,4,24,4,1,"C","@!", "UF:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,4,28,8,1,"C","@!", SA1->A1_EST,0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,5,0,4,1,"C","@!", "Fone Res.:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,5,4,8,1,"C","@!", "("+SA1->A1_DDD+")"+SA1->A1_TEL,0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,5,12,4,1,"C","@!", "Fone Coml.:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,5,16,8,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {0,2} }, /* TODO <<FONE COMERC>> */ ;
+{1,5,24,4,1,"C","@!", "Fone Cel.:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,5,28,8,1,"C","@!", " ",0,,{.f.,.f.,.f.,.f.}, {0,2}  }, /* TODO <<FONE CELULAR>> */ ;
+{1,6,0,4,1,"C","@!", "Email:",0,,{.f.,.f.,.f.,.f.}, {0,2}  },;
+{1,6,4,32,1,"C","@!", Alltrim(SA1->A1_EMAIL),0,,{.f.,.f.,.f.,.f.}, {0,2}  } }
+
+aCabec4 := { ;
+{1,0,0,36,1,"C","@!", "DADOS DO VEICULO",0,,{.t.,.t.,.t.,.t.}, {2,2} },;
+{1,1,0,4,1,"C","@!", "Veículo:",0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,1,4,8,1,"C","@!", VV2->VV2_DESMOD ,0,,{.f.,.f.,.f.,.f.}, {0,2}},;
+{1,1,12,4,1,"C","@!", "Chassi:" ,0,,{.f.,.f.,.f.,.f.}, {0,2}},;
+{1,1,16,8,1,"C","@!", VV1->VV1_CHASSI,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,1,24,4,1,"C","@!", "Motor:" ,0,,{.f.,.f.,.f.,.f.}, {0,2}},;
+{1,1,28,8,1,"C","@!", VV1->VV1_NUMMOT ,0,,{.f.,.f.,.f.,.f.}, {0,2}},;
+{1,2,0,4,1,"C","@!", "Placa:",0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,2,4,8,1,"C","@!", VV1->VV1_PLAVEI,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,2,12,4,1,"C","@!", "Cor:",0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,2,16,8,1,"C","@!", VVC->VVC_DESCRI ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,2,24,4,1,"C","@!", "Nível Comb.:" ,0,,{.f.,.f.,.f.,.f.}, {0,2}},;
+{1,2,28,2,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {0,2}},  /* TODO <<N>> */ ;
+{1,2,30,3,1,"C","@!", "Km:" ,0,,{.f.,.f.,.f.,.f.}, {0,2}},;
+{1,2,33,3,1,"C","@!", Alltrim(STR(VO1->VO1_KILOME)),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,0,4,1,"C","@!", "Ano/Modelo:" ,0,,{.f.,.f.,.f.,.f.}, {0,2}},;
+{1,3,4,8,1,"C","@!", Transform(VV1->VV1_FABMOD,"@R 9999/9999"),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,12,4,1,"C","@!", "Dt.Vend.:",0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,16,8,1,"C","@!", DTOC(VO1->VO1_DATATE),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,24,4,1,"C","@!", "Conc.Vend.:",0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+{1,3,28,8,1,"C","@!", Alltrim(SM0->M0_NOMECOM),0,,{.f.,.f.,.f.,.f.}, {0,2} } }
+
+nTotPec := 0
+nDesPec := 0
+nTotSer := 0
+nDesSer := 0
+
+//while nIni20 <= Len(aOSTTPC) .or. nIni20 <= Len(aOSTTSC) .or. nIni5 <= Len(aOSSSPC) .or. nIni5 <= Len(aOSDIRE)
+	
+	aCabec5 := { ;
+	{1,0,0,36,1,"C","@!", "SERVIÇOS SOLICITADOS PELO CLIENTE" }, ;
+	{1,1,0,4,1,"C","@!", "Cód." },;
+	{1,1,4,32,1,"C","@!", "Descrição" } }
+	
+	//	For nCntFor := 1 to 5
+	//		if nIni5 + nCntFor <= Len(aOSSSPC)
+	//			aAdd(aCabec5,{1,nCntFor+1,0,4,1,"C","@!", STRZERO(nIni5 + nCntFor,3) ,0,,{.f.,.f.,.f.,.f.}, {2,2} } )
+	//			aAdd(aCabec5,{1,nCntFor+1,4,32,1,"C","@!", aOSSSPC[nIni5 + nCntFor] ,0,,{.f.,.f.,.f.,.f.}, {0,2} }  )
+	//		else
+	//			aAdd(aCabec5,{1,nCntFor+1,0,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {2,2} } )
+	//			aAdd(aCabec5,{1,nCntFor+1,4,32,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {0,2}  }  )
+	//		endif
+	//	next
+	
+	//	aCabec6 := { ;
+	//	{1,0,0,36,1,"C","@!", "DIAGNÓSTICO E REPARO" }, ;
+	//	{1,1,0,4,1,"C","@!", "Cód." },;
+	//	{1,1,4,32,1,"C","@!", "Descrição" } }
+	//
+	//	For nCntFor := 1 to 5
+	//		if nIni5 + nCntFor <= Len(aOSDIRE)
+	///			aAdd(aCabec6,{1,nCntFor+1,0,4,1,"C","@!", STRZERO(nIni5 + nCntFor,3) ,0,,{.f.,.f.,.f.,.f.}, {2,2} } )
+	//			aAdd(aCabec6,{1,nCntFor+1,4,32,1,"C","@!", aOSDIRE[nIni5 + nCntFor] ,0,,{.f.,.f.,.f.,.f.}, {0,2}  } )
+	//		else
+	//			aAdd(aCabec6,{1,nCntFor+1,0,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {2,2} } )
+	//			aAdd(aCabec6,{1,nCntFor+1,4,32,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {0,2}  } )
+	//		endif
+	//	next
+	
+	nIni5 += 5
+	
+	
+
+	aFrame3 := {{1,0,0,36,6,"C","@!", ""}}
+	aFrame4 := {{1,0,0,36,6,"C","@!", ""}}
+	
+	oPrinter:StartPage()
+	
+	oPrinter:SayBitmap ( 12,8, cFig+"logo.bmp" , 64, 40 )
+	
+	nMax := FS_MntTab(oPrinter, aFrame1, 12, 8)
+	nMaxT := FS_MntTab(oPrinter, aCabec1, 12, 8)
+	QuebraPag()
+	nMaxT+=2
+	nMax := FS_MntTab(oPrinter, aFrame2, nMaxT, 8)
+	nMaxT := FS_MntTab(oPrinter, aCabec2, nMaxT, 8)
+	QuebraPag()
+	nMaxT+=2
+	nMaxT := FS_MntTab(oPrinter, aCabec3, nMaxT, 8)
+	QuebraPag()
+	nMaxT+=2
+	nMaxT := FS_MntTab(oPrinter, aCabec4, nMaxT, 8)
+	//	nMaxT+=2
+	//	nMaxT := FS_MntTab(oPrinter, aCabec5, nMaxT, 8)
+	nMaxT+=2
+	QuebraPag()
+	//	nMaxT := FS_MntTab(oPrinter, aCabec6, nMaxT, 8)
+	//	nMaxT+=2
+	
+	if Len(aOSTTSC) > 0 
+		aCabec7 := { ;
+		{1,0,0,36,1,"C","@!", "Fechamento" }, ;
+		{1,1,0,4,1,"C","@!", "Cód." },;
+		{1,1,4,20,1,"C","@!", "Serviço" },;
+		{1,1,24,4,1,"C","@!", "Val.Unit." },;
+		{1,1,28,4,1,"C","@!", "Qtde."},;
+		{1,1,32,4,1,"C","@!", "Total" } }
+		nMaxT := FS_MntTab(oPrinter, aCabec7, nMaxT, 8)
+		QuebraPag()
+		For nCntFor := 1 to Len(aOSTTSC)
+			aCabec7 := {}
+			aAdd(aCabec7,{1,0,0,4,1,"C","@!", STRZERO(nIni20 + nCntFor,3),0,,{.f.,.f.,.f.,.f.}, {2,2} } )
+			aAdd(aCabec7,{1,0,4,20,1,"C","@!", aOSTTSC[nIni20 + nCntFor,SRVC_GRUSER]+" "+aOSTTSC[nIni20 + nCntFor,SRVC_CODSER]+" - "+aOSTTSC[nIni20 + nCntFor,SRVC_DESCRICAO] ,0,,{.f.,.f.,.f.,.f.}, {0,2} } )
+			If lImpSrvcDet
+				Do Case
+				Case aOSTTSC[nIni20 + nCntFor,SRVC_INCMOB] $ "5" // KM
+					aAdd(aCabec7,{1,0,24,4,1,"C","@!", Transform( Round( aOSTTSC[nIni20 + nCntFor,SRVC_VALLIQ] / aOSTTSC[nIni20 + nCntFor, SRVC_KILROD] , 2) ,"@E 9,999,999.99") ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+					aAdd(aCabec7,{1,0,28,4,1,"C","@!", Transform( aOSTTSC[nIni20 + nCntFor, SRVC_KILROD],"@E 99,999,999" ) ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+				Case aOSTTSC[nIni20 + nCntFor,SRVC_INCMOB] $ "2" // Servico de Terceiros
+				Otherwise
+					aAdd(aCabec7,{1,0,24,4,1,"C","@!", Transform( Round( aOSTTSC[nIni20 + nCntFor,SRVC_VALLIQ] / ( aOSTTSC[nIni20 + nCntFor, SRVC_TEMCOB] / 100 ) , 2) ,"@E 9,999,999.99") ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+					aAdd(aCabec7,{1,0,28,4,1,"C","@!", Transform( aOSTTSC[nIni20 + nCntFor, SRVC_TEMCOB],"@R 999:99" ) ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+				End Do
+			Else
+				aAdd(aCabec7,{1,0,24,4,1,"C","@!", Transform(aOSTTSC[nIni20 + nCntFor,SRVC_VALBRU]-aOSTTSC[nIni20 + nCntFor,SRVC_VALDES],"@E 9,999,999.99") ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+				aAdd(aCabec7,{1,0,28,4,1,"C","@!", "1",0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+			EndIf
+			aAdd(aCabec7,{1,0,32,4,1,"C","@!", Transform( aOSTTSC[nIni20 + nCntFor, SRVC_VALLIQ] ,"@E 9,999,999.99") ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+			nTotSer += aOSTTSC[nIni20 + nCntFor,SRVC_VALBRU]
+			nDesSer += aOSTTSC[nIni20 + nCntFor,SRVC_VALDES]
+			nMaxT := FS_MntTab(oPrinter, aCabec7, nMaxT, 8)
+			QuebraPag()
+		next     
+		aCabec7 := {}
+		aAdd(aCabec7,{1,2,32,4,1,"C","@!", "" ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+		nMaxT := FS_MntTab(oPrinter, aCabec7, nMaxT, 8)
+		QuebraPag()
+	Endif  
+
+	aCabec8 := { ;
+	{1,0,0,4,1,"C","@!", "Cód." },;
+	{1,0,4,20,1,"C","@!", "Itens" },;
+	{1,0,24,4,1,"C","@!", "Val.Unit." },;
+	{1,0,28,4,1,"C","@!", "Qtde."},;
+	{1,0,32,4,1,"C","@!", "Total" } }
+	nMaxT := FS_MntTab(oPrinter, aCabec8, nMaxT, 8)
+	QuebraPag()
+
+   if Len(aOSTTPC) > 0 
+		For nCntFor := 1 to Len(aOSTTPC)
+			if aOSTTPC[nIni20 + nCntFor,PECA_QTDREQ] == 0
+				Loop
+			Endif  
+			aCabec8 := {}
+			aAdd(aCabec8,{1,0,0,4,1,"C","@!", STRZERO(nIni20 + nCntFor,3),0,,{.f.,.f.,.f.,.f.}, {2,2} } )
+			aAdd(aCabec8,{1,0,4,20,1,"C","@!", aOSTTPC[nIni20 + nCntFor,PECA_GRUITE] +" "+aOSTTPC[nIni20 + nCntFor,PECA_CODITE]+" "+aOSTTPC[nIni20 + nCntFor,PECA_DESCRICAO] ,0,,{.f.,.f.,.f.,.f.}, {0,2} } )
+			aAdd(aCabec8,{1,0,24,4,1,"C","@!", Transform((aOSTTPC[nIni20 + nCntFor,PECA_VALBRU]-aOSTTPC[nIni20 + nCntFor,PECA_VALDES])/aOSTTPC[nIni20 + nCntFor,PECA_QTDREQ],"@E 9,999,999.99") ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+			aAdd(aCabec8,{1,0,28,4,1,"C","@!", Transform(aOSTTPC[nIni20 + nCntFor,PECA_QTDREQ],"@E 99999999"),0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+			aAdd(aCabec8,{1,0,32,4,1,"C","@!", Transform(aOSTTPC[nIni20 + nCntFor,PECA_VALBRU]-aOSTTPC[nIni20 + nCntFor,PECA_VALDES],"@E 9,999,999.99") ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+			nTotPec += aOSTTPC[nIni20 + nCntFor,PECA_VALBRU]
+			nDesPec += aOSTTPC[nIni20 + nCntFor,PECA_VALDES]
+			nMaxT := FS_MntTab(oPrinter, aCabec8, nMaxT, 8)
+			QuebraPag()
+		next
+		aCabec8 := {}
+		aAdd(aCabec8,{1,2,32,4,1,"C","@!", "" ,0,,{.f.,.f.,.f.,.f.}, {1,2} } )
+		nMaxT := FS_MntTab(oPrinter, aCabec8, nMaxT, 8)
+		nMaxT+=2                            
+		QuebraPag()
+	Endif
+	
+	aCabec9 := { ;
+	{1,1,0,8,1,"C","@!", "Serviços" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,1,8,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,1,12,8,1,"C","@!", "Peças" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,1,20,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,1,24,8,1,"C","@!", "Ser+Pec" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,1,32,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {1,2}} ,;
+	{1,2,0,8,1,"C","@!", "Descontos" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,2,8,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,2,12,8,1,"C","@!", "Descontos" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,2,20,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,2,24,8,1,"C","@!", "Descontos" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,2,32,4,1,"C","@!", " " ,0,,{.f.,.f.,.f.,.f.}, {1,2}} ,;
+	{1,3,0,8,1,"C","@!", "Total" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,3,8,4,1,"C","@!", " " ,0,,{.f.,.t.,.f.,.f.}, {1,2}},;
+	{1,3,12,8,1,"C","@!", "Total" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,3,20,4,1,"C","@!", " " ,0,,{.f.,.t.,.f.,.f.}, {1,2}},;
+	{1,3,24,8,1,"C","@!", "Total" ,0,,{.f.,.f.,.f.,.f.}, {1,2}},;
+	{1,3,32,4,1,"C","@!", " " ,0,,{.f.,.t.,.f.,.f.}, {1,2}} }
+	
+	aCabec9[2,8] := Transform(nTotSer,"@E 9999,999.99")
+	aCabec9[4,8] := Transform(nTotPec,"@E 9999,999.99")
+	aCabec9[6,8] := Transform(nTotPec + nTotSer ,"@E 9999,999.99")
+	aCabec9[8,8] := Transform(nDesSer,"@E 9999,999.99")
+	aCabec9[10,8] := Transform(nDesPec,"@E 9999,999.99")
+	aCabec9[12,8] := Transform(nDesSer + nDesPec,"@E 9999,999.99")
+	aCabec9[14,8] := Transform(nTotSer - nDesSer,"@E 9999,999.99")
+	aCabec9[16,8] := Transform(nTotPec - nDesPec,"@E 9999,999.99")
+	aCabec9[18,8] := Transform(nTotPec + nTotSer - (nDesSer + nDesPec) ,"@E 9999,999.99")
+
+	
+	aCabec10 := { {1,0,0,36,1,"C","@!", "Pagamento : [] a Vista       [] Cartão de Crédito        [] Parcelado" ,0,,{.f.,.f.,.f.,.f.}, {2,2} } }
+	
+	aCabec12 := { {1,0,0,20,1,"C","@!","Autorizo a execução dos serviços acima relacionados:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,0,20,4,1,"C","@!", Transform(VO1->VO1_DATABE,"@D") ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,4,0,4,1,"C","@!", "Cliente:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,4,4,32,1,"C","@!", SA1->A1_NOME ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,5,0,4,1,"C","@!", "Pessoa Autorizada:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,5,20,16,1,"C","@!", "Assinatura do Cliente ou Pessoa Autorizada" ,0,,{.f.,.t.,.f.,.f.}, {2,2} }}
+	
+	aCabec13 := { {1,0,0,20,1,"C","@!", "Veículo retirado em:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,0,20,4,1,"C","@!", Transform(VO1->VO1_DATSAI,"@D"),0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,4,0,4,1,"C","@!", "Cliente:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,4,4,32,1,"C","@!", SA1->A1_NOME ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,5,0,4,1,"C","@!", "Pessoa Autorizada:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} },;
+	{1,5,20,16,1,"C","@!", "Assinatura do Cliente ou Pessoa Autorizada" ,0,,{.f.,.t.,.f.,.f.}, {2,2} }}
+
+	nMaxT := FS_MntTab(oPrinter, aCabec9, nMaxT, 8)
+	nMaxT+=6
+	QuebraPag()
+	nMaxT := FS_MntTab(oPrinter, aCabec10, nMaxT, 8)
+	nMaxT+=6
+	QuebraPag()
+	aCabec11 := {}
+	nCont := 0
+	if !Empty(VO4->VO4_OBSMEM)
+		DbSelectArea("SYP")
+		DbSetOrder(1)
+		DbSeek( xFilial("SYP") + VO4->VO4_OBSMEM )
+		nObs := 0
+		aAdd(aCabec11,{1,nObs,0,4,1,"C","@!", "Obs:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} } )
+		While !Eof() .and. xFilial("SYP") == SYP->YP_FILIAL .and. SYP->YP_CHAVE == VO4->VO4_OBSMEM
+			cDescri := Alltrim(SYP->YP_TEXTO)
+			nTamDesc := AT("\13\10",cDescri)
+			If nTamDesc > 0
+				nTamDesc--
+			Else
+				nTamDesc := Len(cDescri)
+			EndIf
+			aAdd(aCabec11,{1,nObs,4,32,1,"C","@!", cDescri ,0,,{.f.,.f.,.f.,.f.}, {0,2} })
+			nMaxT := FS_MntTab(oPrinter, aCabec11, nMaxT, 8)
+			nMaxT+=2
+			if nMaxT > 716     
+				nMaxT:=1
+				oPrinter:EndPage()
+				oPrinter:StartPage()
+				oPrinter:SayBitmap ( 12,8, cFig+"logo.bmp" , 64, 40 )
+				nMax  := FS_MntTab(oPrinter, aFrame1, 12, 8)
+				nMaxT := FS_MntTab(oPrinter, aCabec1, 12, 8)
+				aCabec11 := {}
+				nObs := 0
+				aAdd(aCabec11,{1,nObs,4,32,1,"C","@!", "" ,0,,{.f.,.f.,.f.,.f.}, {0,2} })
+				nObs += 1
+			Endif			
+			DbSelectArea("SYP")
+			DbSkip()
+		EndDo
+	Else
+		DbSelectArea("SYP")
+		DbSetOrder(1)
+		DbSeek( xFilial("SYP") + VO1->VO1_OBSMEM )
+		nObs := 0
+		aAdd(aCabec11,{1,nObs,0,4,1,"C","@!", "Obs:" ,0,,{.f.,.f.,.f.,.f.}, {0,2} } )
+		While !Eof() .and. xFilial("SYP") == SYP->YP_FILIAL .and. SYP->YP_CHAVE == VO1->VO1_OBSMEM
+			cDescri := Alltrim(SYP->YP_TEXTO)
+			nTamDesc := AT("\13\10",cDescri)
+			if nTamDesc > 0
+				cDescri := substr(cDescri,1,Len(cDescri)-6)
+			Endif
+			If nTamDesc > 0
+				nTamDesc--
+			Else
+				nTamDesc := Len(cDescri)
+			EndIf    
+			if Empty(cDescri)
+				DbSelectArea("SYP")
+				DbSkip()
+				Loop
+			Endif  
+			aAdd(aCabec11,{1,nObs,4,32,1,"C","@!", cDescri ,0,,{.f.,.f.,.f.,.f.}, {0,2} })
+			nMaxT := FS_MntTab(oPrinter, aCabec11, nMaxT, 8)
+			if nMaxT > 716     
+				nMaxT:=1
+				oPrinter:EndPage()
+				oPrinter:StartPage()
+				oPrinter:SayBitmap ( 12,8, cFig+"logo.bmp" , 64, 40 )
+				nMax  := FS_MntTab(oPrinter, aFrame1, 12, 8)
+				nMaxT := FS_MntTab(oPrinter, aCabec1, 12, 8)
+				nMaxT+=2  
+				nObs := 0
+				aAdd(aCabec11,{1,nObs,4,32,1,"C","@!", "" ,0,,{.f.,.f.,.f.,.f.}, {0,2} })
+			Endif			
+			aCabec11 := {}
+			DbSelectArea("SYP")
+			DbSkip()
+		EndDo
+	Endif
+	aAdd(aCabec11,{1,nObs,4,32,1,"C","@!", "" ,0,,{.f.,.f.,.f.,.f.}, {0,2} })
+	nMaxT := FS_MntTab(oPrinter, aCabec11, nMaxT, 8)
+	nMaxT+=2 
+	QuebraPag() 			
+	nMax := FS_MntTab(oPrinter, aFrame3, nMaxT, 8)
+	nMaxT := FS_MntTab(oPrinter, aCabec12, nMaxT, 8)
+	nMaxT+=2
+	nMax := FS_MntTab(oPrinter, aFrame4, nMaxT, 8)
+	nMaxT := FS_MntTab(oPrinter, aCabec13, nMaxT, 8)
+	oPrinter:EndPage()
+//enddo
+
+oPrinter:Setup()
+if oPrinter:nModalResult == PD_OK
+	oPrinter:Preview()
+else
+	oPrinter:Deactivate()
+EndIf
+
+FreeObj(oPrinter)
+oPrinter := Nil
+
+return
+
+
+
+
+/*
+===============================================================================
+###############################################################################
+##+----------+------------+-------+-----------------------+------+----------+##
+##|Função    |  FS_MntTab | Autor | André Delorme         | Data | 17/04/13 |##
+##+----------+------------+-------+-----------------------+------+----------+##
+###############################################################################
+===============================================================================
+*/
+Static Function FS_MntTab(_oPrinter, _aData, _marTop, _marLeft,_aInfo,nLarg,nComp, oFontPM)
+Local nCntFor
+Default _aInfo = {}
+Default nLarg = 16
+Default nComp = 10
+Default oFontPM = oVerdana9
+nMax := 0
+for nCntFor := 1 to Len(_aData)
+	oFontPMF := oFontPM
+	nAngle := 0
+	if (Len(_aData[nCntFor]) > 8)
+		nAngle := _aData[nCntFor,9]
+	endif
+	nLinhaLin = _aData[nCntfor,2] * nComp + _marTop
+	nColunLin = _aData[nCntfor,3] * nLarg + _marLeft
+	nComprLin = _aData[nCntfor,5] * nComp
+	nLargLin  = _aData[nCntfor,4] * nLarg
+	if Len(_aData[nCntfor]) > 9 .and. _aData[nCntfor,10] != nil
+		oFontPMF := _aData[nCntfor,10]
+	endif
+	//
+	if Len(_aData[nCntfor]) > 10 .and. _aData[nCntfor,11] != nil
+		if _aData[nCntfor,11,1]
+			_oPrinter:Line(nLinhaLin,nColunLin,nLinhaLin + nComprLin, nColunLin)
+		endif
+		if _aData[nCntfor,11,2]
+			_oPrinter:Line(nLinhaLin,nColunLin,nLinhaLin, nColunLin + nLargLin)
+		endif
+		if _aData[nCntfor,11,3]
+			_oPrinter:Line(nLinhaLin,nColunLin+nLargLin, nLinhaLin + nComprLin ,nColunLin + nLargLin)
+		endif
+		if _aData[nCntfor,11,4]
+			_oPrinter:Line(nLinhaLin+nComprLin,nColunLin, nLinhaLin + nComprLin ,nColunLin + nLargLin)
+		endif
+	else
+		_oPrinter:Line(nLinhaLin,nColunLin,nLinhaLin + nComprLin, nColunLin)
+		_oPrinter:Line(nLinhaLin,nColunLin,nLinhaLin, nColunLin + nLargLin)
+		_oPrinter:Line(nLinhaLin,nColunLin+nLargLin, nLinhaLin + nComprLin ,nColunLin + nLargLin)
+		_oPrinter:Line(nLinhaLin+nComprLin,nColunLin, nLinhaLin + nComprLin ,nColunLin + nLargLin)
+	endif
+	
+	xValor := iif(Len(_aInfo)>0 .and. Len(_aInfo) >= nCntfor  .and. _aData[nCntfor,8] == "",_aInfo[nCntfor],_aData[nCntfor,8])
+	if _aData[nCntfor,6] == "N"
+		cInfo := Transform(xValor,_aData[nCntfor,7])
+	else
+		cInfo := xValor
+	endif
+	
+	if nAngle == 0
+		if Len(_aData[nCntfor]) > 11 .and. _aData[nCntfor,12] != nil
+			_oPrinter:SayAlign(nLinhaLin, nColunLin,cInfo,oFontPMF,nLargLin,nComprLin,CLR_BLACK,_aData[nCntfor,12,1],_aData[nCntfor,12,2])
+		else
+			_oPrinter:SayAlign(nLinhaLin, nColunLin,cInfo,oFontPMF,nLargLin,nComprLin,CLR_BLACK,2,0)
+		endif
+	else
+		nWidth = _oPrinter:GetTextWidth(cInfo,oFontPMF) * 0.3
+		_oPrinter:Say(nLinhaLin + (nComprLin/2) +(nWidth/2) , nColunLin + (nLargLin / 2) + 2 ,cInfo, oFontPMF, , , 270 )
+	endif
+	if nLinhaLin + nComprLin > nMax
+		nMax := nLinhaLin+ nComprLin
+	endif
+next
+//
+return nMax
+
+
+Static Function QuebraPag()
+Local cFig := GetSrvProfString("StartPath","")
+
+if nMaxT > 716     
+	nMaxT:=1
+	oPrinter:EndPage()
+	oPrinter:StartPage()
+	oPrinter:SayBitmap ( 12,8, cFig+"logo.bmp" , 64, 40 )
+	nMax  := FS_MntTab(oPrinter, aFrame1, 12, 8)
+	nMaxT := FS_MntTab(oPrinter, aCabec1, 12, 8)
+Endif			
+
+Return

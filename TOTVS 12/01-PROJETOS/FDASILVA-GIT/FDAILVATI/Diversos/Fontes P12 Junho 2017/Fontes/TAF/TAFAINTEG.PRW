@@ -1,0 +1,7739 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "TOPCONN.CH"
+#INCLUDE "FWMVCDEF.CH"
+#INCLUDE "XMLXFUN.CH"
+#INCLUDE "TBICONN.CH"
+#INCLUDE "FILEIO.CH"
+#INCLUDE "APWIZARD.CH"
+#INCLUDE "COLORS.CH"
+ 
+#DEFINE TAMMAXXML 400000  //Tamanho Maximo do XML
+
+// --------------------------------------------------------------------------------------------------------
+//DEFINIÇÕES DE LAYOUT DO ARQUIVO LAYOUT.DEF
+#DEFINE Z1_LAYOUT		01
+#DEFINE Z1_DESC		02
+#DEFINE Z1_ADAPT		03
+#DEFINE Z1_TABLE		04
+#DEFINE Z1_DESTAB		05
+#DEFINE Z1_ORDER		06
+#DEFINE Z1_MVCOPT		07
+#DEFINE Z1_MVCMET		08
+#DEFINE Z1_CHANELS	09
+
+#DEFINE Z2_CHANEL		01
+#DEFINE Z2_SUPER		02
+#DEFINE Z3_RELAC		03
+#DEFINE Z3_DESC		04
+#DEFINE Z3_IDOUT		05
+#DEFINE Z3_OCCURS		06
+#DEFINE Z3_ORDER		07
+#DEFINE Z3_FIELDS		08
+
+#DEFINE Z4_SEQ		01
+#DEFINE Z4_FIELD		02
+#DEFINE Z4_DESC		03
+#DEFINE Z4_TYPFLD		04
+#DEFINE Z4_SOURCE		05
+#DEFINE Z4_EXEC		06
+
+// --------------------------------------------------------------------------------------------------------
+// DEFINICOES DE INTEGRCAO BANCO A BANCO
+#DEFINE 	nTopSlct		999999
+#DEFINE 	cST1TAB		"TAFST1"	// Nome DEFINIDO da tabela compartilhada no dominio do ERP
+#DEFINE 	cST2TAB		"TAFST2"	// Nome DEFINIDO da tabela compartilhada no dominio do TAF
+#DEFINE 	cTAFXERP		"TAFXERP"	// Nome DEFINIDO da tabela de controle de integrações ( TICKET )
+
+// --------------------------------------------------------------------------------------------------------
+// STATUS DE REGISTROS TAF - TABELAS TAFST1/TAFST2
+#DEFINE	cStsReady		"1"			// Registros em prontos para ser processados
+#DEFINE	cStsProc		"2"			// Registros em Processamento (ja identificados/separados pela Slice)
+#DEFINE	cStsFinal		"3"			// Registros em Ja processados / Finalizados
+
+// --------------------------------------------------------------------------------------------------------
+// TIPOS DE REGISTROS  - TABELAS TAFST1/TAFST2
+#DEFINE	cTAFCodTxt 	"1"			// Codigo para mensagens de texto
+#DEFINE	cTAFCodESoc	"2"			// Codigo para mensagens XML eSocial
+#DEFINE	cTAFCodNFe		"3"			// Codigo para mensagens XML NFe
+
+// --------------------------------------------------------------------------------------------------------
+// MAPEAMENTO DAS ROTINAS DE INTEGRACAO / VALIDACAO / GERACAO XML / ALIAS PRINCIPAL E EVENTO
+#DEFINE	 aTafSocial {	{"TAF050Grv","TAF050Vld", "TAF050Xml","C1E","S-1000","evtInfoEmpregador"}	,; 			// 01 - 1000
+							{"TAF232Grv","TAF232Vld", "TAF232Xml","C8R","S-1010","evtTabRubrica"} 	,; 			// 02 - 1010
+			             	{"TAF246Grv","TAF246Vld", "TAF246Xml","C99","S-1020","evtTabLotacao"} 	,; 			// 03 - 1020
+			              {"TAF235Grv","TAF235Vld", "TAF235Xml","C8V","S-1030","evtTabCargo"}  ,; 				// 04 - 1030
+			              {"TAF236Grv","TAF236Vld", "TAF236Xml","C8X","S-1040","evtTabFuncao"} 	,; 				// 05 - 1040
+			              {"TAF238Grv","TAF238Vld", "TAF238Xml","C90","S-1050","evtTabHorContratual"} 	,; 		// 06 - 1050
+		               	{"TAF253Grv","TAF253Vld", "TAF253Xml","C92","S-1060","evtTabEstab"} 	,; 				// 07 - 1060
+		               	{"TAF245Grv","TAF245Vld", "TAF245Xml","C93","S-1070","evtTabProcesso"} 	,; 			// 08 - 1070
+		                	{"TAF248Grv","TAF248Vld", "TAF248Xml","C8W","S-1080","evtTabOperPortuario"} 	,; 		// 09 - 1080
+		               	{"TAF249Grv","TAF249Vld", "TAF249Xml","C8Y","S-1100","evtFpAbertura"} 	,; 			// 10 - 1100
+		                	{"TAF250Grv","TAF250Vld", "TAF250Xml","C91","S-1200","evtFpRemuneracao"} 	,; 			// 11 - 1200
+		               	{"TAF285Grv","TAF285Vld", "TAF285Xml","CRW","S-1300","evtPagtosDiversos"} 	,; 		// 12 - 1300
+		               	{"TAF271Grv","TAF271Vld", "TAF271Xml","CMN","S-1310","evtFpServTomados"} 	,; 			// 13 - 1310
+			            	{"TAF288Grv","TAF288Vld", "TAF288Xml","CMN","S-1320","evtFpServPrestados"} 	,; 		// 14 - 1320
+			            	{"TAF289Grv","TAF289Vld", "TAF289Xml","CMN","S-1330","evtFpServTomadosCoop"} 	,; 	// 15 - 1330
+			            	{"TAF290Grv","TAF290Vld", "TAF290Xml","CMN","S-1340","evtFpServPrestadosCoop"} 	,; 	// 16 - 1340
+			            	{"TAF272Grv","TAF272Vld", "TAF272Xml","CMR","S-1350","evtFpAquisProducao"} 	,; 		// 17 - 1350
+			           	{"TAF252Grv","TAF252Vld", "TAF252Xml","C8Q","S-1360","evtFpComercProducao"} 	,; 		// 18 - 1360
+			            	{"TAF255Grv","TAF255Vld", "TAF255Xml","C9B","S-1370","evtFpAssocDesportiva"} 	,; 	// 19 - 1370
+			            	{"TAF239Grv","TAF239Vld", "TAF239Xml","CRR","S-1380","evtFpInfoDesoneracao"} 	,; 	// 20 - 1380
+			            	{"TAF292Grv","TAF292Vld", "TAF292Xml","CRV","S-1390","evtFpRecAtivConcomitante"},; 	// 21 - 1370
+			            	{"TAF303Grv","TAF303Vld", "TAF303Xml","CUO","S-1399","evtFpFechamento"} 	,; 			// 22 - 1370
+			            	{"TAF298Grv","TAF298Vld", "TAF298Xml","CRS","S-1800","evtEspDesportivo"} 	,; 			// 25 - 1370
+			            	{"TAF256Grv","TAF256Vld", "TAF256Xml","C9V","S-2100","evtCadInicial"} 	,; 			// 26 - 2100
+			            	{"TAF278Grv","TAF278Vld", "TAF278Xml","C9V","S-2200","evtAdmissao"} 	,; 				// 27 - 2200
+			            	{"TAF275Grv","TAF275Vld", "TAF275Xml","CRA","S-2220","evtAltCadastral"} 	,; 			// 28 - 2220
+			            	{"TAF276Grv","TAF276Vld", "TAF276Xml","CRB","S-2240","evtAltContratual"} 	,; 			// 29 - 2240
+			            	{"TAF257Grv","TAF257Vld", "TAF257Xml","CM0","S-2260","evtCAT"} 	,; 					// 30 - 2260
+			            	{"TAF258Grv","TAF258Vld", "TAF258Xml","C8B","S-2280","evtASO"} 	,; 					// 31 - 2280
+			            	{"TAF261Grv","TAF261Vld", "TAF261Xml","CM6","S-2320","evtAfastTemp"} 	,; 				// 33 - 2320
+			            	{"TAF281Grv","TAF281Vld", "TAF281Xml","CRE","S-2325","evtAltMotAfast"} 	,; 			// 34 - 2325
+			            	{"TAF291Grv","TAF291Vld", "TAF291Xml","CRF","S-2330","evtAfastRetorno"} 	,; 			// 35 - 2330
+			            	{"TAF260Grv","TAF260Vld", "TAF260Xml","CM5","S-2340","evtEstabInicio"} 	,; 			// 36 - 2340
+			            	{"TAF287Grv","TAF287Vld", "TAF287Xml","CRH","S-2345","evtEstabTermino"} 	,; 			// 37 - 2345
+			            	{"TAF264Grv","TAF264Vld", "TAF264Xml","CM9","S-2360","evtCDTInicio"} 	,; 				// 38 - 2360
+			            	{"TAF282Grv","TAF282Vld", "TAF282Xml","CRI","S-2365","evtCDTTermino"} 	,; 			// 39 - 2365
+			            	{"TAF263Grv","TAF263Vld", "TAF263Xml","CM8","S-2400","evtAvisoPrevio"} 	,; 			// 40 - 2400
+			            	{"TAF286Grv","TAF286Vld", "TAF286Xml","CRG","S-2405","evtCancAvisoPrevio"} 	,; 		// 41 - 2405
+			           	{"TAF279Grv","TAF279Vld", "TAF279Xml","C9V","S-2600","evtTSVInicio"} 	,; 				// 44 - 2600
+			            	{"TAF277Grv","TAF277Vld", "TAF277Xml","CRC","S-2620","evtTSVAltContratual"} 	,; 		// 45 - 2620
+			            	{"TAF280Grv","TAF280Vld", "TAF280Xml","CRD","S-2680","evtTSVTermino"} 	,; 			// 46 - 2680
+			            	{"TAF266Grv","TAF266Vld", "TAF266Xml","CMD","S-2800","evtDesligamento"} 	,; 			// 47 - 2800
+			            	{"TAF267Grv","TAF267Vld", "TAF267Xml","CMF","S-2820","evtReintegracao"} 	,; 			// 48 - 2820
+			            	{"TAF269Grv","TAF269Vld", "TAF269Xml","CMJ","S-2900","evtExclusao"}} 					// 49 - 2900
+
+#DEFINE	 aTafFiscal {	{"","TAF026Vld", "","C0Q","T001AC",""},;
+							{"","TAF027Vld", "","C0R","T001AE",""},;
+			   				{"","TAF029Vld", "","C0T","T012",""},;
+			            	{"","TAF031Vld", "","C0W","T001AD",""},;
+			            	{"","TAF049Vld", "","C1Z","T001AI",""},;
+			            	{"","TAF050Vld", "","C1E","T001",""},;
+			            	{"","TAF051Vld", "","C1G","T001AB",""},;
+			            	{"","TAF053Vld", "","C1H","T003",""},;
+			            	{"","TAF054Vld", "","C2K","T004",""},;
+			            	{"","TAF055Vld", "","C1J","T005",""},;
+			            	{"","TAF056Vld", "","C1K","T006",""},;
+			            	{"","TAF057Vld", "","C1L","T007",""},;
+			            	{"","TAF058Vld", "","C2L","T008",""},;
+			            	{"","TAF059Vld", "","C1N","T009",""},;
+			            	{"","TAF086Vld", "","C55","T070",""},;
+			            	{"","TAF094Vld", "","C5A","T079",""},;
+			            	{"","TAF095Vld", "","C5Q","T080",""},;
+			            	{"","TAF061Vld", "","C1P","T011",""},;
+			            	{"","TAF064Vld", "","C2N","T022",""},;
+			            	{"","TAF067Vld", "","C3B","T030",""},;
+			            	{"","TAF068Vld", "","C4I","T031",""},;
+			            	{"","TAF069Vld", "","C4L","T032",""},;
+			            	{"","TAF070Vld", "","C40","T033",""},;
+			            	{"","TAF071Vld", "","C5I","T034",""},;
+			            	{"","TAF072Vld", "","C4Q","T035",""},;
+			            	{"","TAF073Vld", "","C4B","T036",""},;
+			            	{"","TAF074Vld", "","C6M","T037",""},;
+			            	{"","TAF075Vld", "","C4R","T050",""},;
+			            	{"","TAF076Vld", "","C4E","T060",""},;
+			            	{"","TAF077Vld", "","C5E","T061",""},;
+			            	{"","TAF078Vld", "","C58","T062",""},;
+			            	{"","TAF079Vld", "","C3Q","T001AK",""},;
+			            	{"","TAF081Vld", "","C5F","T065",""},;
+			            	{"","TAF082Vld", "","C4F","T066",""},;
+			            	{"","TAF085Vld", "","C4N","T069",""},;
+			            	{"","TAF087Vld", "","C5Z","T071",""},;
+			            	{"","TAF088Vld", "","C4X","T072",""},;
+			            	{"","TAF089Vld", "","C59","T073",""},;
+			            	{"","TAF091Vld", "","C53","T075",""},;
+			            	{"","TAF096Vld", "","C6N","T081",""},;
+			            	{"","TAF097Vld", "","C5M","T082",""},;
+			            	{"","TAF098Vld", "","C81","T083",""},;
+			            	{"","TAF180Vld", "","C3R","T001AL",""},;
+			            	{"","TAF187Vld", "","C6D","T001AJ",""},;
+			            	{"","TAF063Vld", "","C2S","T020",""},;
+			            	{"","TAF065Vld", "","C49","T023",""},;
+			            	{"","TAF066Vld", "","C46","T024",""},;
+			            	{"","TAF083Vld", "","C50","T067",""},;
+			            	{"","TAF084Vld", "","C5J","T068",""},;
+			            	{"","TAF092Vld", "","C5H","T076",""},;
+			            	{"","TAF109Vld", "","C6Y","T001AG",""},;
+			            	{"","TAF159Vld", "","C6O","T001AH",""},;
+			            	{"","TAF188Vld", "","C3J","T021",""},;
+			            	{"","TAF200Vld", "","C7H","T900",""},;
+			            	{"","TAF201Vld", "","C7I","T901",""},;
+			            	{"","TAF202Vld", "","C7M","T902",""},;
+			            	{"","TAF203Vld", "","C7P","T903",""},;
+			            	{"","TAF204Vld", "","C7U","T904",""},;
+			            	{"","TAF205Vld", "","C7Z","T905",""},;
+			            	{"","TAF206Vld", "","C71","T906",""},;
+			            	{"","TAF207Vld", "","C73","T907",""},;
+			            	{"","TAF208Vld", "","C77","T908",""},;
+			            	{"","TAF093Vld", "","C6F","T078",""},;
+			            	{"","TAF062Vld", "","C20","T013",""},;
+							{"","TAF397Vld", "","T18","T045",""},;
+							{"","TAF398Vld", "","T30","T151",""},;
+							{"","TAF399Vld", "","T32","T150",""},;
+			            	{"","TAF400Vld", "","T39","T152",""},;
+			            	{"","TAF446Vld", "","LEF","T051",""}}
+
+#DEFINE	 aTafECF 	{ 	{"","TAF052Vld", "","C2J","T002",""},;
+							{"","TAF060Vld", "","C1O","T010",""},;
+							{"","TAF209Vld", "","C82","T084",""},;
+							{"","TAF210Vld", "","C85","T085",""},;
+							{"","TAF307Vld", "","CA2","T086",""},;
+							{"","TAF311Vld", "","CAC","T087",""},;
+			  				{"","TAF319Vld", "","CEA","T091",""},;
+			  				{"","TAF321Vld", "","CEG","T092",""},;
+			  				{"","TAF322Vld", "","CEN","T090",""},;
+			  				{"","TAF323Vld", "","CEJ","T093",""},;
+			  				{"","TAF324Vld", "","CEY","T094",""},;
+			  				{"","TAF325Vld", "","CFK","T095",""},;
+		          			{"","TAF329Vld", "","CFQ","T104",""},;
+		          			{"","TAF330Vld", "","CFR","T089",""},;
+		          			{"","TAF331Vld", "","CFS","T124",""},;
+		          			{"","TAF332Vld", "","CFT","T096",""},;
+		          			{"","TAF334Vld", "","CAY","T097",""},;
+		   	       		{"","TAF335Vld", "","CFV","T098",""},;
+		    	      		{"","TAF336Vld", "","CFY","T099",""},;
+		       	   		{"","TAF337Vld", "","CG0","T100",""},;
+		          			{"","TAF338Vld", "","CG2","T101",""},;
+			          		{"","TAF339Vld", "","CG3","T102",""},;
+			          		{"","TAF340Vld", "","CG5","T103",""},;
+			          		{"","TAF341Vld", "","CGH","T105",""},;
+				  			{"","TAF342Vld", "","CGI","T106",""},;
+		       	   		{"","TAF343Vld", "","CGJ","T107",""},;
+		          			{"","TAF344Vld", "","CGK","T109",""},;
+		          			{"","TAF345Vld", "","CGL","T110",""},;
+			          		{"","TAF346Vld", "","CGM","T111",""},;
+				  			{"","TAF349Vld", "","CEM","T112",""},;
+				  			{"","TAF350Vld", "","CEX","T108",""},;
+		  		  			{"","TAF351Vld", "","CGO","T113",""},;
+			  				{"","TAF352Vld", "","CGP","T114",""},;
+		          			{"","TAF353Vld", "","CGQ","T115",""},;
+			          		{"","TAF354Vld", "","CGR","T116",""},;
+			          		{"","TAF355Vld", "","CGT","T117",""},;
+			          		{"","TAF356Vld", "","CGU","T118",""},;
+				  			{"","TAF357Vld", "","CGV","T119",""},;
+		       	   		{"","TAF358Vld", "","CGW","T120",""},;
+		          			{"","TAF359Vld", "","CGY","T121",""},;
+		          			{"","TAF360Vld", "","CGZ","T122",""},;
+			          		{"","TAF361Vld", "","CAP","T088",""},;
+			          		{"","TAF367Vld", "","CH9","T123",""},;
+			          		{"","TAF371Vld", "","CHC","T125",""},;
+			          		{"","TAF372Vld", "","CHD","T127",""},;
+				          	{"","TAF373Vld", "","CHF","T126",""},;
+			          		{"","TAF429Vld", "","T0M","T130",""}}
+
+
+
+STATIC aLayOut    := Nil
+STATIC aLayDel    := Nil
+STATIC lLoadCache := .F.
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFAInteg
+
+Rotina principal de integracoes do produto TAF. A partir dela sao envocadas as funcoes de integracao
+banco a banco, validacao, integracao com TSS e etc.
+
+Em sua estrutura principal compreende:
+
+	TAFPROC0 (TAFPROC Zero)
+	Busca as informações na ST1 no ERP e integra para a ST2 (TAF). Alterando o flag desses registros na ST1 (STATUS=2 - Integrados)
+
+	TAFPROC1 (TAFPROC Um)
+	Verifica os registros na  TAFST1 (STATUS=2) - Integrados para limpa-los (tornando ST1 volátil).
+
+	TAFPROC2 (TAFPROC Dois)
+	Realiza a integração da TAFST2 para as tabelas internas do TAF. Integra as informações mesmo com inconsistências alimentando o flag nas tabelas de registros.
+
+	TAFPROC3 (TAFPROC Tres)
+	Rotina que varre a base de dados procurando as inconsistências para apresenta-las no monitor de integrações
+
+	TAFPROC4 (TAFPROC Quatro)
+	Rotina verifica as informações válidas para transmissão ao TSS
+
+	TAFPROC5 (TAFPROC Cinco)
+	Busca retorno dos registros transmitidos ao TSS e alimentar protocolo.
+
+	TAFPROC6 (TAFPROC Seis)
+	Processo responsavel por integrar os arquivos xml da pasta indicada para a tabela ST2.
+
+	TAFPROC7 (TAFPROC Sete)
+	Verifica o Status das Notas Fiscais Eletrônicas transmitidas para o SEFAZ
+
+	TAFPROC8 (TAFPROC Oito)
+	Processo responsavel ler os XMLs de notas fiscais autorizadas pelo Sefaz no TSS e gravar o registros na tabela ST2.
+
+Como fonte apendice deve sempre acompanhar o fonte TAFXINTEG.PRW onde contem funcoes genericas por ela utilizada.
+
+@param 	aPar - Parametros de Integracao onde:
+		aPar[1] - Indicador do Job que sera realizado
+		aPar[2] - Indica o TOP ALIAS
+		aPar[3] - Indica o Database
+		aPar[4] - Empresa
+		aPar[5] - Filial
+		aPar[6] - Indica a porta do TopConnect
+
+		nProcEsp	- Número da Integração
+		cDirPEsp	- Diretório para Integração ( Job 6 via TAFA500 )
+		lOk			- Verifica se não houve erros no Processo
+		lERP		- Indica processamento por chamada externa ao TAF
+		oProcess	- Objeto de régua de processamento
+
+@return NIL
+
+@author Demetrio Fontes De Los Rios (Dema)
+@since 30/08/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFAInteg( aPar, nProcEsp, cDirPEsp, lOk, lERP, oProcess )
+
+Local aTabConf 		:= {} 					// Chama funcao de retorno da estrutura das tabelas compartilhadas
+Local cST1Alias		:= ""   				// Alias para tabela TAFST1
+Local cST2Alias		:= "" 					// Alias para tabela TAFST2
+Local cXERPAlias	:= "" 					// Alias para tabela TAFXERP
+Local aTABDados		:= {}  				// Array que contera estrutura das tabelas
+Local nQtdThr		:= 3 					// MV_TAFQTTH 		// Quantidade de threads
+Local nCont 		:= 0   				// Contador
+Local cSemaphore	:= ""
+Local cPergunt		:= "TAFINTEG"  		// Pergunte SX1
+Local cFunction		:= "TAFProc0"  		// Funcao a ser executada pela thread - Default=TAFPRoc0
+Local cIDThread		:= ""       			// Identificacao de Thread
+Local lExecute		:= .T.     			// Variavel de controle
+Local lMThread		:= .F. //nQtdThr>0	// Indica processamento em MT
+Local nWhileCnt		:= 0     				// Variavel de controle
+Local nQtdReg 		:= 0     				// Variavel de controle
+Local lTAFConn		:= .F.        		// Variavel de controle
+Local aErros		:= {}					// Variavel de controle
+Local cErro			:= ""                // Variavel de controle
+Local aLogResult	:= {}                // Variavel de controle
+Local nInteg        := 0					// Tipo de Integracao
+Local cTCBuild  	:= "TCGetBuild" 		// Nome da funcao para verificao da Build
+Local cTopBuild		:= ""					// Variavel com Versao do TopBuild
+Local cBancoDB		:= ""					// Identifica banco DB
+Local lJob 			:= .F.
+Local cMV_DIMPTAF  	:= ""
+Local cDirXml       := ""
+Local lVerEstruct 	:= .T.
+Local nHdlTaf     	:= 0
+Local nHandleST1	:= 0
+Local lProcEsp		:= .F.
+Local lExecJob6		:= .F.
+Local aCodFil		:= {}
+Local nCntFil		:= 0
+Local cMvTAFTDB		:=	""
+Local cMvTAFTALI	:=	""
+Local nMvTAFPort	:=	0
+
+Default lOk			:= .T.
+Default aPar         := {}
+Default nProcEsp		:= -1
+Default cDirPEsp		:= ""
+Default lERP			:=	.F.
+Default oProcess		:=	.F.
+
+Private lEnd 		:= .F.      	// Variavel de controle
+
+//Verifica se execucao e' via JOB, a funcao IsBlind() so funciona depois de setado
+//o ambiente e nesse caso devemos verificar se o processo eh via Job para abrirmos o
+//ambiente, assim uilizamos os parametros para identificarmos se o processamento
+//eh via Job ou nao
+lJob := ( Len( aPar ) > 0 ) .And. !lERP //Quando a chamada por pelo lErp eu sei que o processamento
+											  //foi pelo menu e o aPar contem os valores a serem processados
+
+If lJob
+	//Seta Empresa/Filial para não consumir servidor de licenças nos Jobs
+	RPCSetType( 3 )
+	RPCSetEnv( aPar[4], aPar[5] )
+else
+	//Quando a chamada for realizada pelo menu eu direciono para a tela de integração, a TAFAINTEG é chamada de lá para o processamento
+	if Alltrim( funname() ) == 'TAFAINTEG' .And. !lERP
+		TAFA428()
+		Return
+	endif
+EndIf
+
+aCodFil		:=	TAFCodFilErp()
+cMvTAFTDB	:=	GetNewPar( "MV_TAFTDB", "" ) //Parâmetro MV_TAFTDB - TAF TOP DATABASE DO ERP
+cMvTAFTALI	:=	GetMV( "MV_TAFTALI" ) //Parâmetro MV_TAFTALI - TAF TOP ALIAS DO ERP
+nMvTAFPort	:=	GetNewPar( "MV_TAFPORT", 7890 ) //Parâmetro MV_TAFPORT - PORTA DO DBACCESS - DEFAULT PORTA CORRENTE
+
+// --------------------------------------------
+// Pergunte do Processamento
+
+//Chamada pelo menu ou pela rotina de integração automática do SIGAFIS/SIGACTB com o TAF
+If lERP
+
+	//Chamada pela rotina de integração automática do SIGAFIS ou SIGACTB
+	if len( aPar ) == 0
+		nInteg := nProcEsp
+
+	//Chamada manual pelo menu
+	else
+		nInteg     := aPar[1]
+		cMvTAFTALI := aPar[2]
+		cMvTAFTDB  := aPar[3]
+		nMvTAFPort := aPar[6]
+	endif
+Else
+	If nProcEsp > 0
+		nInteg := nProcEsp
+		lProcEsp := .T.
+	Else
+		nInteg := Iif( aPar[1] == 1, 0, aPar[1] )
+	EndIf
+EndIf
+
+cMV_DIMPTAF 	:= GetMv("MV_DIMPTAF",,"\xml\")
+aTabConf 		:= xTAFGetStru(cST2TAB) 	// Chama funcao de retorno da estrutura das tabelas compartilhadas
+lVerEstruct 	:= GetNewPar("MV_TAFESTRU",.T.)
+
+//Carrega Layout TOTVS
+If nInteg == 2
+
+	//Felipe C. Seolin
+	//Adicionado verificação para o tamanho do array igual a 1, encontrado em casos onde é
+	//necessário carregar apenas um layout específico. Nestas ocorrências, a função TAFLoadLay
+	//é executada, zerando as variáveis estáticas do TAFAINTEG, aLayOut e aLayDel
+	lLoadCache := Iif( ( ( aLayOut == Nil ) .and. ( aLayDel == Nil ) ) .or. Len( aLayOut ) == 1, .T., .F. )
+
+	If lLoadCache
+		If lJob
+			xTAFMsgJob( "Carregando Layout TOTVS..." )
+			TAFLoadLay()
+		Else
+			If lERP
+				oProcess:Inc2Progress( "Carregando Layout TOTVS..." )
+				TAFLoadLay()
+			Else
+				MsgRun( "Carregando Layout TOTVS...", "Aguarde...", { || TAFLoadLay() } )
+			EndIf
+		EndIf
+	Else
+		If lERP
+			oProcess:Inc2Progress( "Layout TOTVS já carregado em memória..." )
+		EndIf
+	EndIf
+
+EndIf
+
+// --------------------------------------------
+// Limita em ate' 5 Threads
+nQtdThr := Iif( nQtdThr > 5, 5, nQtdThr )
+
+// --------------------------------------------
+// Parametrizado quantidade de registros
+nTopSlct := GetNewPar("MV_TAFQPRC",999999)
+
+// -----------------------------------------------------
+// Verificação da Build  para tratamento de campo CLOB
+If FindFunction(cTCBuild)
+	cTopBuild := &cTCBuild.()
+EndIf
+
+// -----------------------------------------------------
+// Verficia Banco
+cBancoDB := Upper(AllTrim(TcGetDB()))
+
+xTAFMsgJob(Replicate("*",30))
+xTAFMsgJob("INICIANDO TAFAINTEG TAF X ESOCIAL")
+xTAFMsgJob(Replicate("*",30))
+
+cIdThread := StrZero( ThreadID(), 10 )
+
+Do Case
+
+	// -------------------------------------------------------------------------------------------
+	// No caso das integracoes 0, 1, 2, 6 ou 8. Preciso realizar a conexao nas 2 pontas com TAFCONN()
+	Case nInteg == 0 .Or. nInteg == 1 .Or. nInteg == 2 .Or. nInteg == 6 .Or. nInteg == 8
+
+		//-----------------------------------------------------------------------
+		// Prepara informacoes das tabelas compartilhadas
+		cST1Alias	:= GetNextAlias()
+		cST2Alias	:= GetNextAlias()
+		cXERPAlias	:= GetNextAlias()
+		aTABDados	:= { { cST1TAB, cST1Alias }, { cST2TAB, cST2Alias }, { cTAFXERP, cXERPAlias } }
+
+		//-----------------------------------------------------------------------
+		// Verifica Conexoes/Tabela atraves da funcao TAFCONN()
+		If lJob
+			xTAFMsgJob( "Conectando as bases de dados..." )
+			lTAFConn := TAFConn( 1, nInteg, aTABDados, aTabConf, @aErros, aPar, cTopBuild, cBancoDB, lJob, @nHdlTaf,  cMvTAFTALI, cMvTAFTDB, nMvTAFPort )
+		Else
+			If lERP
+				If nInteg == 0
+					oProcess:Inc1Progress( "Conectando as bases de dados..." )
+				ElseIf nInteg == 2
+					oProcess:Inc2Progress( "Conectando as bases de dados..." )
+				EndIf
+				lTAFConn := TAFConn( 1, nInteg, aTABDados, aTabConf, @aErros, aPar, cTopBuild, cBancoDB, lJob, @nHdlTaf,  cMvTAFTALI, cMvTAFTDB, nMvTAFPort )
+			Else
+				MsgRun( "Conectando as bases de dados...", "Aguarde...", { || lTAFConn := TAFConn( 1, nInteg, aTABDados, aTabConf, @aErros, aPar, cTopBuild, cBancoDB, lJob, @nHdlTaf,  cMvTAFTALI, cMvTAFTDB, nMvTAFPort ) } )
+			EndIf
+		EndIf
+
+		If lTAFConn
+
+			Do Case
+
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// T A F I N T E G   0   -   Z E R O
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// Esta rotina tem como objtivo buscar as informações na ST1 no ERP e integrar para a ST2 (TAF).
+				// Alterando o flag desses registros na ST1 (STATUS=3 - Integrados)
+				// -----------------------------------------------------------------------
+				Case nInteg == 0
+
+					cSemaphore := AllTrim( Str( ThreadID() ) )
+
+					//-----------------------------------------------------------------------
+					//Processamento em Multithread
+					If lMThread
+
+						//Faco dentro deste for antes de tudo para ir subindo as threads antes de
+						//realizar qualquer processamento
+						For nCont := 1 to nQtdThr
+							StartJob( "xTafBark", GetEnvServer(), .F., cSemaphore, "TAFPRoc" + AllTrim( Str( nInteg ) ), cEmpAnt, cFilAnt )
+						Next nCont
+
+						//Laco para fazer enquanto tiver
+						/*
+						While lExecute
+							nWhileCnt ++
+
+							//---------------------------------------------------------------------
+							//Chamo a Rotina que fara a divisao via Update na ST1
+							For nCont := 1 to nQtdThr
+								xTafSlice( cST1TAB, AllTrim( StrZero( nTopSlct, 10 ) ), cIDThread )
+							Next nCont
+
+							//---------------------------------------------------------------------
+							//Processo integração
+							Begin Transaction
+
+								For nCont := 1 to nQtdThr
+
+									//Espera para chamar a Thread via Go
+									While .T.
+										If ( IPCGo( cSemaphore, FWGrpCompany(), FWCodFil(), ) )
+											lExitFor := .T.
+											Exit
+										Else
+											Sleep( 1000 )
+										EndIf
+									EndDo
+
+									//Chama rotina de processamento.
+									TAFProc0( lJob, cST2Alias, cST1Alias, aTabConf[01], cIDThread )
+								Next nCont
+
+							End Transaction
+
+							Sleep( 1000 )
+
+							lExecute := .F.
+							//lExecute := xFunVerInt()
+
+						EndDo
+						*/
+
+						//-----------------------------------------------------------------------
+						//Mata as Threads
+						/*
+						For nCont:=1 to nQtdThr
+							IPCGo( cSemaphore, "_E_X_I_T_" )
+							Sleep( 1000 )
+						Next nCont
+						*/
+
+					//-----------------------------------------------------------------------
+					//Processamento em MonoThread
+					Else
+
+						if len( aCodFil ) > 0
+
+							if !lJob .and. !lERP
+								Aviso( "Complemento de Empresa" , TAFAlertJob( "JOB0_CODFIL" , { aCodFil } ) , { "Continuar" } , 3 )
+							endif
+
+							//---------------------------------------------------------------------
+							//Fatio os registros que serao processados
+							If lJob
+								xTafSlice( cST1TAB, AllTrim( StrZero( nTopSlct, 10 ) ), cIDThread, cBancoDB,,, .T., nHandleST1, aCodFil )
+							Else
+								If lERP
+									oProcess:Inc1Progress( "Selecionando registros para transferência..." )
+									xTafSlice( cST1TAB, AllTrim( StrZero( nTopSlct, 10 ) ), cIDThread, cBancoDB,,, .T.,, aCodFil )
+								Else
+									MsgRun( "Aguarde...", "Selecionando registros para transferência...", { || xTafSlice( cST1TAB, AllTrim( StrZero( nTopSlct, 10 ) ), cIDThread, cBancoDB,,, .T.,, aCodFil ) } )
+								EndIf
+							EndIf
+
+							//---------------------------------------------------------------------
+							//Processo integração
+							If lJob
+								TAFProc0( @lEnd, lJob, cST2Alias, cST1Alias, nTopSlct, aTabConf[01], cIDThread, lERP )
+							Else
+								If lERP
+									oProcess:Inc1Progress( "Transferindo dados ao TAF..." )
+									Processa( { |lEnd| TAFProc0( @lEnd, lJob, cST2Alias, cST1Alias, nTopSlct, aTabConf[01], cIDThread, lERP ) }, "Processando...", "Transferindo dados ao TAF...", .F. )
+								Else
+									Processa( { |lEnd| TAFProc0( @lEnd, lJob, cST2Alias, cST1Alias, nTopSlct, aTabConf[01], cIDThread, lERP ) }, "Processando...", "Transferindo dados ao TAF...", .F. )
+								EndIf
+							EndIf
+
+						else
+
+							if !lJob
+								Aviso( "Complemento de Empresa" , TAFAlertJob( "JOB0_TAFA050" ) , { "Fechar" } , 3 )
+							endif
+
+						endif
+
+					EndIf
+
+					If nHandleST1 > 0
+						If Select("C1E")
+							C1E->(dbCloseArea())
+						EndIf
+						TcUnlink(nHandleST1)
+					EndIf
+
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// T A F I N T E G   1   -   U M
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// Esta rotina tem como objetivo apagar todos os registros já integrados no TAF
+				// zzzzxczxcsadf3rfsdf32s  er32in nniwino32io34in 4in 4ni43in5noiwnit n
+				// -----------------------------------------------------------------------
+				Case nInteg == 1
+
+					//Rotina de Limpeza = TAFST1
+					//---------------------------------------------------------------------
+					If !lJob
+						MsgRun( "Excluindo registros integrados da tabela TAFST1...", "Aguarde...", { || TAFProc1( lJob ) } )
+					Else
+						TAFProc1( lJob )
+					EndIf
+
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// T A F I N T E G   2   -   D O I S
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// Esta rotina tem como objetivo
+				// Para registros do escopo Layout TOTVS - TXT ( TAFTPREG = 1 ) Verifica-se a estrutura atraves da funcao TAFVerEstru()
+				// -----------------------------------------------------------------------
+				Case nInteg == 2
+
+					cSemaphore := AllTrim( Str( ThreadID() ) )
+					DBSelectArea( cST2Alias )
+
+					//--------------------------------------------------------------------------------------------
+					//Verifica Estrutura dos registros apenas se houver registros Layout TAF  a ser processado.
+					//--------------------------------------------------------------------------------------------										//
+					If lVerEstruct
+
+						( cST2Alias )->( DBSetOrder( 6 ) )
+						( cST2Alias )->( DBGoTop() )
+
+						C1E->( DBSetOrder( 7 ) )
+
+						For nCntFil := 1 to Len( aCodFil )
+							If ( cST2Alias )->( MsSeek( aCodFil[nCntFil] + cStsReady + cTAFCodTxt ) ) .or. ( cST2Alias )->( MsSeek( aCodFil[nCntFil] + cStsProc + cTAFCodTxt ) )
+								If lJob
+									TAFVerEstru( @lEnd, cST2Alias, aLayout, lJob, cXERPAlias )
+								Else
+									If lERP
+										oProcess:Inc2Progress( "Verificando estrutura dos registros..." )
+												Processa( { |lEnd| TAFVerEstru( @lEnd, cST2Alias, aLayout, lJob, cXERPAlias ) }, "Processando...", "Verificando estrutura dos registros...", .F. )
+									Else
+												Processa( { |lEnd| TAFVerEstru( @lEnd, cST2Alias, aLayout, lJob, cXERPAlias ) }, "Processando...", "Verificando estrutura dos registros...", .F. )
+									EndIf
+								EndIf
+							Else
+								If lERP
+									oProcess:Inc2Progress( "Não há registros para verificação de estrutura..." )
+								EndIf
+							EndIf
+						Next nCntFil
+
+						//Volta posicionamento Tabela
+						( cST2Alias )->( DBSetOrder( 1 ) )
+						( cST2Alias )->( DBGoTop() )
+					EndIf
+
+					//-----------------------------------------------------------------------
+					//Processamento em Multithread
+					If lMThread
+
+						/*
+						//Faco dentro deste for antes de tudo para ir subindo as threads antes de
+						//realizar qualquer processamento.
+						//For nCont := 1 to nQtdThr
+							//StartJob( "xTafBark", GetEnvServer(), .F., cSemaphore, cFunction, cEmpAnt, cFilAnt )
+						//Next nCont
+
+						//Laco para fazer enquanto tiver
+						While lExecute
+
+							//---------------------------------------------------------------------
+							//Chamo a Rotina que fara a divisao via Update na ST1
+							nCont := 1
+							For nCont := 1 to nQtdThr
+								xTafSlice( cST2TAB, AllTrim( StrZero( nTopSlct, 3 ) ), cIDThread )
+							Next nCont
+
+							//---------------------------------------------------------------------
+							//Processo integração
+							Begin Transaction
+
+								For nCont := 1 to nQtdThr
+									//Chama rotina de processamento.
+									TAFProc2( lJob, cST2Alias, cST1Alias, aTabConf[01], cIDThread, @aErros )
+								Next nCont
+
+							End Transaction
+
+							lExecute := .F.
+							//lExecute := xFunVerInt()
+
+						EndDo
+						*/
+
+					//-----------------------------------------------------------------------
+					//Processamento em MonoThread
+					Else
+
+						//Begin Transaction
+
+							//---------------------------------------------------------------------
+							//Fatio os registros que serão processados
+							If lJob
+								xTafSlice( cST2TAB, AllTrim( StrZero( nTopSlct, 10 ) ), cIDThread, cBancoDB,,,,, aCodFil )
+							Else
+								If lERP
+									oProcess:Inc2Progress( "Selecionando registros para integração..." )
+									xTafSlice( cST2TAB, AllTrim( StrZero( nTopSlct, 10 ) ), cIDThread, cBancoDB,,,,, aCodFil )
+								Else
+									MsgRun( "Selecionando registros para integração...", "Aguarde...", { || xTafSlice( cST2TAB, AllTrim( StrZero( nTopSlct, 10 ) ), cIDThread, cBancoDB,,,,, aCodFil ) } )
+								EndIf
+							EndIf
+
+							//---------------------------------------------------------------------
+							//Processo integração
+							If lJob
+								TAFProc2( @lEnd, lJob, cST2Alias, cST1Alias, nTopSlct, aTabConf[01], cIDThread, @aErros, cXERPAlias, @lOk )
+							Else
+								If lERP
+									oProcess:Inc2Progress( "Integrando registros aos cadastros do TAF..." )
+									Processa( { |lEnd| TAFProc2( @lEnd, lJob, cST2Alias, cST1Alias, nTopSlct, aTabConf[01], cIDThread, @aErros, cXERPAlias, @lOk ) }, "Processando...", "Integrando registros aos cadastros do TAF...", .F. )
+								Else
+									Processa( { |lEnd| TAFProc2( @lEnd, lJob, cST2Alias, cST1Alias, nTopSlct, aTabConf[01], cIDThread, @aErros, cXERPAlias, @lOk ) }, "Processando...", "Integrando registros aos cadastros do TAF...", .F. )
+								EndIf
+							EndIf
+
+						//End Transaction
+
+						//Chamada do monitor de integracao exibindo quais foram as inconsistencias encontradas
+						If !lJob .and. !lProcEsp .and. !lERP
+							If Aviso( "Monitor de Integração", "Integração finalizada, deseja visualizar o monitor de integração?", { "Sim", "Não" }, 2 ) == 1
+								TAFTicket( .T. )
+							EndIf
+						EndIf
+
+					EndIf
+
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// T A F I N T E G   6   -   S E I S
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// Esta rotina tem como objetivo importar Arquivos XML de eSocial Atraves de um diretório (folder)
+				// -----------------------------------------------------------------------
+				Case nInteg == 6
+					cFunction := "TafProc6"
+					cMsg := xTAFMsgJob("["+cFunction+"][Inicio do Processamento ST]")
+
+					If !lJob
+						// Verifica se o usuário selecionou o diretório dos XML
+						If lProcEsp
+							cDirXML := cDirPEsp
+							lExecJob6 := .T.
+						Else
+							lExecJob6 := TAFSetFldr(@cDirXML)
+						EndIf
+
+						If lExecJob6
+							cDirXML := IIf( Empty( cDirXML ), cMV_DIMPTAF, cDirXML )
+							cDirProc := xTafSliceF(cDirXML,"xml",nTopSlct,cIDThread)
+
+							//Executa a integracao
+							//TAFProc6( lJob, cDirProc, cIDThread, nInteg, aTabConf, aPar, lMsgJob, oProcess, aTAFConn )
+							TAFProc6( lJob, cDirProc, cIDThread, nInteg, aTabConf, aPar, lTAFConn, cST2Alias,@lOk )
+
+							cMsg := xTAFMsgJob("["+cFunction+"][Final do Processamento ST]")
+						Else
+							Aviso("INTEGRAÇÃO","Processamento cancelado pelo usuário",{"OK"},1)
+						EndIf
+					Else
+						cDirXML := IIf( Empty( cDirXML ), cMV_DIMPTAF, cDirXML )
+						cDirProc := xTafSliceF(cDirXML,"xml",nTopSlct,cIDThread)
+
+						//Executa a integracao
+						//TAFProc6( lJob, cDirProc, cIDThread, nInteg, aTabConf, aPar, lMsgJob, oProcess, aTAFConn )
+						TAFProc6( lJob, cDirProc, cIDThread, nInteg, aTabConf, aPar, lTAFConn, cST2Alias,@lOk )
+
+						cMsg := xTAFMsgJob("["+cFunction+"][Final do Processamento ST]")
+					EndIf
+
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// T A F I N T E G   8   -   O I T O
+				// *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+				// Esta rotina tem como objetivo
+				// zzzzxczxcsadf3rfsdf32s  er32in nniwino32io34in 4in 4ni43in5noiwnit n
+				// -----------------------------------------------------------------------
+				Case nInteg == 8
+
+					Begin Transaction
+
+						// ---------------------------------------------------------------------
+						// Processo integração
+						//If !lJob
+						//	Processa( {|lEnd|  TAFProc2(@lEnd,lJob,cST2Alias,cST1Alias,nTopSlct,aTabConf[01],cIDThread,@aErros) }, "Aguarde...","Executando rotina.", .T. )
+						//Else
+							TAFProc8( lJob, cIDThread, nInteg, aTabConf, aPar, .F./*lMsgJob*/, /*oProcess*/, /*aTAFConn*/, lTAFConn, cST2Alias )
+						//EndIf
+
+					End Transaction
+
+			EndCase
+
+			// -----------------------------------------------------
+			// Encerra conexao - Fecha tabelas
+			TAFConn(2,nInteg,aTABDados,,@aErros,aPar,cTopBuild,cBancoDB,lJob, @nHdlTaf,  cMvTAFTALI, cMvTAFTDB, nMvTAFPort)
+		/*
+		Else
+			// Caso nao consiga conexao
+			xTAFMsgJob("******* ERRRO - SEM CONEXÃO " )
+			aAdd(aErros,"******* ERRRO - SEM CONEXÃO " + CRLF)          */
+
+		Else
+			//Caso não consiga a conexão e já tenha criado conexão com a TAFST1, deve encerra-lá
+			If nHdlTaf > 0
+				TCUnlink( nHdlTaf )
+				nHdlTaf := 0
+			EndIf
+
+			lOk := .F.
+		EndIf
+
+		// -----------------------------------------------------
+		// Loga as inconsistencias.
+/*		If !Empty(aErros)
+
+			GravaCU0( 1, aErros, .T., .F., .T. )
+
+			cErro:= "Foram encontrados as seguintes inconsistencias: " +CRLF+CRLF
+			For nCont:=1 to Len(aErros)
+				cErro += aErros[nCont,6]
+			Next nCont
+
+			If !lJob
+				Aviso("Inconsistências Integração",cErro,{"Fechar"},3)
+			Else
+				xTAFMsgJob(cErro)
+			EndIf
+
+		EndIf
+*/
+
+	// VALIDACAO
+	Case nInteg == 3
+
+		If !lJob
+			Processa( {|| TAFProc3(lJob,nTopSlct,cIDThread) }, "Aguarde...", "Executando rotina." )
+		Else
+			TAFProc3(lJob,nTopSlct,cIDThread)
+		EndIf
+
+		If !lJob .and. !lProcEsp .and. !lERP
+			If Aviso( "Monitor de Validação", "Validação finalizada, deseja visualizar o monitor de validação ?", { "Sim", "Não" }, 2 ) == 1
+				TAFTicket( , .T. )
+			EndIf
+		EndIf
+
+	// TSS
+	Case nInteg==4
+
+  		// Opcao indisponivel.
+		If !lJob
+			Processa( {|| TAFProc4(@lEnd,lJob,cIDThread)}, "Aguarde...", "Executando rotina de Transmissão",  )
+		Else
+			TAFProc4(@lEnd,lJob,cIDThread)
+		EndIf
+
+	// RET TSS
+	Case nInteg==5
+
+		// Opcao indisponivel.
+		If !lJob
+			Processa( {||TAFProc5(@lEnd,lJob,cIDThread)}, "Aguarde...", "Executando rotina de Consulta",  )
+		Else
+			TAFProc5(@lEnd,lJob,cIDThread)
+		EndIf
+
+	// RET NOTAS TSS
+	Case nInteg==7
+
+		// Opcao indisponivel.
+		If !lJob
+			Processa( {||TAFProc7(@lEnd,lJob,cIDThread)}, "Aguarde...", "Executando rotina de Consulta no SEFAZ",  )
+			If !lEnd
+	   	   		MsgInfo("Nao há registro(s) de Nfe(s) para consulta no Sefaz")
+			EndIf
+		Else
+			TAFProc7(@lEnd,lJob,cIDThread)
+		EndIf
+
+End Case
+
+If lJob
+	RpcClearEnv() //Limpa o ambiente, liberando a licença e fechando as conexões
+EndIf
+
+Return()
+
+//-------------------------------------------------------------------
+/*{Protheus.doc} TAFProc1
+Realiza a exclusão dos registros já integrados da tabela TAFST1
+@param
+
+@return
+
+@author Demetrio Fontes De Los Rios
+@since 04/11/2013
+@version 1.0
+*/
+//--------------------------------------------------------------------
+Function TAFProc1( lJob )
+
+Local cQryExec 	:= ""
+Local lOk			:= .F.
+
+cQryExec := " "
+cQryExec += " DELETE FROM TAFST1"
+cQryExec += " WHERE TAFSTATUS = '" + cStsFinal + "' "
+lOk := TcSQLExec( cQryExec ) >= 0
+
+If lOk
+	TcSQLExec( 'COMMIT' )
+Else
+	If !lJob
+		Alert(AllTrim(TCSQLError()))
+	Else
+		Conout(" *** TAFProc1  "  + TCSQLError() )
+	EndIf
+Endif
+
+
+Return lOk
+
+
+//-------------------------------------------------------------------
+/*{Protheus.doc} TAFProc3
+
+@param
+
+@return
+
+@author Felipe C. Seolin
+@since 04/11/2013
+@version 1.0
+*/
+//-------------------------------------------------------------------
+Function TAFProc3(lJob,nQtdReg,cIDThread)
+
+Local cQuery    := ""
+Local cAliasQry := ""
+Local cFunction := ""
+Local cAlias    := ""
+Local cTopSlct  := AllTrim(Str(nQtdReg))
+Local nRecno    := 0
+Local nI        := 0
+Local nCount    := 0
+Local aLogErro  := {}
+Local aGrava    := {}
+Local cAnd		  := ""
+Local cEvento	  := ""
+
+//--------------------------
+// *** e-Social - Inicio ***
+//--------------------------
+
+If lJob
+	xTAFMsgJob("Selecionando registros do e-Social para validação...")
+Else
+	nCount := Len(aTafSocial)
+	ProcRegua(nCount)
+EndIf
+
+cQuery := ""
+
+For nI := 1 to Len( aTafSocial )
+
+	If !lJob
+		IncProc("Selecionando registros do e-Social para validação...")
+	EndIf
+
+	cAlias    := aTafSocial[nI,4]
+
+	If TAFAlsInDic( cAlias )
+
+		cFunction := aTafSocial[nI,2]
+		cEvento   := SubStr(aTafSocial[nI,5],3,4)
+
+		If cAlias == "C9V"
+			cAnd := "  AND C9V_NOMEVE = 'S" + cEvento + "'"
+		Else
+			cAnd := ""
+		EndIf
+
+		If nI <> 1
+			cQuery += "UNION ALL "
+		EndIf
+					//cQuery += "SELECT TOP " + cTopSlct + " '" + cAlias + "' ALIAS "
+		cQuery += "SELECT '" + cAlias + "' TAFALIAS "
+		cQuery += "          ," + cAlias + ".R_E_C_N_O_ REG "
+		cQuery += "          ,'" + cFunction + "' VALIDA "
+		cQuery += "FROM " + RetSqlName(cAlias) + " " + cAlias + " "
+		cQuery += "WHERE " + cAlias + "_STATUS IN ('1','') "
+		cQuery += "  AND " + cAlias + ".D_E_L_E_T_ = '' "
+		cQuery += cAnd
+
+	Endif
+
+Next nI
+
+cAliasQry := "JOB3"
+
+cQuery := ChangeQuery(cQuery)
+TcQuery cQuery New Alias &cAliasQry
+
+If !lJob
+	COUNT to nCount
+	ProcRegua(nCount)
+	(cAliasQry)->(DBGoTop())
+EndIf
+
+While (cAliasQry)->(!Eof())
+
+	cAlias		:= allTrim( ( cAliasQry )->TAFALIAS )
+	nRecno		:= ( cAliasQry )->REG
+	cFunction	:= ( cAliasQry )->VALIDA
+
+	If lJob
+		xTAFMsgJob( "Verificando Tabela: " + FWX2Nome( cAlias ) + " Registro: " + AllTrim(Str(nRecno)) )
+	Else
+		IncProc("Verificando Tabela: " + FWX2Nome( cAlias ) + " Registro: " + AllTrim(Str(nRecno)) )
+	EndIf
+
+	DBSelectArea(cAlias)
+	( cAlias )->( DBGoTo( nRecno ) )
+
+	//Garanto que estarei posicionado no registro que sera validado
+	(cAlias)->( DbGoTo( nRecno ) )
+
+	aLogErro := &cFunction.(cAlias,nRecno,,.T.)
+
+	(cAlias)->(DBCloseArea())
+
+	For nI := 1 to Len(aLogErro)
+		aAdd( aGrava, { aLogErro[nI,3], aLogErro[nI,4], "1", aLogErro[nI,2], xValStrEr(aLogErro[nI,2]), "", "3", aLogErro[nI,1], Iif( Len( aLogErro[nI] ) == 5, aLogErro[nI,5], "" ) } )
+	Next nI
+
+	(cAliasQry)->(DBSkip())
+EndDo
+
+(cAliasQry)->(DBCloseArea())
+//-----------------------
+// *** e-Social - Fim ***
+//-----------------------
+
+//------------------------------
+// *** Fiscal (EFD) - Inicio ***
+//------------------------------
+
+If lJob
+	xTAFMsgJob("Selecionando registros do Fiscal (EFD) para validação...")
+Else
+	nCount := Len(aTafFiscal)
+	ProcRegua(nCount)
+EndIf
+
+cQuery := ""
+
+For nI := 1 to Len( aTafFiscal )
+
+	If !lJob
+		IncProc("Selecionando registros do Fiscal (EFD) para validação...")
+	EndIf
+
+	cAlias    := aTafFiscal[nI,4]
+
+	If TAFAlsInDic( cAlias )
+
+		cFunction := aTafFiscal[nI,2]
+		cEvento   := SubStr(aTafFiscal[nI,5],3,4)
+
+		If nI <> 1
+			cQuery += "UNION ALL "
+		EndIf
+
+		//cQuery += "SELECT TOP " + cTopSlct + " '" + cAlias + "' ALIAS "
+		cQuery += "SELECT '" + cAlias + "' TAFALIAS "
+		cQuery += "          ," + cAlias + ".R_E_C_N_O_ REG "
+		cQuery += "          ,'" + cFunction + "' VALIDA "
+		cQuery += "FROM " + RetSqlName(cAlias) + " " + cAlias + " "
+		cQuery += "WHERE " + cAlias + "_STATUS IN ('1','') "
+		cQuery += "  AND " + cAlias + ".D_E_L_E_T_ = '' "
+
+	Endif
+
+Next nI
+
+cAliasQry := "JOB3"
+
+cQuery := ChangeQuery(cQuery)
+TcQuery cQuery New Alias &cAliasQry
+
+If !lJob
+	COUNT to nCount
+	ProcRegua(nCount)
+	(cAliasQry)->(DBGoTop())
+EndIf
+
+While (cAliasQry)->(!Eof())
+
+	cAlias		:= allTrim( ( cAliasQry )->TAFALIAS )
+	nRecno		:= (cAliasQry)->REG
+	cFunction	:= (cAliasQry)->VALIDA
+
+	If lJob
+		xTAFMsgJob( "Verificando Tabela: " + FWX2Nome( cAlias ) + " Registro: " + AllTrim(Str(nRecno)) )
+	Else
+		IncProc("Verificando Tabela: " + FWX2Nome( cAlias ) + " Registro: " + AllTrim(Str(nRecno)) )
+	EndIf
+
+	DBSelectArea(cAlias)
+	( cAlias )->( DBGoTo( nRecno ) )
+
+	//aLogErro := &cFunction.(cAlias,nRecno,,lJob)
+
+	//Garanto que estarei posicionado no registro que sera validado
+	(cAlias)->( DbGoTo( nRecno ) )
+
+	aLogErro := &cFunction.(cAlias,nRecno,,.T.)
+
+	(cAlias)->(DBCloseArea())
+
+	For nI := 1 to Len(aLogErro)
+		aAdd( aGrava, { aLogErro[nI,3], aLogErro[nI,4], "1", aLogErro[nI,2], xValStrEr(aLogErro[nI,2]), "", "3", aLogErro[nI,1], Iif( Len( aLogErro[nI] ) == 5, aLogErro[nI,5], "" ) } )
+	Next nI
+
+	(cAliasQry)->(DBSkip())
+EndDo
+
+(cAliasQry)->(DBCloseArea())
+
+//---------------------------
+// *** Fiscal (EFD) - Fim ***
+//---------------------------
+
+//--------------------------------
+// *** Contabil (ECF) - Inicio ***
+//--------------------------------
+
+If lJob
+	xTAFMsgJob("Selecionando registros da ECF para validação...")
+Else
+	nCount := Len(aTafECF)
+	ProcRegua(nCount)
+EndIf
+
+cQuery := ""
+
+For nI := 1 to Len( aTafECF )
+
+	If !lJob
+		IncProc("Selecionando registros da ECF para validação...")
+	EndIf
+
+	cAlias    := aTafECF[nI,4]
+
+	If TAFAlsInDic( cAlias )
+
+		cFunction := aTafECF[nI,2]
+		cEvento   := SubStr(aTafECF[nI,5],3,4)
+
+		If nI <> 1
+			cQuery += "UNION ALL "
+		EndIf
+
+		//cQuery += "SELECT TOP " + cTopSlct + " '" + cAlias + "' ALIAS "
+		cQuery += "SELECT '" + cAlias + "' TAFALIAS "
+		cQuery += "          ," + cAlias + ".R_E_C_N_O_ REG "
+		cQuery += "          ,'" + cFunction + "' VALIDA "
+		cQuery += "FROM " + RetSqlName(cAlias) + " " + cAlias + " "
+		cQuery += "WHERE " + cAlias + "_STATUS IN ('1','') "
+		cQuery += "  AND " + cAlias + ".D_E_L_E_T_ = '' "
+
+	Endif
+
+Next nI
+
+cAliasQry := "JOB3"
+
+cQuery := ChangeQuery(cQuery)
+TcQuery cQuery New Alias &cAliasQry
+
+If !lJob
+	COUNT to nCount
+	ProcRegua(nCount)
+	(cAliasQry)->(DBGoTop())
+EndIf
+
+While (cAliasQry)->(!Eof())
+
+	cAlias		:= allTrim( ( cAliasQry )->TAFALIAS )
+	nRecno		:= (cAliasQry)->REG
+	cFunction	:= (cAliasQry)->VALIDA
+
+	If lJob
+		xTAFMsgJob( "Verificando Tabela: " + FWX2Nome( cAlias ) + " Registro: " + AllTrim(Str(nRecno)) )
+	Else
+		IncProc("Verificando Tabela: " + FWX2Nome( cAlias ) + " Registro: " + AllTrim(Str(nRecno)) )
+	EndIf
+
+	DBSelectArea(cAlias)
+	( cAlias )->( DBGoTo( nRecno ) )
+
+	//aLogErro := &cFunction.(cAlias,nRecno,,lJob)
+
+	//Garanto que estarei posicionado no registro que sera validado
+	(cAlias)->( DbGoTo( nRecno ) )
+
+	aLogErro := &cFunction.(cAlias,nRecno,,.T.)
+
+	(cAlias)->(DBCloseArea())
+
+	For nI := 1 to Len(aLogErro)
+		aAdd( aGrava, { aLogErro[nI,3], aLogErro[nI,4], "1", aLogErro[nI,2], xVldECFStr(aLogErro[nI,2]), "", "3", aLogErro[nI,1], Iif( Len( aLogErro[nI] ) == 5, aLogErro[nI,5], "" ) } )
+	Next nI
+
+	(cAliasQry)->(DBSkip())
+EndDo
+
+(cAliasQry)->(DBCloseArea())
+//-----------------------------
+// *** Contabil (ECF) - Fim ***
+//-----------------------------
+
+If !Empty(aGrava)
+
+	If lJob
+		xTAFMsgJob("Gravando ocorrências de inconsistências...")
+	Else
+		IncProc("Gravando ocorrências de inconsistências...")
+	EndIf
+
+	Begin Transaction
+		GravaCU0(1,aGrava,.T.,lJob)
+	End Transaction
+EndIf
+
+If lJob
+	xTAFMsgJob("Processo finalizado!")
+Else
+	IncProc("Processo finalizado!")
+EndIf
+
+Return()
+
+//---------------------------------------------------------------------
+/*/{Protheus.doc} GravaCU0
+
+Executa interface para manutenção de informações nos cadastros do TAF.
+
+@Param		nOpc		-	Opção de manipulação de dados:
+								1 - Inclusão
+								2 - Alteração
+								3 - Exclusão
+			aDados		-	Array com as informações a serem manipuladas
+			lMsg		-	Indica se exibe mensagem
+			lJob		-	Indica se processo está sendo executado por job
+			lErrEstrut	-	Indica erro de estrutura
+			lPontual	-	Indica processo de validação pontual
+
+@Return	Nil
+
+@Author	Felipe C. Seolin
+@Since		04/11/2013
+@Version	1.0
+/*/
+//---------------------------------------------------------------------
+Function GravaCU0( nOpc, aDados, lMsg, lJob, lErrEstrut, lPontual )
+
+Local cLoop		:=	""
+Local cAlias		:=	""
+Local cID			:=	""
+Local nRecno		:=	0
+Local nI			:=	0
+Local nCodSeq		:=	0
+Local lLock		:=	Iif( nOpc == 1, .T., .F. )
+Local aDelete		:=	{}
+Local cCadastro	:=	""
+
+Default lMsg			:=	.F.
+Default lJob			:=	.F.
+Default lErrEstrut	:=	.F.
+Default lPontual		:=	.F.
+
+Do Case
+
+	Case nOpc == 1
+
+		If lMsg
+			If lJob
+				xTAFMsgJob( "Inclusão de registros..." )
+			Else
+				IncProc( "Inclusão de registros..." )
+				ProcRegua( Len( aDados ) )
+			EndIf
+		EndIf
+
+		DBSelectArea( "CU0" )
+
+		If !lPontual
+			CU0->( DBGoTop() )
+
+			While CU0->( !Eof() )
+				If Reclock( "CU0", .F. )
+					CU0->( DBDelete() )
+					CU0->( MsUnlock() )
+				EndIf
+				CU0->( DBSkip() )
+			EndDo
+		EndIf
+
+		CU0->( DBSetOrder( 3 ) )
+
+		For nI := 1 to Len( aDados )
+
+			If cAlias <> aDados[nI,1] .or. nRecno <> aDados[nI,2] .or. lErrEstrut
+				cID := GetSX8Num( "CU0", "CU0_ID" )
+				CU0->( ConfirmSX8() )
+				nCodSeq := 1
+			Else
+				nCodSeq ++
+			EndIf
+
+			If lMsg
+				If lJob
+					xTAFMsgJob( "Incluindo ocorrência: " + aDados[nI,4] + " da Tabela: " + FWX2Nome( aDados[nI,1] ) )
+				Else
+					IncProc( "Incluindo ocorrência: " + aDados[nI,4] + " da Tabela: " + FWX2Nome( aDados[nI,1] ) )
+				EndIf
+			EndIf
+
+			DBSelectArea( "SX2" )
+			SX2->( DBSetOrder( 1 ) )
+			cCadastro := ""
+			If !Empty( aDados[nI,9] )
+				If SX2->( MsSeek( aDados[nI,9] ) )
+					cCadastro := AllTrim( X2Nome() )
+					If !"Cadastro de " $ cCadastro
+						cCadastro := "Cadastro de " + cCadastro
+					EndIf
+				EndIf
+			Else
+				//No caso de erro na integração, não existe cadastro para visualização
+				If !Empty( aDados[nI,1] )
+					If SX2->( MsSeek( aDados[nI,1] ) )
+						cCadastro := AllTrim( X2Nome() )
+						If !"Cadastro de " $ cCadastro
+							cCadastro := "Cadastro de " + cCadastro
+						EndIf
+					EndIf
+				Else
+					Loop //Pula registro. Não faz sentido incluir na CU0 algum registro que não tenha referência de cadastro a ser corrigido
+					cCadastro := "Ocorreu um problema que impediu a importação da informação, clique em visualizar para mais detalhes"
+				EndIf
+			EndIf
+
+			If RecLock( "CU0", lLock )
+				CU0->CU0_FILIAL	:=	xFilial( "CU0" )
+				CU0->CU0_ID		:=	cID
+				CU0->CU0_CODSEQ	:=	StrZero( nCodSeq, 6 )
+				CU0->CU0_DTOCOR	:=	dDataBase
+				CU0->CU0_ALIAS	:=	aDados[nI,1]
+				CU0->CU0_RECNO	:=	aDados[nI,2]
+				CU0->CU0_STATUS	:=	aDados[nI,3]
+				CU0->CU0_CODERR	:=	aDados[nI,4]
+				CU0->CU0_DCODER	:=	cCadastro + " - " + Iif( Len( aDados[nI,8] ) > 3, "Campo: " + AllTrim( TitSX3( aDados[nI,8] )[1] ) + " (" + AllTrim( aDados[nI,8] ) + ") - " + aDados[nI,5], aDados[nI,5] )
+				CU0->CU0_XML		:=	aDados[nI,6]
+				CU0->CU0_PROC		:=	aDados[nI,7]
+				CU0->CU0_CPOERR	:=	aDados[nI,8]
+				CU0->( MsUnlock() )
+			EndIf
+
+			cAlias := aDados[nI,1]
+			nRecno := aDados[nI,2]
+
+		Next nI
+
+	Case nOpc == 2
+
+		For nI := 1 to Len( aDados )
+			//Deselvolver o Seek
+			If RecLock( "CU0", lLock )
+				CU0->CU0_DTOCOR	:=	dDataBase
+				CU0->CU0_ALIAS	:=	aDados[nI,1]
+				CU0->CU0_RECNO	:=	aDados[nI,2]
+				CU0->CU0_STATUS	:=	aDados[nI,3]
+				CU0->CU0_CODERR	:=	aDados[nI,4]
+				CU0->CU0_DCODER	:=	Iif( Len( aDados[nI,8] ) > 3, "Campo " + AllTrim( TitSX3( aDados[nI,8] )[1] ) + " - " + aDados[nI,5], aDados[nI,5] )
+				CU0->CU0_XML		:=	aDados[nI,6]
+				CU0->CU0_PROC		:=	aDados[nI,7]
+				CU0->CU0_CPOERR	:=	aDados[nI,8]
+				CU0->( MsUnlock() )
+			EndIf
+		Next nI
+
+	Case nOpc == 3
+
+		If lMsg
+			If lJob
+				xTAFMsgJob( "Exclusão de registros..." )
+			Else
+				IncProc( "Exclusão de registros..." )
+				ProcRegua( Len( aDados ) )
+			EndIf
+		EndIf
+
+		CU0->( DBSetOrder( 3 ) )
+
+		For nI := 1 to Len( aDados )
+
+			If CU0->( MsSeek( xFilial( "CU0" ) + aDados[nI,1] + AllTrim( Str( aDados[nI,2] ) ) ) )
+
+				If lMsg
+					If lJob
+						xTAFMsgJob( "Excluindo ocorrências da Tabela: " + FWX2Nome( aDados[nI,1] ) + " Recno: " + AllTrim( Str( aDados[nI,2] ) ) )
+					Else
+						IncProc( "Excluindo ocorrências da Tabela: " + FWX2Nome( aDados[nI,1] ) + " Recno: " + AllTrim( Str( aDados[nI,2] ) ) )
+					EndIf
+				EndIf
+
+				cLoop := xFilial( "CU0" ) + aDados[nI,1] + AllTrim( Str( aDados[nI,2] ) )
+
+				While CU0->( !Eof() ) .and. CU0->( CU0_FILIAL + CU0_ALIAS + AllTrim( Str( CU0_RECNO ) ) ) == cLoop
+					If RecLock( "CU0", lLock )
+						CU0->( DBDelete() )
+						CU0->( MsUnlock() )
+					EndIf
+					CU0->( DBSkip() )
+				EndDo
+
+			EndIf
+
+		Next nI
+
+EndCase
+
+Return()
+
+//-------------------------------------------------------------------
+/*{Protheus.doc} TAFProc0
+
+@param
+
+@return
+
+@author Demetrio Fontes De Los Rios
+@since 30/08/2013
+@version 1.0
+*/
+//-------------------------------------------------------------------
+Function TAFProc0( lEnd, lJob, cST2Alias, cST1Alias, nQtdReg, aEstru, cIDThread, lERP )
+
+Local cCampo		:=	""				//Campo
+Local cCmpsNotGrv	:=	"TAFIDTHRD"	//Campos que as informacoes nao deverao ser gravadas.
+Local cTicket		:=	TAFGTicket()
+Local cDate		:=	DToS( Date() )
+Local cTime		:=	Time()
+Local nCont		:=	0				//Contador
+Local nPos1		:=	0				//Posicao dos campos
+Local nPos2		:=	0				//Posicao dos campos
+Local nProcQtd	:=	0
+Local aRecInt		:=	{}				//Array contendo Recno dos registros integrados
+Local xConteudo	:=	""				//Conteudo a ser gravado
+
+//Tratamento para funcionalidade via Job/Schedule
+If !lJob .and. !lERP
+	ProcRegua( nQtdReg )
+EndIf
+
+//Chave - Status 2 + Identificacao da Thread Responsavel
+cChave := Padr( cStsProc, Len( (cST1Alias)->TAFSTATUS ) ) + Padr( cIdThread, Len( (cST1Alias)->TAFIDTHRD ) )
+
+//Seta a Ordem 4 -> TAFSTATUS + TAFIDTHRD
+( cST1Alias )->( DBSetOrder( 4 ) )                 
+
+If ( cST1Alias )->( MsSeek( cChave ) )
+	//Processa as informacoes
+	While (cST1Alias)->(!EOF()) .AND. ( AllTrim((cST1Alias)->(TAFSTATUS+TAFIDTHRD))== Alltrim( cChave ) )
+
+		If RecLock( cST2Alias, .T. )
+
+			For nCont := 1 to Len( aEstru )
+
+				nPos1		:=	( cST1Alias )->( FieldPos( aEstru[nCont,1] ) )
+				nPos2		:=	( cST2Alias )->( FieldPos( aEstru[nCont,1] ) )
+				cCampo		:=	AllTrim( ( cST1Alias )->( FieldName( nPos1 ) ) )
+				xConteudo	:=	Iif( cCampo $ "TAFSTATUS", "1", ( cST1Alias )->( FieldGet( nPos1 ) ) )
+
+				//Tratamento para quando o ultimo caracter informado na TAFST1 nao seja um Pipe(|)
+				If cCampo == "TAFMSG"
+					xConteudo := AllTrim( xConteudo )
+					If !Empty(xConteudo)
+						If Right( xConteudo, 1 ) <> "|"
+							xConteudo += "| "
+						EndIf
+					EndIf
+				ElseIf cCampo == "TAFTICKET"
+					If Empty( xConteudo )
+						xConteudo := cTicket
+					EndIf
+				ElseIf cCampo == "TAFDATA"
+					xConteudo := cDate
+				ElseIf cCampo == "TAFHORA"
+					xConteudo := cTime
+				EndIf
+
+				If !( cCampo $ cCmpsNotGrv )
+					( cST2Alias )->( FieldPut( nPos2, xConteudo ) )
+				EndIf
+
+			Next nCont
+
+			( cST2Alias )->( DBCommit(), MsUnLock() )
+
+		EndIf
+
+		aAdd( aRecInt, ( cST1Alias )->( Recno() ) )
+
+		//Sai do processamento
+		//If lEnd
+		//	Alert( "Operação cancelada" )
+		//	Exit
+		//EndIf
+
+		//Demetrio - 17/08/2014
+		//Variavel para tratamento, evitando INCPROC para todo registro, apenas de 5 em 5. Melhor performance/custo INCPROC.
+		nProcQtd += 1
+
+		//Tratamento para funcionalidade via Job/Schedule
+		If !lJob .and. !lERP .and. nProcQtd > 10
+			IncProc( "Processando registro: " + AllTrim( ( cST1Alias )->TAFKEY ) )
+			nProcQtd := 0
+		EndIf
+
+		( cST1Alias )->( DBSkip() )
+	EndDo
+EndIf
+
+//Só chama se tiver registros a ser flegados
+If Len( aRecInt ) > 0 .and. FTAFFlag( "TAFST1", aRecInt, cStsFinal )
+	xTAFMsgJob( "Alteração do Status da TAFST1 realizado com sucesso!", 1 )
+EndIf
+
+If !lERP
+	Aviso( "Integração TAF", "Processamento realizado com sucesso." , { "Ok" }, 3 )
+EndIf
+
+Return()
+
+//-------------------------------------------------------------------
+/*{Protheus.doc} TAFProc2
+
+@Param
+
+@Return
+
+
+@Author Demetrio Fontes De Los Rios
+@Since 30/08/2013
+@Version 1.0
+*/
+
+//-------------------------------------------------------------------
+Function TAFProc2( lEnd, lJob, cST2Alias, cST1Alias, nQtdReg, aEstru, cIDThread, aErros, cXERPAlias, lOk )
+
+Local cEvent		:=	""
+Local cChave		:=	""
+Local cLayout 	:=	""
+Local cXml			:=	""
+Local nCont		:=	0
+Local nlZ			:=	0
+Local cErro		:=	""
+Local cTagRetif	:=	""
+Local cEvCad		:=	"1000|1010|1020|1030|1040|1050|1060|1070|1080"						//Layouts Cadastrais
+Local cEvMen		:=	"1100|1200|1300|1310|1320|1330|1340|1350|1360|1370|1400|1800"		//Layouts Mensais
+Local cEvEve		:=	"2100|2200|2220|2240|2260|2280|2300|2320|2325|2330|2340|2345|" +;	//Layouts Eventuais
+						"2360|2365|2400|2405|2420|2440|2600|2620|2680|2800|2820|2900|"		//Layouts Eventuais
+
+Local lProcess	:=	.T.
+Local nOpc			:=	3
+Local oXML			:=	NIL
+Local aRet 		:=	{}
+Local aIncons		:=	{}
+Local aRecInt		:=	{}
+Local aRecErr		:=	{}
+Local lInteg		:=	.F.
+Local cTagEvt		:=	""
+Local cWarnParse	:=	""
+Local cErrParse	:=	""
+
+
+Local aDadosST2	:=	{}
+Local aRelation	:=	{}
+Local cTafKeySeq	:=	""
+Local nI			:=	0
+Local nX			:=	0
+Local cRegInteg	:=	""	//Registro que esta sendo integrado. Quando mudar, realizar controle de transacao.
+Local cTafKNInt	:=	""
+Local aErrChav	:=	{}
+Local aErrIntr	:=	{}
+Local lNewReg		:=	.F.
+Local nOrdDel		:=	0
+Local cChavDel	:=	""
+Local cTabDel		:=	""
+Local aAreaBkp	:=	""
+Local cFather		:=	""
+Local cChanel		:=	""
+Local cMsgExcl	:=	""
+Local nK
+Local aKeys		:= {}
+
+Private cIndOpe	:=	""	//Utilizada no modelo TAFA062E/S
+
+Default lJob		:=	.F.
+Default lOk		:=	.T.
+
+//Tratamento para funcionalidade via Job/Schedule
+If !lJob
+	ProcRegua( nQtdReg )
+EndIf
+
+If Len( aLayOut ) <= 0
+	Aviso( "Atenção", "Não foi possível executar o processamento. Falha na criação da estrutura de integração.", { "Fechar" }, 3 )
+	lOk := .F.
+	Return()
+EndIf
+
+//Seta a Ordem 2 -> TAFKEY
+( cXERPAlias )->( DBSetOrder( 2 ) )
+
+//Chave - Status 2 + Identificação da Thread Responsável
+cChave := cStsProc + cIdThread
+dbSelectArea(cST2Alias)
+(cST2Alias)->( DBSetOrder( 4 ) )
+
+For nK := 1 To 3
+
+	//A necessidade do Set Filter surgiu em decorrência das dependências entre cadastros do Layout TOTVS
+	//A integração realiza a ordenção por Layout, ou seja, T001, T002, T003, T004...
+	//Porém existem cadastros que dependem de informações de registros posteriores do Layout
+	//Foram identificadas duas necessidades:
+	//  - Integrar o T011 antes do T010, pois o cadastro de plano de contas exige um campo do centro de custo
+	//  - Integrar o T010 antes do T008, pois o cadastro de bens/componentes do Ativo exige um campo do plano de contas 
+	if nK == 1
+		Set Filter To ( cST2Alias )->TAFTPREG = "T011"
+	elseif nK == 2
+		( cST2Alias )->(DBClearFilter())
+		Set Filter To ( cST2Alias )->TAFTPREG = "T010"
+	else
+		( cST2Alias )->(DBClearFilter())
+	endif
+
+	If ( cST2Alias )->(MsSeek(cChave))
+
+		ConOut( "INICIOU TafProc2 --> " + Time() )
+
+		SX3->( DBSetOrder( 2 ) )
+
+		//Processa as informações
+		While ( cST2Alias )->( !Eof() ) .and. ( AllTrim( ( cST2Alias )->( TAFSTATUS + TAFIDTHRD)) == cChave )
+
+			cSeqErro	:=	"0000"
+			cRegTAF	:=	AllTrim( ( cST2Alias )->TAFTPREG )
+			aIncons	:=	{}
+			aRet		:=	{}
+			lInteg		:=	.F.
+
+			Begin Transaction
+
+				//Importação da TAFST2 quando o campo MEMO TAFTPREG estiver com o conteudo TXT.
+				If ( cST2Alias )->TAFCODMSG == "1"
+
+					//Quebra a string TXT contida no campo TAFMSG com todos os seus
+					//canais filhos e alimenta o array aDadosST2 com todo o conteúdo.
+					aDadosST2 := {}
+					aRelation := {}
+
+					cTafKeySeq := ( cST2Alias )->TAFKEY
+					cFilRegInt := ( cST2Alias )->TAFFIL
+
+					xTAFVldSeq( .F., cST2Alias, cTafKeySeq, @aDadosST2, @aRecInt, @aRecErr,, cXERPAlias )
+
+					//--------------------------------------------------------------
+					//Demetrio De Los Rios - 20/10/2014
+					//Chama função que processa a linha passada como parâmetro
+					// --------------------------------------------------------------
+					ConOut( "TafProcLine() ... TAFKEY --> " + AllTrim( cTafKeySeq ) + " <-- Time: " + Time() )
+					TAFProcLine( .F., cST2Alias, cFilRegInt, @aDadosST2, @aRecInt, @aRecErr, @aErrChav, @aErrIntr, @aIncons,, cXERPAlias )
+
+				//-----------------------------
+				//Verifico se o tipo de XML e e-Social ( 2 )
+				ElseIf (cST2Alias)->TAFCODMSG == "2"
+
+					//-----------------------------
+					//Verifico se trocou o layout, para chamar função xTAFFunLay
+					If cLayout <> Right( AllTrim( ( cST2Alias )->TAFTPREG ), 4 )
+						cLayout	:=	Right( AllTrim( ( cST2Alias )->TAFTPREG), 4 )
+						cFunction	:=	xTAFFunLay( cLayout,, @cTagEvt )
+					EndIf
+
+					//Substitui caracteres com acento para evitar erro ao ler o XML
+					cXml := AllTrim( ( cST2Alias )->TAFMSG )
+
+					//Verifica se a função existe
+					If FindFunction( cFunction )
+
+						//Instancia objeto
+						oXML := tXmlManager():New()
+
+						//Tratamento para integração Oracle onde o XML vem com o último caracter faltando
+						If Substr( AllTrim( cXml ), Len( cXml ), 1 ) <> ">"
+							cXml += ">"
+						EndIf
+
+						If !Empty( cXml ) .and. oXML:Parse( cXml )
+
+							//----------------------- Para layouts cadastrais
+							If cLayout $ cEvCad	//"1000|1010|1020|1030|1040|1050|1060|1070|1080"
+
+								//**** Tomar cuidado, pois é case sensitive.
+								If oXml:xPathHasNode( "/" + oXML:cPath + cTAGEvt + "/inclusao" )
+									nOpc := 3
+								ElseIf oXml:xPathHasNode( "/" + oXML:cPath + cTAGEvt + "/alteracao" )
+									nOpc := 4
+								ElseIf oXml:xPathHasNode( "/" + oXML:cPath + cTAGEvt + "/exclusao" )
+									nOpc := 5
+								EndIf
+
+							ElseIf ( cLayout $ cEvMen ) .or. ( cLayout $ cEvEve )
+								//Para os eventos mensais e eventuais, o que indica que é uma alteração ou inclusão
+								//é a tag indRetificacao, então faço as devidas verificações para atribuir valor ao nOpc.
+								//Importante: Para esses eventos, a exclusão é feita através do evento S-2900.
+								cTagRetif := "/" + oXML:cPath + "/ideEvento/indRetificacao"
+
+								If oXml:xPathHasNode( cTagRetif )
+									If oXml:xPathGetNodeValue( cTagRetif ) == "1"
+										nOpc := 3
+									ElseIf oXml:xPathGetNodeValue( cTagRetif ) == "2"
+										nOpc := 4
+									EndIf
+								EndIf
+							EndIf
+
+							//Processa Integração
+							aRet		:=	&cFunction.( cLayout, nOpc, ( cST2Alias )->TAFFIL, oXml, ( cST2Alias )->TAFKEY )
+							lInteg		:=	aRet[01]
+							aIncons	:=	aRet[02]
+						Else
+							//Erro
+							aAdd( aIncons, oXML:Error() ) //oXML:Warning()
+						EndIf
+
+					Else
+						aAdd( aIncons, "Função " + cFunction + " não encontrada." )
+					EndIf
+
+				//-----------------------------
+				//Verifico se o tipo de XML e TSS ( 3 )
+				ElseIf ( cST2Alias )->TAFCODMSG == "3"
+
+					//Substitui caracteres com acento para evitar erro ao ler o XML
+					cXml := xTafMemo( AllTrim( ( cST2Alias )->TAFMSG ) )
+
+					//Instancia objeto
+					oXML := tXmlManager():New()
+
+					//Tratamento para integração Oracle onde o XML vem com o último caracter faltando
+					If SubStr( AllTrim( cXml ), Len( cXml ), 1 ) <> ">"
+						cXml += ">"
+					EndIf
+
+					cXml := StrTran( cXml, ' xmlns="http://www.portalfiscal.inf.br/nfe"', "" )
+
+					If !Empty( cXml ) .and. oXML:Parse( cXml )
+						aRet		:=	TAFProc2NFE( oXML, ( cST2Alias )->TAFFIL, ( cST2Alias )->TAFKEY )
+						lInteg		:=	aRet[01]
+						aIncons	:=	aRet[02]
+					Else
+						//Erro
+						aAdd( aIncons, oXML:Error() ) //oXML:Warning()
+					EndIf
+
+				EndIf
+
+				/*
+				Não será tratado erro neste momento, a tabela TAFST2 será flegado com STATUS = 9
+				//-----------------------------------------
+				//Inconsistências
+				If !Empty( aIncons )
+					cErro := CRLF + "Registro: " + AllTrim( StrZero( ( cST2Alias )->( RECNO() ), 4 ) ) + CRLF
+
+					For nCont := 1 to Len( aIncons )
+						cErro += AllTrim( StrZero( nCont, 4 ) ) + ".->" + aIncons[nCont] + CRLF
+					Next nCont
+
+					aAdd( aErros, { "", 0, "1", "", "", cErro, "02", "", "" } )
+				EndIf
+				*/
+
+				//Quando se tratar de integração via motor de integração ( TXT ), os arrays já foram populados
+				//na função xTAFVldSeq
+				If ( cST2Alias )->TAFCODMSG <> "1"
+					//Guarda registros que devem sem flegados
+					If lInteg
+						aAdd( aRecInt, { ( cST2Alias )->( Recno() ), ( cST2Alias )->TAFKEY } )
+					//Else
+						//aAdd( aRecInt, { ( cST2Alias )->( Recno() ), ( cST2Alias )->TAFKEY } )
+					EndIf
+				EndIf
+
+			End Transaction
+
+			//Sai do processamento
+			//If lEnd
+			//	Alert( "Operação cancelada" )
+			//	lOk := .F.
+			//	Exit
+			//EndIf
+
+			//Tratamento para funcionalidade via Job/Schedule
+			If !lJob
+				IncProc( "Processando registro: " + AllTrim( ( cST2Alias )->TAFKEY ) )
+			EndIf
+
+			( cST2Alias )->( DBSkip() )
+		EndDo
+
+		If !Empty( cTafKNInt ) .and. !lJob
+			Aviso( "Número máximo de inconsistências, TAFKEYs: ", cTafKNInt, { "Ok" }, 3 )
+		EndIf
+
+	EndIf
+
+	//-----------------------------------
+	//- Flag nos registros processados.
+	//- Precisamos fazer isso neste segundo momento pois alteramos campos do índice
+	If !lJob
+		ProcRegua( Len( aRecInt ) )
+	EndIf
+
+Next nK
+
+For nCont := 1 to Len( aRecInt )
+	( cST2Alias )->( DBGoTo( aRecInt[nCont,1] ) )
+
+	If RecLock( cST2Alias, .F. )
+		( cST2Alias )->TAFSTATUS := "3"
+		( cST2Alias )->( DBCommit(), MsUnLock() )
+	EndIf
+
+	// Tratamento para funcionalidade via Job/Schedule
+	If !lJob
+		IncProc( "Atualizando registro: " + AllTrim( StrZero( ( cST2Alias )->( Recno() ), 6 ) ) )
+	EndIf
+Next nCont
+
+//Inconsistências agora são gravadas na TAFXERP
+/*
+//- Flag nos registros inconsistentes.
+//- Precisamos fazer isso neste segundo momento pois alteramos campos do índice
+If Len( aRecErr ) > 0
+	FTAFFlag( cST2TAB, aRecErr, "8" )
+EndIf
+
+//Grava registros não encontrados para exclusão
+If Len( aErrChav ) > 0
+	FTAFFlag( cST2TAB, aErrChav, "7" )
+EndIf
+
+If Len ( aErrIntr ) > 0
+	FTAFFlag( cST2TAB, aErrIntr, "6" )
+EndIf
+*/
+
+//Limpa memória
+oXML := Nil
+
+Return()
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFProc4
+Chama rotina responsavel por verificar os registros que devem ser
+transmitidos.
+
+@param	lEnd  		- Verifica o fim do processamento(variável referenciada)
+		lJob		- Flag para Identificação da chamada de Função por Job
+		cIDThread	- Numero da Thread que a função está sendo executada
+
+@return Nil
+
+@author Evandro dos Santos Oliveira
+@since 07/11/2013
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Function TAFProc4(lEnd,lJob,cIDThread)
+	TAFProcTss(@lEnd,lJob,cIDThread,"E")
+
+	If lEnd .And. !lJob
+		MsgInfo("Processo finalizado.")
+	EndIf
+
+Return Nil
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFProc5
+Chama rotina responsavel por verificar os registros que devem ser
+Consultados.
+
+@param	lEnd  		- Verifica o fim do processamento(variável referenciada)
+		lJob		- Flag para Identificação da chamada de Função por Job
+		cIDThread	- Numero da Thread que a função está sendo executada
+
+@return Nil
+
+@author Evandro dos Santos Oliveira
+@since 07/11/2013
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Function TAFProc5(lEnd,lJob,cIDThread)
+
+	TAFProcTss(@lEnd,lJob,cIDThread,"C")
+
+	If lEnd .And. !lJob
+		MsgInfo("Processo finalizado.")
+	EndIf
+
+Return Nil
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFProcTss
+Processo responsavel por verificar os registros que devem ser transmitidos
+e consultados.
+
+@param	lEnd  		- Verifica o fim do processamento(variável referenciada)
+		lJob		- Flag para Identificação da chamada de Função por Job
+		cIDThread	- Numero da Thread que a função está sendo executada
+		cEvOrCon	- Determina se está sendo executado um envio ou uma consulta
+					E = Envio(Transmissão) - C = Consulta
+
+@return Nil
+
+@author Evandro dos Santos Oliveira
+@since 07/11/2013
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFProcTss(lEnd,lJob,cIDThread,cEvOrCon)
+
+	Local nX 			:= 1
+	Local cQry 			:= ""
+	Local cXml 			:= ""
+	Local cFunction 	:= ""
+	Local cAliasTb		:= ""
+	Local cLayout		:= ""
+	Local cId 			:= ""
+	Local aXmls			:= {}
+	Local oXML			:= Nil
+	Local nQtdRegs		:= 0
+	Local cMaxRegs		:= ""
+	Local cStatus		:= ""
+	Local cBanco		:= Upper(AllTrim(TcGetDB()))
+	Local cAmbte		:= "2"
+	Local cRegNode 		:= ""
+	Local cMsgProc		:= ""
+	Local nByteXML 		:= 0
+
+	cStatus := IIf(cEvOrCon == 'E','0','2')
+	// Tratamento para funcionalidade via Job/Schedule
+	If !lJob
+		ProcRegua(Len(aTafSocial))
+	EndIf
+
+	For nX := 1 To Len(aTafSocial)
+
+		cFunction := aTafSocial[nX][3]
+		cAliasTb  := aTafSocial[nX][4]
+		cLayout	  := aTafSocial[nX][5]
+		cMaxRegs  := AllTrim(Str(nTopSlct))
+		cRegNode := aTafSocial[nX][6]
+
+		If cEvOrCon == 'E'
+	   		cMsgProc := "Verificando itens pendentes para transmissao na tabela: "
+	 	Else
+	  		cMsgProc := "Verificando itens pendentes para consulta na tabela: "
+	 	EndIf
+
+
+
+		If lJob
+			xTAFMsgJob( cMsgProc + cAliasTb )
+		Else
+			IncProc( cMsgProc + cAliasTb )
+		EndIf
+
+
+		cMaxRegs :=  IIf( !(cBanco$ ("INFORMIX|ORACLE|DB2|POSTGRES|")), "TOP " + AllTrim(Str(nTopSlct)), "")
+
+		cQry := " SELECT  	 " + cMaxRegs + " " + cAliasTb	+"_ID 		ID"
+		cQry += " ,			 " 					+ cAliasTb 	+"_VERSAO	VERSAO"
+		cQry += " , R_E_C_N_O_ RECTAB"
+		cQry += " FROM   	 " 					+ RetSqlName((cAliasTb))
+
+		cQry += " WHERE  	 " 					+ cAliasTb	+ "_STATUS = '" + cStatus +  "'"
+		cQry += " AND    	 " 					+ cAliasTb	+ "_ATIVO  = '1'"
+		cQry += " AND    	 " 					+ cAliasTb	+ "_FILIAL = '" + xFilial((cAliasTb)) + "'"
+		cQry += " AND D_E_L_E_T_ <> '*' "
+		cQry += IIf( cBanco$"ORACLE", " AND ROWNUM <= " + AllTrim(Str(nTopSlct)),;
+		IIf( cBanco$"DB2", ("FETCH FIRST "+ AllTrim(Str(nTopSlct)) + " ROWS ONLY "), "") )
+		if (cBanco $ "POSTGRES")
+			cQry += " LIMIT " + AllTrim(Str(nTopSlct)) + " "
+		endif
+
+		cQry := ChangeQuery(cQry)
+		TcQuery cQry New Alias "TabsTaf"
+
+		Count To nQtdRegs
+
+		If nQtdRegs > 0
+			TabsTaf->(DbGoTop())
+			DbSelectArea(cAliasTb)
+			DbSetOrder(1)
+
+			While TabsTaf->(!Eof())
+		   		(cAliasTb)->( DbGoTo(TabsTaf->RECTAB) )
+
+		   		If FindFunction(cFunction)
+					cXml := &cFunction.(cAliasTb,TabsTaf->RECTAB,,.T.)
+					oXML := tXmlManager():New()
+					oXML:Parse(cXml)
+					If oXml:XPathHasNode(oXML:cPath+"/"+cRegNode)
+						cId := oXML:XPathGetAtt(oXML:cPath+"/"+cRegNode ,"id" )
+				   		aAdd(aXmls,{IIf(cEvOrCon == "E",cXml,""),cId,TabsTaf->RECTAB})
+				   		nByteXML += Len(cXML)
+				   	Else
+				   		xTAFMsgJob("Erro na Identificação do IdEvento " + cLayout + " - Tabela " + cAliasTb + " - Rec " + AllTrim(Str(TabsTaf->RECTAB)))
+				   	EndIf
+				Else
+					xTAFMsgJob("Função " + cFunction + " não encontrada ")
+				Endif
+				//Quando alcançar o limite, faço o envio do que já tenho  e zero o Array de XMLs
+				If nByteXML >= TAMMAXXML
+					If cEvOrCon == "E" .And. Len(aXmls) > 0
+				   		TAFEvXml(aXmls,cLayout,cAliasTb,cAmbte)
+				 	ElseIf cEvOrCon == "C" .And. Len(aXmls) > 0
+				 	  	TAFConRg(aXmls,cLayout,cAliasTb,cAmbte)
+				 	ElseIf Len(aXmls) > 0
+				 		If lJob
+				 			xTAFMsgJob("Erro ao determinar o tipo de transação com o TSS. Favor entrar em contato com o fornecedor do Software.")
+				 		Else
+				 			MsgStop("Erro ao determinar o tipo de transação com o TSS. Favor entrar em contato com o fornecedor do Software.")
+				 		EndIf
+				 	EndIf
+					aXmls 	 := {}
+					nByteXML := 0
+				EndIf
+				TabsTaf->(DbSkip())
+			EndDo
+
+			If cEvOrCon == "E" .And. Len(aXmls) > 0
+		   		TAFEvXml(aXmls,cLayout,cAliasTb,cAmbte)
+		 	ElseIf cEvOrCon == "C" .And. Len(aXmls) > 0
+		 	  	TAFConRg(aXmls,cLayout,cAliasTb,cAmbte)
+		 	ElseIf Len(aXmls) > 0
+		 		If lJob
+		 			xTAFMsgJob("Erro ao determinar o tipo de transação com o TSS. Favor entrar em contato com o fornecedor do Software.")
+		 		Else
+		 			MsgStop("Erro ao determinar o tipo de transação com o TSS. Favor entrar em contato com o fornecedor do Software.")
+		 		EndIf
+		 	EndIf
+
+		EndIf
+		TabsTaf->(DbCloseArea())
+		aXmls := {}
+	Next nX
+	lEnd := .T.
+
+Return Nil
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFProc6
+Processo responsavel por integrar os arquivos xml da pasta indicada para
+a tabela ST2.
+
+@return Nil
+
+@author Daniel Magalhaes
+@since 18/12/2013
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Function TAFProc6( lJob, cDirProc, cIDThread, nInteg, aTabConf, aPar, lTAFConn, cST2Alias,lOk )
+
+Local aErros   	:= {}
+Local aDirFile 	:= {}
+Local aPieces  	:= {}
+Local aFileXML 	:= {}
+Local aTABDados	:= {}
+Local cFilName 	:= ""
+Local cFil     	:= ""
+Local cCodMsg  	:= ""
+Local cSeq     	:= ""
+Local cTpReg   	:= ""
+Local cKey     	:= ""
+Local cXML     	:= ""
+Local cSeek    	:= ""
+Local nFor     	:= 0
+Local cTicket		:=	TAFGTicket()
+Local dDtTicket	:=	Date()
+Local cHrTicket	:=	Time()
+
+Local lFindFil := .T.
+//Local lTAFConn := .F.
+//Local cST1Alias:= GetNextAlias()
+//Local cST2Alias:= GetNextAlias()
+//Local loProcess:= (ValType(oProcess)=="O")
+Local nST1Link
+Local nST2Link
+
+Default cDirProc := ""
+Default lOk 	   := .T.
+
+//Verifica se a pasta de trabalho foi criada
+If Empty(cDirProc)
+
+	If !lJob
+		MsgStop("Não foram encontrados arquivos XML na pasta informada.")
+	Else
+		xTAFMsgJob("Não foram encontrados arquivos XML na pasta informada.")
+	EndIf
+	lOk := .F.
+
+Else
+
+	If !lTAFConn
+
+		If !lJob
+			MsgStop("Não foi possível abrir as tabelas de integracao...")
+		Else
+			xTAFMsgJob("Não foi possível abrir as tabelas de integracao...")
+		EndIf
+		lOk := .F.
+
+	Else
+
+		aDirFile := Directory( cDirProc + "*.xml" )
+
+		xTAFMsgJob("Selecionando arquivos para processamento...")
+
+		For nFor := 1 To Len(aDirFile)
+
+			cFilName := aDirFile[nFor][1]
+
+			xTAFMsgJob( "Processando arquivo: " + cFilName )
+
+			aPieces  := {}
+
+			aPieces  := StrTokArr( StrTran(Upper(cFilName),".XML",""), "_")
+
+			//Arquivo com o nome no formato incorreto
+			If Len(aPieces) < 3
+				Loop
+			EndIf
+
+			cFil    := Trim(PadR( aPieces[1], Len((cST2Alias)->TAFFIL    ) ))
+			cCodMsg := PadR( "2",        Len((cST2Alias)->TAFCODMSG ) )
+			cSeq    := StrZero( 1, Len((cST2Alias)->TAFSEQ ) )
+
+			cTpReg  := Upper( aPieces[2] )
+			cTpReg  := Left( cTpReg, 1 ) + "-" + Right( cTpReg, Len(cTpReg)-1 )
+			cTpReg  := PadR( cTpReg, Len((cST2Alias)->TAFTPREG  ) )
+
+			cKey    := AllTrim(cFilName)
+
+			If aScan( aTafSocial, {|a| a[5] == AllTrim(cTpReg) }) == 0
+
+				If !lJob
+					MsgStop("O formato do campo Tipo de Registro deve utilizar a máscara SNNNN, onde NNNN é o número do layout do e-Social. Tp Reg: " + cTpReg)
+				Else
+					xTAFMsgJob( "O formato do campo Tipo de Registro deve utilizar a máscara SNNNN, onde NNNN é o número do layout do e-Social. Tp Reg: " + cTpReg )
+				EndIf
+				lOk := .F.
+			Else
+
+				//Monta a chave de pesquisa
+				cSeek := cFil
+				cSeek += cCodMsg
+				cSeek += cSeq
+				cSeek += cTpReg
+				cSeek += cKey
+
+				(cST2Alias)->( DbSetOrder(1) )
+				If (cST2Alias)->( DbSeek(cSeek) )
+
+					If !lJob
+						MsgStop("A chave informada já foi registrada na base de dados do SIGATAF. Chave: " + cSeek)
+					Else
+						xTAFMsgJob( "A chave informada já foi registrada na base de dados do SIGATAF. Chave: " + cSeek )
+					EndIf
+					lOk := .F.
+
+				Else
+
+					lFindFil := .T.
+
+					//Verifica o cadastro de Complemento de Estabelecimento
+					C1E->( DbSetOrder(1) ) //C1E_FILIAL+C1E_CODFIL+DTOS(C1E_DTINI)+DTOS(C1E_DTFIN)
+					If !C1E->( MsSeek( xFilial("C1E") + cFil ) )
+
+						CR9->( DbSetOrder( 2 ) )
+						If !CR9->( MsSeek( xFilial("CR9") + cFil + "1" ) )
+
+							If !lJob
+								MsgStop("O código de filial informado ('" + cFil + "') não está cadastrado na tabela de Complemento de Estabelecimento do SIGATAF.")
+							Else
+								xTAFMsgJob( "O código de filial informado ('" + cFil + "') não está cadastrado na tabela de Complemento de Estabelecimento do SIGATAF." )
+							EndIf
+							lFindFil := .F.
+							lOk := .F.
+						EndIf
+					EndIf
+
+					If lFindFil
+
+						aFileXML := {}
+						aFileXML := TAFReadFl(cDirProc + cFilName)
+
+						If aFileXML[2]
+
+							cXML := aFileXML[3]
+
+							If Reclock(cST2Alias, .T.)
+
+								(cST2Alias)->TAFFIL    := cFil
+								(cST2Alias)->TAFCODMSG := cCodMsg
+								(cST2Alias)->TAFSEQ    := cSeq
+								(cST2Alias)->TAFTPREG  := cTpReg
+								(cST2Alias)->TAFKEY    := cKey
+								(cST2Alias)->TAFMSG    := cXML
+								(cST2Alias)->TAFSTATUS := "1"
+								(cST2Alias)->TAFTICKET := cTicket
+								(cST2Alias)->TAFDATA	  := dDtTicket
+								(cST2Alias)->TAFHORA	  := cHrTicket
+								(cST2Alias)->( MsUnlock() )
+
+								xTAFMsgJob( "XML incluído com sucesso." )
+
+							Else
+
+								If !lJob
+									MsgStop("Erro na gravação do XML.")
+								Else
+									xTAFMsgJob( "Erro na gravação do XML." )
+								EndIf
+								lOk := .F.
+
+							EndIf
+
+						Else
+
+							If !lJob
+								MsgStop("Erro na leitura do arquivo.")
+							Else
+								xTAFMsgJob( "Erro na leitura do arquivo." )
+							EndIf
+							lOk := .F.
+
+						EndIf
+
+					EndIf
+
+				EndIf
+
+			EndIf
+
+		Next nFor
+
+	EndIf
+
+EndIf
+
+xTAFMsgJob( "Processo finalizado." )
+If !lJob
+
+	MsgInfo("Processo finalizado.")
+
+EndIf
+
+Return Nil
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFConRg
+Realiza consulta dos registros transmitidos.
+
+@param	_aXmls  	- Array com os dados do Xml (não se aplica a essa função)
+		_cLay		- Layout dos Arquivos
+		_cAliasTb	- Alias da Tabela
+		_cAmbte		- Ambiente de Transmissão/Consulta
+
+@return Nil
+
+@author Evandro dos Santos Oliveira
+@since 19/11/2013
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFConRg(_aXmls,_cLay,_cAliasTb,_cAmbte)
+
+	Local oSocial 	:= Nil
+	Local cUrl		:= GetMv("MV_TAFSURL")
+	Local nY 		:= 1
+	Local lRet		:= .F.
+	Local cStatus   := ""
+	Local cIdEnt	:= ""
+	Local cUserTk	:= ""
+
+	Default _cLay  		:= ""
+	Default _cAliasTb 	:= ""
+	Default _cAmbte		:= ""
+	Default _aXmls  	:= {}
+
+	cIdEnt  := TAFRIdEnt()
+	cUserTk := "TOTVS"
+
+	If Empty(AllTrim(cUrl))
+		xTAFMsgJob("O parâmetro MV_TAFSURL não está preenchido")
+		Return Nil
+	EndIf
+
+	If "TSSWSSOCIAL.APW" # Upper(cUrl)
+		cUrl += "/TSSWSSOCIAL.apw"
+	EndIf
+
+	oSocial 							:= WSTSSWSSOCIAL():New()
+	oSocial:_Url 						:= cUrl
+	oSocial:oWSENTCONSDADOS:cAMBIENTE	:= _cAmbte
+	oSocial:oWSENTCONSDADOS:cID_ENT   	:= cIdEnt
+	oSocial:oWSENTCONSDADOS:cUSERTOKEN  := cUserTk
+
+	oSocial:oWSENTCONSDADOS:oWSENTCONSDOCS := WsClassNew("TSSWSSOCIAL_ARRAYOFENTCONSDOC")
+	oSocial:oWSENTCONSDADOS:oWSENTCONSDOCS:oWSENTCONSDOC :={}
+
+	For nY := 1 To Len(_aXmls)
+		xTAFMsgJob("Iniciando Consulta - Layout " + _cLay + " - Id " + _aXmls[nY][2])
+    	aAdd(oSocial:oWSENTCONSDADOS:oWSENTCONSDOCS:oWSENTCONSDOC,WsClassNew("TSSWSSOCIAL_ENTCONSDOC"))
+		Atail(oSocial:oWSENTCONSDADOS:oWSENTCONSDOCS:oWSENTCONSDOC):CCODIGO	:= _cLay
+		Atail(oSocial:oWSENTCONSDADOS:oWSENTCONSDOCS:oWSENTCONSDOC):CID		:= _aXmls[nY][2]
+	Next nY
+
+	lRet := oSocial:consultarDocumentos()
+	If ValType(lRet) == "L"
+		For nY := 1 To Len(_aXmls)
+			DbGoTo(_aXmls[nY][3])
+			RecLock((_cAliasTb),.F.)
+			If oSocial:oWSCONSULTARDOCUMENTOSRESULT:oWSSAIDACONSDOCS:oWSSAIDACONSDOC[nY]:lSucesso
+
+			    // |Status de Retorno dos Documentos
+				// |
+			    // |1 - Documento recebido
+		   		// |2 - Documento aguardando transmissão
+		   		// |3 - Documento transmitido aguardando retorno
+		        // |4 - Documento com erro de schema
+		  		// |5 - Documento rejeitado
+		  		// |6 - Documento autorizado
+
+                cStatus :=  oSocial:oWSCONSULTARDOCUMENTOSRESULT:oWSSAIDACONSDOCS:oWSSAIDACONSDOC[nY]:cStatus
+
+			   	Do Case
+
+				   	Case cStatus == "1"
+				   		Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " - Documento recebido")
+						(_cAliasTb)->&(_cAliasTb+"_STATUS") := '4' //******** Estou gravando o Status 4 por que esse é um método para testes e retorna sempre 1 ******
+				   	Case cStatus == "2"
+				   		Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " - Documento aguardando")
+				   	Case cStatus == "3"
+				   		Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " - Documento aguardando retorno")
+				   	Case cStatus == "4"
+				   		Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " - Documento com erro de schema ")
+						(_cAliasTb)->&(_cAliasTb+"_STATUS") := '3'
+				   	Case cStatus == "5"
+				   		Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " - Documento rejeitado ")
+						(_cAliasTb)->&(_cAliasTb+"_STATUS") := '3'
+				   	Case cStatus == "6"
+				   		Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " - Documento autorizado ")
+						(_cAliasTb)->&(_cAliasTb+"_STATUS") := '4'
+			   	EndCase
+
+			Else
+				Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " falha na Consulta")
+			EndIf
+			(_cAliasTb)->(MsUnlock())
+		Next nY
+	Else
+		Conout("Layout " + _cLay + " - falha no envio do pacote")
+	EndIf
+
+Return Nil
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFEvXml
+Realiza a Transmissão dos documentos.
+
+@param	_aXmls  	- Array com os dados do Xml
+		_cLay		- Layout dos Arquivos
+		_cAliasTb	- Alias da Tabela
+		_cAmbte		- Ambiente de Transmissão/Consulta
+
+@return Nil
+
+@author Evandro dos Santos Oliveira
+@since 07/11/2013
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFEvXml(_aXmls,_cLay,_cAliasTb,_cAmbte)
+
+	Local oSocial 	:= Nil
+	Local cUrl		:= GetMv("MV_TAFSURL")
+	Local nY 		:= 1
+	Local lRet		:= .F.
+
+	Default _cLay  		:= ""
+	Default _cAliasTb 	:= ""
+	Default _cAmbte		:= ""
+	Default _aXmls  	:= {}
+
+	cIdEnt  := TAFRIdEnt()
+	cUserTk := "TOTVS"
+
+	If Empty(AllTrim(cUrl))
+		xTAFMsgJob("O parâmetro MV_TAFSURL não está preenchido")
+		Return Nil
+	EndIf
+
+	If !("TSSWSSOCIAL.APW" $ Upper(cUrl))
+		cUrl += "/TSSWSSOCIAL.apw"
+	EndIf
+
+	If TAFCTSpd(cUrl)
+
+		oSocial 	   							:= WSTSSWSSOCIAL():New()
+	 	oSocial:_Url 							:= cUrl
+		oSocial:oWSENTENVDADOS:cUSERTOKEN 		:= cUserTk
+		oSocial:oWSENTENVDADOS:cID_ENT    		:= cIdEnt
+		oSocial:oWSENTENVDADOS:cAMBIENTE   		:= _cAmbte
+
+		oSocial:oWSENTENVDADOS:oWSENTENVDOCS 				:= WsClassNew("TSSWSSOCIAL_ARRAYOFENTENVDOC")
+		oSocial:oWSENTENVDADOS:oWSENTENVDOCS:OWSENTENVDOC 	:= {}
+
+		For nY := 1 To Len(_aXmls)
+			xTAFMsgJob("Iniciando Transmissao - Layout " + _cLay + " - Id " + _aXmls[nY][2])
+	    	aAdd(oSocial:oWSENTENVDADOS:oWSENTENVDOCS:OWSENTENVDOC,WsClassNew("TSSWSSOCIAL_ENTENVDOC"))
+			Atail(oSocial:oWSENTENVDADOS:oWSENTENVDOCS:OWSENTENVDOC):CCODIGO	:= _cLay
+			Atail(oSocial:oWSENTENVDADOS:oWSENTENVDOCS:OWSENTENVDOC):CID		:= _aXmls[nY][2]
+			Atail(oSocial:oWSENTENVDADOS:oWSENTENVDOCS:OWSENTENVDOC):CXML		:= Encode64(_aXmls[nY][1])
+		Next nY
+
+		lRet := oSocial:EnviarDocumentos()
+		If ValType(lRet) == "L"
+			For nY := 1 To Len(_aXmls)
+				DbGoTo(_aXmls[nY][3])
+				RecLock((_cAliasTb),.F.)
+				If oSocial:oWSENVIARDOCUMENTOSRESULT:oWSSAIDAENVDOCS:oWSSAIDAENVDOC[nY]:lSucesso
+					Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " enviado com Sucesso")
+					(_cAliasTb)->&(_cAliasTb+"_STATUS") := '2'
+				Else
+					Conout("Layout " + _cLay + " - Id " + _aXmls[nY][2]  + " falha no envio")
+					(_cAliasTb)->&(_cAliasTb+"_STATUS") := '3'
+				EndIf
+				(_cAliasTb)->(MsUnlock())
+			Next nY
+		Else
+			Conout("Layout " + _cLay + " - falha no envio do pacote")
+		EndIf
+
+	EndIf
+
+Return (lRet)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFConn
+
+@param	nOpc  		-
+		nInteg		-
+		aTABDados	-
+		aTabConf	-
+		aErros      -
+		aPar 		-
+		lJob -      - Indica se processamento eh Job
+
+@return lOk -
+
+@author Demetrio Fontes De Los Rios
+@since 30/08/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFConn(nOpc,nInteg,aTABDados,aTabConf,aErros, aPar,cTopBuild,cBancoDB,lJob,nHdlTaf,cMvTAFTALI,cMvTAFTDB,nMvTAFPort )
+
+Local aTopInfo		:= FWGetTopInfo()
+Local lRet 		:= .F.
+Local lConn1		:= .F.
+Local lConn2		:= .F.
+Local aEstruST		:= {}
+Local aIndST		:= {}
+Local nCont	   	:= 0
+Local lTAFDTS		:= GetNewPar("MV_TAFDTSL",.F.) 					// INDICA SE O AMBIENTE REALIZA INTEGRAÇÃO COM DATASUL.
+
+Local aTAFXERP	:=	xTAFGetStru( aTABDados[03,01] )
+
+Default aTabConf 	:= xTAFGetStru(aTABDados[01,01]) 				// Busca Estrutura/Configuracoes das tabelas
+Default nHdlTaf  := 0
+Default cMvTAFTDB	    := GetNewPar("MV_TAFTDB","") 					// Parametro MV_TAFTDB - TAF TOP DATABASE DO ERP
+Default cMvTAFTALI	:= Getmv("MV_TAFTALI")				 			// Parametro MV_TAFTALI- TAF TOP ALIAS DO ERP
+Default nMvTAFPort	:= GetNewPar("MV_TAFPORT",aTopInfo[03]) 		// Parametro MV_TAFPORT- PORTA DO DBACCESS - DEFAULT PORTA CORRENTE
+
+aEstruST	:= aTabConf[01]
+aIndST		:= aTabConf[02]
+
+// Abrir tabelas, criar conexoes;
+If nOpc==1
+
+	// ------------------------------------------------
+	// Msg Server
+	xTAFMsgJob("Estabelecendo Conexão...") // "Estabelecendo Conexão..."
+
+	// ------------------------------------------------
+	// Base Local
+	If Len( aTABDados ) > 1
+		lConn2 :=	xTAFCriaTB( nOpc, aTopInfo, aTABDados[2,1], aTABDados[2,2], __CRDD, aEstruST, aIndST, cTopBuild, cBancoDB, .F., lJob, @aErros, @nHdlTaf ) .and.;
+					xTAFCriaTB( nOpc, aTopInfo, aTABDados[3,1], aTABDados[3,2], __CRDD, aTAFXERP[1], aTAFXERP[2], cTopBuild, cBancoDB, .F., lJob, @aErros, @nHdlTaf )
+	EndIf
+
+	// ------------------------------------------------
+	// Base ERP
+	If lConn2 .AND. (nInteg<=1) .AND. (!Empty(cMvTAFTDB) .Or. ( !Empty(ALLTRIM( Iif( !lJob, cMvTAFTDB, aPar[2] ))))) ;
+								   	.AND. (!Empty(cMvTAFTALI) .Or. ( !Empty(ALLTRIM( Iif( !lJob, cMvTAFTALI, aPar[3])))))
+
+
+		//Se o usuário preencher os campos da tela, ignoro os parâmetros MV_TAFTDB e MV_TAFTALI.
+		aTopInfo[03] := Iif(nMvTAFPort==0,aTopInfo[03],nMvTAFPort)
+		aTopInfo[04] := Iif( ALLTRIM( Iif( !lJob, cMvTAFTDB, aPar[2] )) == '', cMvTAFTDB, ALLTRIM(Iif( !lJob, cMvTAFTDB, aPar[2] )))
+		aTopInfo[05] := Iif( ALLTRIM( Iif( !lJob, cMvTAFTALI, aPar[3] )) == '', cMvTAFTALI,ALLTRIM(Iif( !lJob, cMvTAFTALI, aPar[3] )))
+		lConn1 := xTAFCriaTB(nOpc,aTopInfo,aTABDados[1,1],aTABDados[1,2],__CRDD,aEstruST,aIndST,cTopBuild,cBancoDB,lTAFDTS,lJob, @aErros, @nHdlTaf)
+	EndIf
+
+	// ------------------------------------------------
+	// Msg Server
+	If lConn2 .AND. Iif((nInteg<=1),lConn1,.T.)
+		xTAFMsgJob("Conexão Estabelecida...") // "Conexão Estabelecida..."
+		lRet := .T.
+	Else
+		aAdd(aErros,{ '', 0, '1', '', '', "***ERRO*** - Conexão não Estabelecida..."+CRLF+"Verifique os parâmetros MV_TAFTDB e MV_TAFTALI", '', '', '' })
+		xTAFMsgJob("***ERRO*** - Conexão não Estabelecida...") // "Conexão Estabelecida..."
+	EndIf
+
+// Fechar tabelas
+ElseIf nOpc==2
+
+	xTAFMsgJob("Conexão encerrada...")
+	For nCont:=1 to Len(aTabDados)
+		If (Select(aTabDados[nCont,2])>0)
+			(aTabDados[nCont,2])->(dbCloseArea())
+			lRet := .T.
+		EndIf
+	Next nCont
+
+	//Encerra a conexão com a tabela TAFST1 caso exista
+	if nHdlTaf > 0
+		TcUnlink( nHdlTaf )
+		nHdlTaf := 0
+	endif
+EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} SchedDef
+Informacoes de definicao dos parametros do schedule
+@Return  Array com as informacoes de definicao dos parametros do schedule
+		 Array[x,1] -> Caracter, Tipo: "P" - para Processo, "R" - para Relatorios
+		 Array[x,2] -> Caracter, Nome do Pergunte
+		 Array[x,3] -> Caracter, Alias(para Relatorio)
+		 Array[x,4] -> Array, Ordem(para Relatorio)
+		 Array[x,5] -> Caracter, Titulo(para Relatorio)
+
+@author Demetrio Fontes De Los Rios (Dema)
+@since  23/10/2013
+@version 1.0
+
+/*///----------------------------------------------------------------
+//Static Function SchedDef()
+
+//Local aParam  := {}
+
+/*
+aParam := { "P",;			//Tipo R para relatorio P para processo
+            "TAFINTEG",;	//Pergunte do relatorio, caso nao use passar ParamDef
+            ,;				//Alias
+            ,;				//Array de ordens
+            }				//Titulo
+*/
+
+//Conout( "ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***ScheDef***" )
+
+//Return ( aParam )
+
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFProc8
+Processo responsavel ler os XMLs de notas fiscais autorizadas pelo Sefaz no TSS e gravar o registros na tabela ST2.
+
+@return Nil
+
+@author Daniel Magalhaes
+@since 10/03/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Function TAFProc8( lJob, cIDThread, nInteg, aTabConf, aPar, lMsgJob, oProcess, aTAFConn, lTAFConn, cST2Alias )
+
+Local aErros   := {}
+Local aDirFile := {}
+Local aPieces  := {}
+Local aFileXML := {}
+Local aTABDados:= {}
+Local cFilName := ""
+Local cFil     := ""
+Local cCodMsg  := ""
+Local cSeq     := ""
+Local cTpReg   := ""
+Local cKey     := ""
+Local cXML     := ""
+Local cSeek    := ""
+Local cTAFFil  := ""
+Local cTAFMsg  := cTAFCodNFe // "3"
+Local cTAFReg  := "NFESBRA"
+Local nFor     := 0
+Local lTAFConn := .F.
+//Local cST1Alias:= GetNextAlias()
+//Local cST2Alias:= GetNextAlias()
+Local loProcess:= (ValType(oProcess)=="O")
+Local nST1Link
+Local nST2Link
+
+Local cIdEmpresa := "" //ID da Empresa no TSS
+Local cURL       := PadR(GetNewPar("MV_TAFSURL","http://"),250)
+Local aNotas     := {}
+
+//aTABDados:= { { cST1TAB, cST1Alias }, { cST2TAB, cST2Alias } }
+
+If lTAFConn //!(lTAFConn := TAFConn( 1, nInteg, aTAFConn, aTABDados, aTabConf, aErros, aPar, lJob, @nST1Link, @nST2Link, lMsgJob ))
+
+	xTAFMsgJob("Não foi possível abrir as tabelas de integracao...")
+
+Else
+
+	IF (loProcess)
+		oProcess:SetRegua1( Len(aDirFile) )
+	EndIf
+
+	xTAFMsgJob("Selecionando arquivos para processamento...")
+
+	//Verifica o cadastro de Complemento de Estabelecimento
+	C1E->( DbSetOrder(3) ) //C1E_FILIAL+C1E_FILTAF+C1E_ATIVO
+	If !C1E->( DbSeek( xFilial("C1E") + PadR(cFilAnt, TamSX3("C1E_FILTAF")[1] ) + "1" ) )
+
+		xTAFMsgJob( "O código de filial informado ('" + cFilAnt + "') não está cadastrado na tabela de Complemento de Estabelecimento do SIGATAF." )
+
+	Else
+
+		//Tenta obter o Id Empresa no TSS
+		cIdEmpresa := "000001"//RetIdEnti()
+
+		cTAFFil    := C1E->C1E_CODFIL
+
+		If !Empty(cIdEmpresa)
+
+			oWSNFe:= WSNFeSBRA():New()
+			oWSNFe:cUserToken        := "TOTVS"
+			oWSNFe:cID_ENT           := cIdEmpresa
+			oWSNFe:_URL              := AllTrim(cURL)+"/NFeSBRA.apw"
+			oWSNFe:cIdInicial        := TAFNFEId(cTAFFil, cTAFReg, cST2Alias)
+			oWSNFe:cIdFinal          := Replicate("Z",20)
+			oWSNFe:nDiasparaExclusao := 0
+
+			lOk:= oWSNFe:RetornaFaixa()
+
+			oRetorno := oWSNFe:oWsRetornaFaixaResult //oWsRetornaFxResult
+
+			If ValType(oRetorno:oWSNotas) == "O"
+				aNotas := oRetorno:oWSNotas:oWSNfeS3
+			EndIf
+
+			For nFor := 1 To Len(aNotas)
+
+				cTAFFil := PadR( cTAFFil, Len((cST2Alias)->TAFFIL   ) )
+				cTAFMsg := PadR( cTAFMsg, Len((cST2Alias)->TAFCODMSG) )
+				cSeq    := StrZero( 1, Len((cST2Alias)->TAFSEQ ) )
+				cTAFReg := PadR( cTAFReg, Len((cST2Alias)->TAFTPREG ) )
+
+				cIdNota := aNotas[nFor]:cId
+				cIdNota := PadR( cIdNota, Len((cST2Alias)->TAFKEY   ) )
+
+				//Monta a chave de pesquisa
+				cSeek := cTAFFil
+				cSeek += cTAFMsg
+				cSeek += cSeq
+				cSeek += cTAFReg
+				cSeek += cIdNota
+
+				(cST2Alias)->( DbSetOrder(1) )
+				If (cST2Alias)->( DbSeek(cSeek) )
+
+
+					xTAFMsgJob( "A chave informada já foi registrada na base de dados do SIGATAF. Chave: " + cSeek )
+
+				Else
+
+
+					If Reclock(cST2Alias, .T.)
+
+						cProtNota    := aNotas[nFor]:oWSNfe:cProtocolo
+						cXMLNota     := aNotas[nFor]:oWSNfe:cXML
+						cXMLProtNota := aNotas[nFor]:oWSNfe:cXMLProt
+
+						If ValType(aNotas[nFor]:oWSNfeCancelada) == "O"
+
+							//cProtCanc    := aNotas[nFor]:oWSNfeCancelada:cProtocolo
+							//cXMLCanc     := aNotas[nFor]:oWSNfeCancelada:cXML
+							//cXMLProtCanc := aNotas[nFor]:oWSNfeCancelada:cXMLProt
+							cProtNota    := aNotas[nFor]:oWSNfeCancelada:cProtocolo
+							cXMLNota     := aNotas[nFor]:oWSNfeCancelada:cXML
+							cXMLProtNota := aNotas[nFor]:oWSNfeCancelada:cXMLProt
+
+						EndIf
+
+						(cST2Alias)->TAFFIL    := cTAFFil
+						(cST2Alias)->TAFCODMSG := cTAFMsg
+						(cST2Alias)->TAFSEQ    := cSeq
+						(cST2Alias)->TAFTPREG  := cTAFReg
+						(cST2Alias)->TAFKEY    := cIdNota
+						(cST2Alias)->TAFMSG    := cXMLNota
+						(cST2Alias)->TAFSTATUS := "1"
+
+						(cST2Alias)->( MsUnlock() )
+
+						xTAFMsgJob( "XML incluído com sucesso. ID Nota: " + cIdNota )
+
+					Else
+
+						xTAFMsgJob( "Erro na gravação do XML. (ID Nota: " + cIdNota + ")" )
+
+					EndIf
+
+				EndIf
+
+			Next nFor
+
+		EndIf
+
+	EndIf
+
+	//TAFConn( 2, nInteg, aTAFConn, aTABDados, NIL, aErros, aPar, lJob, NIL, NIL, lMsgJob )
+
+EndIf
+
+xTAFMsgJob( "Processo finalizado." )
+If !lJob
+
+	//IF (loProcess)
+	//	oProcess:SetRegua1( 1 )
+	//	oProcess:IncRegua1( "Processo finalizado." )
+	//EndIf
+
+	MsgInfo("Processo finalizado.")
+EndIf
+
+Return Nil
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFNFEId
+Pesquisa e retorna o proximo TAFKEY para chamada do Webservice de NFE do TSS
+
+@return character, Proximo ID de NFE
+
+@author Daniel Magalhaes
+@since 14/03/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFNFEId(cTAFFil, cTAFReg, cST2Alias)
+Local aArea     := GetArea()
+Local cNextID   := Space(20)
+Local cQuery    := ""
+Local cQryAlias := GetNextAlias()
+
+Default cTAFFil := ""
+Default cTAFReg := ""
+
+If !Empty(cTAFFil) .And. !Empty(cTAFReg)
+
+	cTAFFil := PadR( cTAFFil, Len((cST2Alias)->TAFFIL  ) )
+	cTAFReg := PadR( cTAFReg, Len((cST2Alias)->TAFTPREG) )
+
+	cQuery := " SELECT MAX(ST2.TAFKEY) MAXKEY" + CRLF
+	cQuery += "   FROM TAFST2 ST2" + CRLF
+	cQuery += "  WHERE ST2.TAFFIL     = '" + cTAFFil + "'" + CRLF
+	cQuery += "    AND ST2.TAFCODMSG  = '3'" + CRLF
+	cQuery += "    AND ST2.TAFTPREG   = '" + cTAFReg + "'" + CRLF
+	cQuery += "    AND ST2.D_E_L_E_T_ = ' '" + CRLF
+
+	dbUseArea( .T., 'TOPCONN', TcGenQry( ,, cQuery ) , cQryAlias, .T., .F. )
+
+	If !(cQryAlias)->( Eof() )
+		cNextID := Soma1( AllTrim((cQryAlias)->MAXKEY) )
+	EndIf
+
+	(cQryAlias)->( dbCloseArea() )
+
+EndIf
+
+RestArea(aArea)
+
+Return cNextID
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFProc2NFE
+Processa o XML das NF-e's e grava nas tabelas to TAF
+
+@return array, aRet[1]: (T/F) Indica se integrou os dados.
+               aRet[2]: (array) Inconsistencias encontradas.
+
+@author Daniel Magalhaes
+@since 22/03/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFProc2NFE( oXml, cFilEv, cNFKey )
+Local aArea   := GetArea()
+Local aDados  := {}
+Local aIncons := {}
+Local lRet    := .F.
+Local cFilTAF := ""
+Local cPathIn := "/NFe/infNFe"
+Local cPathTp := "/NFe/infNFe/ide/tpNF"
+Local cPathMd := "/NFe/infNFe/ide/mod"
+Local cPathNF := ""
+
+//Totalizadores
+Local nC20_VLMERC := 0
+Local nC20_VLDESC := 0
+Local aTotTrib    := {}
+
+Private oDados    := oXml
+Private cIndOpe   := ""   //Utilizada no modelo TAFA062E/S
+Private lVldModel := .T.
+
+Default cFilEv := ""
+
+cFilTAF := FTafGetFil( cFilEv, @aIncons )
+
+If !Empty(cFilEv) .And. !Empty(cFilTAF)
+
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³Caso eu encontre a filial de destino da importacao alimento³
+	//³a variavel cFilAnt                                         ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	cFilAnt := cFilTAF
+
+	//Recupera a chave da NF-e
+	If oDados:XPathHasNode( cPathIn )
+
+		cC20_CHVELE := oDados:XPathGetAtt( cPathIn, "Id" )
+
+	EndIf
+
+	//Recupera o tipo de operacao da NF-e
+	If oDados:XPathHasNode( cPathTp )
+
+		cIndOpe := FTafGetVal( cPathTp , "C", .F., @aIncons, .T. ) //oDados:XPathGetNodeValue( cPathTp, "value" )
+
+	EndIf
+
+	//Recupera o modelo da nota
+	If oDados:XPathHasNode( cPathMd )
+
+		cC20_CODMOD := FTafGetVal( cPathMd, "C", .F., @aIncons, .T. )
+		cC20_CODMOD := TAFGetId( cC20_CODMOD, "C01", aIncons )
+
+		//Preenche o parametro MV_PAR01 para que o modelo seja carregado corretamente
+		MV_PAR01 := cC20_CODMOD
+
+	EndIf
+
+	//Inicializa o Modelo TAFA062
+	oModel := FWLoadModel( "TAFA062" )
+
+	oModel:SetOperation( MODEL_OPERATION_INSERT )
+	oModel:Activate()
+
+	//Bloco B - Identifica‡Æo da Nota Fiscal eletr“nica (/NFe/infNFe/ide)
+	cPathIde := "/NFe/infNFe/ide"
+	If !oDados:XPathHasNode( cPathIde )
+
+		Aadd( aIncons, "Nao foi possivel encontrar a tag obrigatoria: " + cPathIde )
+
+	Else
+
+		cC20_CHVNF  := cNFKey
+		cC20_INDPAG := FTafGetVal( cPathIde + "/indPag" , "C", .F., @aIncons, .T. )
+		cC20_SERIE  := FTafGetVal( cPathIde + "/serie"  , "C", .F., @aIncons, .T. )
+		cC20_NUMDOC := FTafGetVal( cPathIde + "/nNF"    , "C", .F., @aIncons, .T. )
+		cC20_DTDOC  := FTafGetVal( cPathIde + "/dEmi"   , "D", .F., @aIncons, .T. )
+
+		cC20_DTES   := FTafGetVal( cPathIde + "/dSaiEnt", "D", .F., @aIncons, .F. )
+		cC20_DTES   := IIf( Empty(cC20_DTES), cC20_DTDOC, cC20_DTES)
+
+		cC20_HSAIEN := FTafGetVal( cPathIde + "/hSaiEnt", "C", .F., @aIncons, .F. )
+		cC20_INDEMI := FTafGetVal( cPathIde + "/tpEmis" , "C", .F., @aIncons, .F. )
+
+		cC20_TPDOC  := FTafGetVal( cPathIde + "/finNFe" , "N", .F., @aIncons, .F. )
+		cC20_TPDOC  := StrZero( cC20_TPDOC, TamSX3("C20_TPDOC")[1] )
+
+		//Pesquisa o codigo de finalidade do documento
+		cC20_TPDOC  := TAFGetId( cC20_TPDOC, "C0U", aIncons )
+
+		oModel:LoadValue( "MODEL_C20", "C20_CHVNF ", cC20_CHVNF  )
+		oModel:LoadValue( "MODEL_C20", "C20_INDPAG", cC20_INDPAG )
+		oModel:LoadValue( "MODEL_C20", "C20_CODMOD", cC20_CODMOD )
+		oModel:LoadValue( "MODEL_C20", "C20_SERIE ", cC20_SERIE  )
+		oModel:LoadValue( "MODEL_C20", "C20_NUMDOC", cC20_NUMDOC )
+		oModel:LoadValue( "MODEL_C20", "C20_DTDOC ", cC20_DTDOC  )
+		oModel:LoadValue( "MODEL_C20", "C20_DTES  ", cC20_DTES   )
+		oModel:LoadValue( "MODEL_C20", "C20_HSAIEN", cC20_HSAIEN )
+		oModel:LoadValue( "MODEL_C20", "C20_INDEMI", cC20_INDEMI )
+		oModel:LoadValue( "MODEL_C20", "C20_TPDOC ", cC20_TPDOC  )
+		oModel:LoadValue( "MODEL_C20", "C20_CHVELE", cC20_CHVELE )
+
+
+		/*--X--
+
+		Demais Campos
+		-------------
+		FTafGetVal( cPathIde + "/cUF"    , "C", .F., @aIncons, .F. )
+		FTafGetVal( cPathIde + "/cNF"    , "C", .F., @aIncons, .F. )
+		FTafGetVal( cPathIde + "/natOp"  , "C", .F., @aIncons, .F. )
+		FTafGetVal( cPathIde + "/tpNF"   , "C", .F., @aIncons, .F. )
+		FTafGetVal( cPathIde + "/cMunFG" , "C", .F., @aIncons, .F. )
+
+		--X--*/
+
+		nNfref := 1
+		cPathNfref := cPathIde + "/Nfref[" + StrZero(nNfref,1) + "]"
+
+		While oDados:XPathHasNode( cPathNfref )
+
+			If oDados:XPathHasNode( cPathNfref+"/refNF" )
+
+				/*--X--
+
+				Campos
+				------
+				FTafGetVal( cPathNfref + "/refNF" + "/cUF"  , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNF" + "/AAMM" , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNF" + "/CNPJ" , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNF" + "/mod"  , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNF" + "/serie", "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNF" + "/nNF"  , "C", .F., @aIncons, .F. )
+
+				--X--*/
+
+			EndIf
+
+			If oDados:XPathHasNode( cPathNfref+"/refNFP" )
+
+				/*--X--
+
+				Campos
+				------
+				FTafGetVal( cPathNfref + "/refNFP" + "/cUF"   , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/AAMM"  , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/CNPJ"  , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/CPF"   , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/IE"    , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/mod"   , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/serie" , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/nNF"   , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refNFP" + "/refCTe", "C", .F., @aIncons, .F. )
+
+				--X--*/
+
+			EndIf
+
+			If oDados:XPathHasNode( cPathNfref+"/refECF" )
+
+				/*--X--
+
+				Campos
+				------
+				FTafGetVal( cPathNfref + "/refECF" + "/mod"    , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/nECF"   , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/nCOO"   , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/tpImp"  , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/tpEmis" , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/cDV"    , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/tpAmb"  , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/finNFe" , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/procEmi", "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/verProc", "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/dhCont" , "C", .F., @aIncons, .F. )
+				FTafGetVal( cPathNfref + "/refECF" + "/xJust"  , "C", .F., @aIncons, .F. )
+
+				--X--*/
+
+			EndIf
+
+			nNfref++
+			cPathNfref := cPathIde + "/Nfref[" + StrZero(nNfref,1) + "]"
+
+		EndDo
+
+		//Bloco C - Identifica‡Æo do Emitente da Nota Fiscal eletr“nica (/NFe/infNFe/emit)
+		cPathEmit := "/NFe/infNFe/emit"
+		If !oDados:XPathHasNode( cPathEmit )
+
+			Aadd( aIncons, "Nao foi possivel encontrar a tag obrigatorioa: " + cPathEmit )
+
+		Else
+
+			/*--X--
+			Campos
+			------
+			CNPJ
+			CPF
+			xNome
+			xFant
+
+			Campos Tag /NFe/infNFe/emit/enderEmit
+			-------------------------------------
+			xLgr
+			nro
+			xCpl
+			xBairro
+			cMun
+			xMun
+			UF
+			CEP
+			cPais
+			xPais
+			fone
+			IE
+			IEST
+			IM
+			CNAE
+			CRT
+
+			--X--*/
+
+		EndIf //Fim Bloco C
+
+		//Bloco D - Identifica‡Æo do Fisco Emitente da NF-e (/NFe/infNFe/avulsa - Uso do Fisco)
+			/*--X--
+			Campos
+			------
+			CNPJ
+			xOrgao
+			matr
+			xAgente
+			fone
+			UF
+			nDAR
+			dEmi
+			vDAR
+			repEmi
+			dPag
+
+			--X--*/
+
+		//Bloco E - Identifica‡Æo do Destinat rio da Nota Fiscal eletr“nica (/NFe/infNFe/dest)
+		cPathDest := "/NFe/infNFe/dest"
+		If !oDados:XPathHasNode( cPathDest )
+
+			Aadd( aIncons, "Nao foi possivel encontrar a tag obrigatorioa: " + cPathDest )
+
+		Else
+
+			cCNPJDest := FTafGetVal( cPathDest + "/CNPJ" , "C", .F., @aIncons, .F. )
+			cCPFDest  := FTafGetVal( cPathDest + "/CPF"  , "C", .F., @aIncons, .F. )
+
+			//Pesquisa o codigo do destinatario
+			If !Empty(cCNPJDest)
+
+				cCodDest := TAFGetId( cCNPJDest, "C1H", aIncons, 3 )
+
+			ElseIf !Empty(cCPFDest)
+
+				cCodDest := TAFGetId( cCPFDest,  "C1H", aIncons, 3 )
+
+			EndIf
+
+			oModel:LoadValue( "MODEL_C20", "C20_CODPAR", cCodDest )
+		EndIf
+
+
+		//Bloco F - Identifica‡Æo do Local de Retirada (/NFe/infNFe/retirada)
+			/*--X--
+			Campos
+			------
+			CNPJ
+			CPF
+			xLgr
+			nro
+			xCpl
+			xBairro
+			cMun
+			xMun
+			UF
+
+			--X--*/
+
+		//Bloco G - Identifica‡Æo do Local de Entrega (/NFe/infNFe/entrega)
+			/*--X--
+			Campos
+			------
+			CNPJ
+			CPF
+			xLgr
+			nro
+			xCpl
+			xBairro
+			cMun
+			xMun
+			UF
+
+			--X--*/
+
+		//Bloco H - Detalhamento de Produtos e Servi‡os da NF-e (/NFe/infNFe/det[n])
+		nDet := 1
+		cPathDet := "/NFe/infNFe/det[" + StrZero(nDet,1) + "]"
+
+		While oDados:XPathHasNode( cPathDet )
+
+			//Inclui linha na grid do modelo
+			If nDet > 1
+				// Informa que a linha está válida para que seja incluída uma nova linha
+				oModel:GetModel( "MODEL_C30" ):LVALID := .T.
+
+				// Inclui uma linha a cada volta do laço
+				oModel:GetModel( "MODEL_C30" ):AddLine()
+			EndIf
+
+			//Numero do item
+			cNumItem := oDados:XPathGetAtt( cPathDet, "nItem" )
+			cNumItem := StrZero( Val(cNumItem), TamSX3("C30_NUMITE")[1] )
+
+			oModel:LoadValue( "MODEL_C30", "C30_NUMITE", cNumItem )
+
+			//Bloco I - Produtos e Servi‡os da NF-e (/NFe/infNFe/det[n]/prod)
+
+			//Id do produto/servico
+			cIdProd := FTafGetVal( cPathDet + "/prod" + "/cProd" , "C", .F., @aIncons, .F. )
+			cIdProd := TAFGetId( cIdProd, "C1L", aIncons )
+
+			oModel:LoadValue( "MODEL_C30", "C30_CODITE", cIdProd )
+
+			//Id do CFOP
+			cIdCFOP := FTafGetVal( cPathDet + "/prod" + "/CFOP" , "C", .F., @aIncons, .F. )
+			cIdCFOP := TAFGetId( cIdCFOP, "C0Y", aIncons )
+
+			oModel:LoadValue( "MODEL_C30", "C30_CFOP", cIdCFOP )
+
+			nC30_QUANT  := FTafGetVal( cPathDet + "/prod" + "/qCom"  , "N", .F., @aIncons, .F., Nil, Nil, .F. )
+			nC30_VLRITE := FTafGetVal( cPathDet + "/prod" + "/vUnCom", "N", .F., @aIncons, .F., Nil, Nil, .F. )
+			nC30_TOTAL  := FTafGetVal( cPathDet + "/prod" + "/vProd" , "N", .F., @aIncons, .F., Nil, Nil, .F. )
+			nC30_VLDESC := FTafGetVal( cPathDet + "/prod" + "/vDesc" , "N", .F., @aIncons, .F., Nil, Nil, .F. )
+			nC30_VLOUTR := FTafGetVal( cPathDet + "/prod" + "/vOutro", "N", .F., @aIncons, .F., Nil, Nil, .F. )
+
+			oModel:LoadValue( "MODEL_C30", "C30_QUANT ", nC30_QUANT  )
+			oModel:LoadValue( "MODEL_C30", "C30_VLRITE", nC30_VLRITE )
+			oModel:LoadValue( "MODEL_C30", "C30_TOTAL ", nC30_TOTAL  )
+			oModel:LoadValue( "MODEL_C30", "C30_VLDESC", nC30_VLDESC )
+			oModel:LoadValue( "MODEL_C30", "C30_VLOUTR", nC30_VLOUTR )
+
+			//Calcula o Valor das Mercadorias
+			nC20_VLMERC += IIf( nC30_QUANT == 0, nC30_VLRITE, (nC30_QUANT * nC30_VLRITE) )
+			nC20_VLDESC += nC30_VLDESC
+
+
+			//tag DI
+			nDI := 1
+			cPathDI := cPathDet + "/prod/DI[" + StrZero(nDI,1) + "]"
+
+			While oDados:XPathHasNode( cPathDI )
+
+				//tag adi
+				nAdi := 1
+				cPathAdi := cPathDI + "/adi[" + StrZero(nAdi,1) + "]"
+
+				While oDados:XPathHasNode( cPathAdi )
+
+					//Inclui linha na grid do modelo
+					If nAdi > 1
+						// Informa que a linha está válida para que seja incluída uma nova linha
+						oModel:GetModel( "MODEL_C23" ):LVALID := .T.
+
+						// Inclui uma linha a cada volta do laço
+						oModel:GetModel( "MODEL_C23" ):AddLine()
+					EndIf
+
+					//Campos tag DI
+					oModel:LoadValue( "MODEL_C23", "C23_NUMDOC", FTafGetVal( cPathDI + "/nDI"        , "C", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_DTREG ", FTafGetVal( cPathDI + "/dDI"        , "D", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_LOCADS", FTafGetVal( cPathDI + "/xLocDesemb" , "C", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_UFDESB", FTafGetVal( cPathDI + "/UFDesemb"   , "C", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_DTDESB", FTafGetVal( cPathDI + "/dDesemb"    , "D", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_CODEXP", FTafGetVal( cPathDI + "/cExportador", "C", .F., @aIncons, .F. ) )
+
+					//Campos tag adi
+					oModel:LoadValue( "MODEL_C23", "C23_ADICAO", FTafGetVal( cPathAdi + "/nAdicao"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_SEQADI", FTafGetVal( cPathAdi + "/nSeqAdic"    , "C", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_FABRIC", FTafGetVal( cPathAdi + "/cFabricante" , "C", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_VLDESC", FTafGetVal( cPathAdi + "/vDescDI"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_NUMPED", FTafGetVal( cPathAdi + "/xPed"        , "C", .F., @aIncons, .F. ) )
+					oModel:LoadValue( "MODEL_C23", "C23_ITPED ", FTafGetVal( cPathAdi + "/nItemPed"    , "C", .F., @aIncons, .F. ) )
+
+					nAdi++
+					cPathAdi := cPathDI + "/adi[" + StrZero(nAdi,1) + "]"
+
+				EndDo //Fim tag adi
+
+				nDI++
+				cPathDI := cPathDet + "/prod/DI[" + StrZero(nDI,1) + "]"
+
+			EndDo //Fim tag DI
+
+			//Bloco J - Detalhamento Espec¡fico de Ve¡culos novos (/NFe/infNFe/det[n]/prod/veicProd)
+			cPathVeicProd := cPathDet + "/veicProd"
+			If oDados:XPathHasNode( cPathVeicProd )
+
+				oModel:LoadValue( "MODEL_C34", "C34_INDVEI", FTafGetVal( cPathVeicProd + "/tpOp"         , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_CHASSI", FTafGetVal( cPathVeicProd + "/chassi"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_CODCOR", FTafGetVal( cPathVeicProd + "/cCor"         , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_DSCCOR", FTafGetVal( cPathVeicProd + "/xCor"         , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_POTENC", FTafGetVal( cPathVeicProd + "/pot"          , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_CILIND", FTafGetVal( cPathVeicProd + "/cilin"        , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_PESOLI", FTafGetVal( cPathVeicProd + "/pesoL"        , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_PESOBR", FTafGetVal( cPathVeicProd + "/pesoB"        , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_SERIAL", FTafGetVal( cPathVeicProd + "/nSerie"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_TPCOMB", FTafGetVal( cPathVeicProd + "/tpComb"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_NMOTOR", FTafGetVal( cPathVeicProd + "/nMotor"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_TRACAO", FTafGetVal( cPathVeicProd + "/CMT"          , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_DISTEI", FTafGetVal( cPathVeicProd + "/dist"         , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_ANOMOD", FTafGetVal( cPathVeicProd + "/anoMod"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_ANOFAB", FTafGetVal( cPathVeicProd + "/anoFab"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_TPPINT", FTafGetVal( cPathVeicProd + "/tpPint"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_TPVEIC", FTafGetVal( cPathVeicProd + "/tpVeic"       , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_ESPVEI", FTafGetVal( cPathVeicProd + "/espVeic"      , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_CONVIN", FTafGetVal( cPathVeicProd + "/VIN"          , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_CONVEI", FTafGetVal( cPathVeicProd + "/condVeic"     , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_CODMOD", FTafGetVal( cPathVeicProd + "/cMod"         , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_CORDE ", FTafGetVal( cPathVeicProd + "/cCorDENATRAN" , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_LOTAC ", FTafGetVal( cPathVeicProd + "/lota"         , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C34", "C34_RESTR ", FTafGetVal( cPathVeicProd + "/tpRest"       , "C", .F., @aIncons, .F. ) )
+
+			EndIf
+
+			//Bloco K - Detalhamento Espec¡fico de Medicamento e de mat‚rias-primas farmacˆuticas (/NFe/infNFe/det[n]/prod/med)
+			cPathMed := cPathDet + "/med"
+			If oDados:XPathHasNode( cPathMed )
+
+				oModel:LoadValue( "MODEL_C31", "C31_LOTE  ", FTafGetVal( cPathMed + "/nLote"        , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C31", "C31_QUANT ", FTafGetVal( cPathMed + "/qLote"        , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C31", "C31_DTFAB ", FTafGetVal( cPathMed + "/dFab"         , "D", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C31", "C31_DTVAL ", FTafGetVal( cPathMed + "/dVal"         , "D", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C31", "C31_VLTBMX", FTafGetVal( cPathMed + "/vPMC"         , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+			EndIf
+
+			//Bloco L - Detalhamento Espec¡fico de Armamentos (/NFe/infNFe/det[n]/prod/arma)
+			cPathArma := cPathDet + "/arma"
+			If oDados:XPathHasNode( cPathArma )
+
+				oModel:LoadValue( "MODEL_C33", "C33_INDARM", FTafGetVal( cPathArma + "/tpArma" , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C33", "C33_NUMARM", FTafGetVal( cPathArma + "/nSerie" , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C33", "C33_NRCANO", FTafGetVal( cPathArma + "/nCano"  , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C33", "C33_DESCRI", FTafGetVal( cPathArma + "/descr"  , "C", .F., @aIncons, .F. ) )
+
+			EndIf
+
+			//Bloco L1 - Detalhamento Espec¡fico de Combust¡veis (/NFe/infNFe/det[n]/prod/comb)
+			cPathComb := cPathDet + "/comb"
+			If oDados:XPathHasNode( cPathComb )
+
+				oModel:LoadValue( "MODEL_C36", "C36_CODIF ", FTafGetVal( cPathComb + "/CODIF"        , "C", .F., @aIncons, .F. ) )
+				oModel:LoadValue( "MODEL_C36", "C36_QTAMB ", FTafGetVal( cPathComb + "/qTemp"        , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C36", "C36_UFCONS", FTafGetVal( cPathComb + "/UFCons"       , "C", .F., @aIncons, .F. ) )
+
+				cPathCIDE := cPathComb + "/CIDE"
+				If oDados:XPathHasNode( cPathCIDE )
+
+					oModel:LoadValue( "MODEL_C36", "C36_BCCIDE", FTafGetVal( cPathArma + "/qBCprod"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+					oModel:LoadValue( "MODEL_C36", "C36_VALIQ ", FTafGetVal( cPathArma + "/vAliqProd" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+					oModel:LoadValue( "MODEL_C36", "C36_VCIDE ", FTafGetVal( cPathArma + "/vCIDE"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				EndIf
+
+			EndIf
+
+			//Bloco M - Tributos incidentes no Produto ou Servi‡o (/NFe/infNFe/det[n]/imposto)
+			nCountTrib := 0
+
+			//Bloco N - ICMS Normal e ST (/NFe/infNFe/det[n]/imposto/ICMS)
+			//tag ICMS00
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS00"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBC"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMS" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMS" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS10
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS10"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS20
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS20"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBC", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBC"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMS" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMS" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS30
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS30"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS40
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS40"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_MTICMS", FTafGetVal( cPathICMS + "/motDesICMS", "C", .F., @aIncons, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS41
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS41"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_MTICMS", FTafGetVal( cPathICMS + "/motDesICMS", "C", .F., @aIncons, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS50
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS50"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_MTICMS", FTafGetVal( cPathICMS + "/motDesICMS", "C", .F., @aIncons, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS51
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS51"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBC" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBC"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS60
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS60"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCSTRet"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSSTRet"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS70
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS70"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMS90
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMS90"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMSPart
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSPart"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do Tributo
+				cCodTri := TAFGetId( "02", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBC" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMSST
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSST"
+			If oDados:XPathHasNode( cPathICMS )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C30", "C30_BSTORI", FTafGetVal( cPathICMS + "/vBCSTRet"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C30", "C30_VSTREP", FTafGetVal( cPathICMS + "/vICMSSTRet" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C30", "C30_BCRETQ", FTafGetVal( cPathICMS + "/vBCSTDest"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C30", "C30_VLRET ", FTafGetVal( cPathICMS + "/vICMSSTDest", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+			EndIf
+
+			//tag ICMSSN101
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSSN101"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do Tributo
+				cCodTri := TAFGetId( "04", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CSOSN" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pCredSN"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vCredICMSSN" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMSSN102
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSSN102"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do Tributo
+				cCodTri := TAFGetId( "04", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CSOSN" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBCST" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMSSN201
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSSN201"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do Tributo
+				cCodTri := TAFGetId( "04", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CSOSN" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBCST" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMSSN202
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSSN202"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do Tributo
+				cCodTri := TAFGetId( "04", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CSOSN" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBCST" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMSSN500
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSSN500"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do Tributo
+				cCodTri := TAFGetId( "04", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CSOSN" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C30", "C30_BSTORI", FTafGetVal( cPathICMS + "/vBCSTRet"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C30", "C30_VSTREP", FTafGetVal( cPathICMS + "/vICMSSTRet" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag ICMSSN900
+			cPathICMS := cPathDet + "/imposto/ICMS/ICMSSN900"
+			If oDados:XPathHasNode( cPathICMS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do Tributo
+				cCodTri := TAFGetId( "04", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo da origem do produto
+				cCodOrig := FTafGetVal( cPathICMS + "/orig" , "C", .F., @aIncons, .F. )
+				cCodOrig := TAFGetId( cCodOrig, "C03", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_ORIGEM", cCodOrig )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathICMS + "/CSOSN" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C14", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Pesquisa o codigo do ModBC
+				cCodModBC := FTafGetVal( cPathICMS + "/modBCST" , "C", .F., @aIncons, .F. )
+				cCodModBC := TAFGetId( cCodModBC, "C04", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_MODBC ", cCodModBC )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C35", "C35_MVA   ", FTafGetVal( cPathICMS + "/pMVAST"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_REDBC ", FTafGetVal( cPathICMS + "/pRedBCST" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathICMS + "/pICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathICMS + "/vICMSST"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				oModel:LoadValue( "MODEL_C30", "C30_BSTORI", FTafGetVal( cPathICMS + "/vBCST"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//Bloco O - Imposto sobre Produtos Industrializados (/NFe/infNFe/det[n]/imposto/IPI)
+			cPathIPI := cPathDet + "/imposto/IPI"
+			If oDados:XPathHasNode( cPathIPI )
+
+				//Codigo da Classe de Enquadramento do IPI
+				cCodClEnq := FTafGetVal( cPathIPI + "/clEnq" , "C", .F., @aIncons, .F. )
+				cCodClEnq := IIf( !Empty(cCodClEnq), TAFGetId( cCodClEnq, "C3T", aIncons ), cCodClEnq )
+				oModel:LoadValue( "MODEL_C30", "C30_CLENQ ", cCodClEnq )
+
+				//Codigo do Selo de Controle
+				cCodSelo := FTafGetVal( cPathIPI + "/cSelo" , "C", .F., @aIncons, .F. )
+				cCodSelo := IIf( !Empty(cCodSelo), TAFGetId( cCodSelo, "C3U", aIncons ), cCodSelo )
+				oModel:LoadValue( "MODEL_C30", "C30_SELO  ", cCodSelo )
+
+				oModel:LoadValue( "MODEL_C30", "C30_QTDSEL", FTafGetVal( cPathIPI + "/qSelo"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+			EndIf
+
+			//tag IPITrib
+			cPathIPI := cPathDet + "/imposto/IPI/IPITrib"
+			If oDados:XPathHasNode( cPathIPI )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "05", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathIPI + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C15", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				//Campos
+				oModel:LoadValue( "MODEL_C35", "C35_BASEQT", FTafGetVal( cPathIPI + "/qUnid"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VLRPAU", FTafGetVal( cPathIPI + "/vUnid"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathIPI + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathIPI + "/pIPI"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathIPI + "/vIPI"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag IPINT
+			cPathIPI := cPathDet + "/imposto/IPI/IPINT"
+			If oDados:XPathHasNode( cPathIPI )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "05", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathIPI + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C15", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//Bloco P - Imposto de Importa‡Æo (/NFe/infNFe/det[n]/imposto/II)
+			cPathII := cPathDet + "/imposto/II"
+			If oDados:XPathHasNode( cPathII )
+
+				//--X--
+
+			EndIf
+
+			//Bloco Q - PIS (/NFe/infNFe/det[n]/imposto/PIS)
+			//tag PISAliq
+			cPathPIS := cPathDet + "/imposto/PISAliq"
+			If oDados:XPathHasNode( cPathPIS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "06", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathPIS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathPIS + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathPIS + "/pPIS"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathPIS + "/vPIS"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag PISQtde
+			cPathPIS := cPathDet + "/imposto/PISQtde"
+			If oDados:XPathHasNode( cPathPIS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "06", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathPIS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASEQT", FTafGetVal( cPathPIS + "/qBCProd"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQRE", FTafGetVal( cPathPIS + "/vAliqProd", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathPIS + "/vPIS"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag PISNT
+			cPathPIS := cPathDet + "/imposto/PISNT"
+			If oDados:XPathHasNode( cPathPIS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "06", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathPIS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag PISOutr
+			cPathPIS := cPathDet + "/imposto/PISOutr"
+			If oDados:XPathHasNode( cPathPIS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "06", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathPIS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathPIS + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathPIS + "/pPIS"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathPIS + "/vPIS"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASEQT", FTafGetVal( cPathPIS + "/qBCProd"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQRE", FTafGetVal( cPathPIS + "/vAliqProd", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//Bloco R - PIS ST (/NFe/infNFe/det[n]/imposto/PISST)
+			cPathPIS := cPathDet + "/imposto/PISST"
+			If oDados:XPathHasNode( cPathPIS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "08", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathPIS + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathPIS + "/pPIS"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathPIS + "/vPIS"     , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASEQT", FTafGetVal( cPathPIS + "/qBCProd"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQRE", FTafGetVal( cPathPIS + "/vAliqProd", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//Bloco S - COFINS (/NFe/infNFe/det[n]/imposto/COFINS)
+			//tag COFINSAliq
+			cPathCOFINS := cPathDet + "/imposto/COFINS/COFINSAliq"
+			If oDados:XPathHasNode( cPathCOFINS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "07", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathCOFINS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathCOFINS + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathCOFINS + "/pCOFINS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathCOFINS + "/vCOFINS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag COFINSQtde
+			cPathCOFINS := cPathDet + "/imposto/COFINS/COFINSQtde"
+			If oDados:XPathHasNode( cPathCOFINS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "07", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathCOFINS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASEQT", FTafGetVal( cPathCOFINS + "/qBCProd"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQRE", FTafGetVal( cPathCOFINS + "/vAliqProd", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathCOFINS + "/vCOFINS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag COFINSNT
+			cPathCOFINS := cPathDet + "/imposto/COFINS/COFINSNT"
+			If oDados:XPathHasNode( cPathCOFINS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "07", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathCOFINS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//tag COFINSOutr
+			cPathCOFINS := cPathDet + "/imposto/COFINS/COFINSOutr"
+			If oDados:XPathHasNode( cPathCOFINS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "07", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				//Pesquisa o codigo do CST
+				cCodCST := FTafGetVal( cPathCOFINS + "/CST" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C17", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST   ", cCodCST )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathCOFINS + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathCOFINS + "/pCOFINS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASEQT", FTafGetVal( cPathCOFINS + "/qBCProd"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQRE", FTafGetVal( cPathCOFINS + "/vAliqProd", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathCOFINS + "/vCOFINS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//Bloco T - COFINS ST (/NFe/infNFe/det[n]/imposto/COFINSST)
+			cPathCOFINS := cPathDet + "/imposto/COFINSST"
+			If oDados:XPathHasNode( cPathCOFINS )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "09", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathCOFINS + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathCOFINS + "/pCOFINS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_BASEQT", FTafGetVal( cPathCOFINS + "/qBCProd"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQRE", FTafGetVal( cPathCOFINS + "/vAliqProd", "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathCOFINS + "/vCOFINS"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//Bloco U - ISSQN (/NFe/infNFe/det[n]/imposto/ISSQN)
+			cPathISSQN := cPathDet + "/imposto/ISSQN"
+			If oDados:XPathHasNode( cPathISSQN )
+
+				nCountTrib++
+
+				//Inclui linha na grid do modelo
+				If nCountTrib > 1
+					// Informa que a linha está válida para que seja incluída uma nova linha
+					oModel:GetModel( "MODEL_C35" ):LVALID := .T.
+
+					// Inclui uma linha a cada volta do laço
+					oModel:GetModel( "MODEL_C35" ):AddLine()
+				EndIf
+
+				//Codigo do tributo
+				cCodTri := TAFGetId( "01", "C3S", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CODTRI", cCodTri )
+
+				oModel:LoadValue( "MODEL_C35", "C35_BASE  ", FTafGetVal( cPathISSQN + "/vBC"      , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_ALIQ  ", FTafGetVal( cPathISSQN + "/vAliq"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C35", "C35_VALOR ", FTafGetVal( cPathISSQN + "/vISSQN"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+				//Pesquisa o codigo do Servico
+				cCodServ := FTafGetVal( cPathISSQN + "/cListServ" , "C", .F., @aIncons, .F. )
+				cCodServ := TAFGetId( cCodServ, "C0B", aIncons )
+				oModel:LoadValue( "MODEL_C30", "C30_CODSER", cCodServ )
+
+				//Pesquisa do Codigo de Tributacao
+				cCodCST := FTafGetVal( cPathISSQN + "/cSitTrib" , "C", .F., @aIncons, .F. )
+				cCodCST := TAFGetId( cCodCST, "C0H", aIncons )
+				oModel:LoadValue( "MODEL_C35", "C35_CST", cCodCST )
+
+				TAFTotTrib( oModel:GetModel("MODEL_C30"), oModel:GetModel("MODEL_C35"), aTotTrib )
+
+			EndIf
+
+			//Bloco V - Informa‡äes adicionais (/NFe/infNFe/det[n]/infAdProd)
+			cPathInfAd := cPathDet + "/infAdProd"
+			If oDados:XPathHasNode( cPathInfAd )
+
+				//--x--
+
+			EndIf
+
+			nDet++
+			cPathDet := cPathIde + "/NFe/infNFe/det[" + StrZero(nDet,1) + "]"
+
+		EndDo //Fim Bloco H
+
+		//Bloco W - Valores Totais da NF-e (/NFe/infNFe/total)
+		cPathTotal := "/NFe/infNFe/total"
+		If oDados:XPathHasNode( cPathTotal )
+
+			oModel:LoadValue( "MODEL_C20", "C20_VLMERC", nC20_VLMERC )
+			oModel:LoadValue( "MODEL_C20", "C20_VLDESC", nC20_VLDESC )
+
+
+			If oDados:XPathHasNode( cPathTotal + "/ICMSTot" )
+				oModel:LoadValue( "MODEL_C20", "C20_VLDOC ", FTafGetVal( cPathTotal + "/ICMSTot" + "/vProd"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C20", "C20_VLRFRT", FTafGetVal( cPathTotal + "/ICMSTot" + "/vFrete" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C20", "C20_VLRSEG", FTafGetVal( cPathTotal + "/ICMSTot" + "/vSeg"   , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				//oModel:LoadValue( "MODEL_C20", "C20_VLDESC", FTafGetVal( cPathTotal + "/ICMSTot" + "/vDesc"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C20", "C20_II    ", FTafGetVal( cPathTotal + "/ICMSTot" + "/vII"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C20", "C20_VLOUDE", FTafGetVal( cPathTotal + "/ICMSTot" + "/vOutro" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+				oModel:LoadValue( "MODEL_C20", "C20_VLDOC ", FTafGetVal( cPathTotal + "/ICMSTot" + "/vNF"    , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+			EndIf
+
+			If oDados:XPathHasNode( cPathTotal + "/ISSQNtot" )
+				//--X--
+			EndIf
+
+			If oDados:XPathHasNode( cPathTotal + "/retTrib" )
+				//--X--
+			EndIf
+
+			TAFGrvTrib( oModel:GetModel("MODEL_C2F"), aTotTrib )
+
+		EndIf
+
+		//Bloco X - Informa‡äes do Transporte da NF-e (/NFe/infNFe/transp)
+		cPathTransp := "/NFe/infNFe/transp"
+		If oDados:XPathHasNode( cPathTransp )
+
+			//Pesquisa o codigo da modalidade do frete
+			cIndFrt := FTafGetVal( cPathTransp + "/modFrete" , "C", .F., @aIncons, .F. )
+			cIndFrt := TAFGetId( cIndFrt, "C0X", aIncons )
+			oModel:LoadValue( "MODEL_C20", "C20_INDFRT", cIndFrt )
+
+		EndIf
+
+		//tag vol
+		cPathTransp := "/NFe/infNFe/transp/vol"
+		If oDados:XPathHasNode( cPathTransp )
+
+			oModel:LoadValue( "MODEL_C20", "C20_QTDVOL", FTafGetVal( cPathTransp + "/qVol"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+			oModel:LoadValue( "MODEL_C20", "C20_ESPVOL", FTafGetVal( cPathTransp + "/esp"   , "C", .F., @aIncons, .F. ) )
+			oModel:LoadValue( "MODEL_C20", "C20_MARCA ", FTafGetVal( cPathTransp + "/marca" , "C", .F., @aIncons, .F. ) )
+			oModel:LoadValue( "MODEL_C20", "C20_NUMVOL", FTafGetVal( cPathTransp + "/nVol"  , "C", .F., @aIncons, .F. ) )
+			oModel:LoadValue( "MODEL_C20", "C20_PESLIQ", FTafGetVal( cPathTransp + "/pesoL" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+			oModel:LoadValue( "MODEL_C20", "C20_PESBRT", FTafGetVal( cPathTransp + "/pesoB" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+		EndIf
+
+		//tag lacres
+		cPathTransp := "/NFe/infNFe/transp/vol/lacres"
+		If oDados:XPathHasNode( cPathTransp )
+
+			oModel:LoadValue( "MODEL_C20", "C20_LACRES", FTafGetVal( cPathTransp + "/nLacre"  , "C", .F., @aIncons, .F. ) )
+
+		EndIf
+
+		//Bloco Y - Dados da Cobran‡a (/NFe/infNFe/cobr)
+		//taf fat
+		cPathCobr := "/NFe/infNFe/cobr/fat"
+		If oDados:XPathHasNode( cPathCobr )
+
+			oModel:LoadValue( "MODEL_C29", "C29_NUMTIT", FTafGetVal( cPathCobr + "/nFat"  , "C", .F., @aIncons, .F. ) )
+			oModel:LoadValue( "MODEL_C29", "C29_VLRTOT", FTafGetVal( cPathCobr + "/vOrig" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+			oModel:LoadValue( "MODEL_C29", "C29_VLRDES", FTafGetVal( cPathCobr + "/vDesc" , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+			oModel:LoadValue( "MODEL_C29", "C29_VLRLIQ", FTafGetVal( cPathCobr + "/vLiq"  , "N", .F., @aIncons, .F., Nil, Nil, .F. ) )
+
+		EndIf
+
+		//taf dup
+		/*
+		nDup := 1
+		cPathDup := "/NFe/infNFe/cobr/dup[" + StrZero(nDup,1) + "]"
+		While oDados:XPathHasNode( cPathDup )
+
+			//Inclui linha na grid do modelo
+			If nDup > 1
+				// Informa que a linha está válida para que seja incluída uma nova linha
+				oModel:GetModel( "MODEL_C29" ):LVALID := .T.
+
+				// Inclui uma linha a cada volta do laço
+				oModel:GetModel( "MODEL_C29" ):AddLine()
+			EndIf
+
+			oModel:LoadValue( "MODEL_C29", "C29_NUMTIT", FTafGetVal( cPathCobr + "/nFat"  , "C", .F., @aIncons, .F. ) )
+			//oModel:LoadValue( "MODEL_C29", "C29_VENCTO", FTafGetVal( cPathCobr + "/dVenc" , "D", .F., @aIncons, .F. ) )
+			//oModel:LoadValue( "MODEL_C29", "C29_VALOR ", FTafGetVal( cPathCobr + "/vDup"  , "N", .F., @aIncons, .F. ) )
+
+			nDup++
+			cPathDup := "/NFe/infNFe/cobr/dup[" + StrZero(nDup,1) + "]"
+
+		EndDo
+		*/
+
+		//Bloco Z - Grupo de Informa‡äes Adicionais (/NFe/infNFe/infAdic)
+		//taf obsCont
+		nObsCont := 1
+		cPathObs := "/NFe/infNFe/infAdic/obsCont[" + StrZero(nObsCont,1) + "]"
+		While oDados:XPathHasNode( cPathObs )
+
+			//Inclui linha na grid do modelo
+			If nObsCont > 1
+				// Informa que a linha está válida para que seja incluída uma nova linha
+				oModel:GetModel( "MODEL_C21" ):LVALID := .T.
+
+				// Inclui uma linha a cada volta do laço
+				oModel:GetModel( "MODEL_C21" ):AddLine()
+			EndIf
+
+			//Pesquisa o codigo da informacao
+			cCodInf := FTafGetVal( cPathObs + "/xCampo" , "C", .F., @aIncons, .F. )
+			cCodInf := TAFGetId( cIndFrt, "C3Q", aIncons )
+			oModel:LoadValue( "MODEL_C21", "C21_CODINF", cCodInf )
+
+			nObsCont++
+			cPathObs := "/NFe/infNFe/infAdic/obsCont[" + StrZero(nObsCont,1) + "]"
+
+		EndDo
+
+		//taf procRef
+		nProcRef := 1
+		cPathPrc := "/NFe/infNFe/infAdic/procRef[" + StrZero(nProcRef,1) + "]"
+		While oDados:XPathHasNode( cPathPrc )
+
+			//Inclui linha na grid do modelo
+			If nProcRef > 1
+				// Informa que a linha está válida para que seja incluída uma nova linha
+				oModel:GetModel( "MODEL_C21" ):LVALID := .T.
+
+				// Inclui uma linha a cada volta do laço
+				oModel:GetModel( "MODEL_C21" ):AddLine()
+			EndIf
+
+			//Pesquisa o codigo da informacao
+			cCodProc := FTafGetVal( cPathPrc + "/nProc" , "C", .F., @aIncons, .F. )
+			cCodProc := TAFGetId( cCodProc, "C1G", aIncons )
+			oModel:LoadValue( "MODEL_C6W", "C6W_NUMERO", cCodProc )
+
+			nProcRef++
+			cPathPrc := "/NFe/infNFe/infAdic/obsCont[" + StrZero(nProcRef,1) + "]"
+
+		EndDo
+
+		//Bloco ZA - Informa‡äes de Com‚rcio Exterior (/NFe/infNFe/exporta)
+
+		//Bloco ZB - Informa‡äes de Compras (/NFe/infNFe/compra)
+		cPathCompra := "/NFe/infNFe/compra"
+		If oDados:XPathHasNode( cPathCompra )
+
+			oModel:LoadValue( "MODEL_C20", "C20_NOTEMP", FTafGetVal( cPathCompra + "/xNEmp"  , "C", .F., @aIncons, .F. ) )
+			oModel:LoadValue( "MODEL_C20", "C20_PEDIDO", FTafGetVal( cPathCompra + "/xPed"   , "C", .F., @aIncons, .F. ) )
+			oModel:LoadValue( "MODEL_C20", "C20_CONTRA", FTafGetVal( cPathCompra + "/xCont"  , "C", .F., @aIncons, .F. ) )
+
+		EndIf
+
+		//Bloco ZZ - Informa‡äes da Assinatura Digital (/NFe/infNFe/compra/Signature)
+
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³Efetiva a operacao desejada³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+
+		// Anderson Costa - 02/10/2014
+		// Grava a NF mesmo com inconsistências pois
+		// estas serão avaliadas após a validação (Job 3)
+
+		//lRet := ( Len(aIncons) == 0 )
+
+		//If lRet
+
+			lRet := FWFormCommit( oModel )
+
+			If !lRet
+
+				TAFModelIncons( aIncons, oModel:GetModel():GetErrormessage() )
+
+			EndIf
+		//EndIf
+
+		oModel:DeActivate()
+
+	EndIf //Fim Bloco B
+
+Else
+
+	Aadd( aIncons, "Não foi informada a Filial de referência do ERP para importação das informações no TAF." )
+
+EndIf
+
+lVldModel := .F.
+
+RestArea(aArea)
+
+Return {lRet, aIncons}
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFGetId
+Processa o XML das NF-e's e grava nas tabelas to TAF
+
+@return array, aRet[1]: (T/F) Indica se integrou os dados.
+               aRet[2]: (array) Inconsistencias encontradas.
+
+@author Daniel Magalhaes
+@since 22/03/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFGetId( cCodeValue, cAliasID, aIncons, nIndOrd, cCpoCod )
+Local cCodeId := ""
+
+Default cCodeValue := ""
+Default cAliasID   := ""
+Default nIndOrd    := 1
+Default cCpoCod    := cAliasID + "_ID"
+
+If !Empty(cCodeValue) .And. !Empty(cAliasID)
+
+	cCodeId := Posicione( cAliasID, nIndOrd, xFilial(cAliasID) + cCodeValue, cCpoCod )
+
+	If Empty(cCodeId)
+
+		Aadd( aIncons, "Nao foi possivel identificar o ID para o codigo informado: " + cCodeValue + ". Alias: " + cAliasID + "." )
+
+	EndIf
+
+Else
+
+	Aadd( aIncons, "O codigo ou o alias nao foram informados. Codigo: " + cCodeValue + ". Alias: " + cAliasID + "."  )
+
+EndIf
+
+Return cCodeId
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFSetFldr
+
+@return character, Pasta de trabalho para leitura dos arquivos XML
+
+@author Daniel Oliveira de Magalhaes
+@since 23/12/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function TAFSetFldr(cPath)
+
+Local lReturn := .T.
+
+cPath := ""
+cPath := cGetFile( "", , 0, "SERVIDOR\", .T., GETF_LOCALFLOPPY + GETF_LOCALHARD + GETF_NETWORKDRIVE + GETF_RETDIRECTORY )
+
+If Empty(cPath)
+	lReturn := MsgNoYes(	"Você não selecionou nenhuma pasta para importação dos arquivos XML." + CRLF +;
+					"Será utilizada a pasta configurada no parâmetro MV_DIMPTAF." + CRLF +;
+					"Deseja continuar?" )
+EndIf
+
+Return lReturn
+
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFReadFl
+Le o arquivo e retorna seu conteudo, tratando o tamanho maximo da string do Protheus
+
+@return array, [1] Tamanho do arquivo - [2] Status da leitura .T./.F. - [3] Conteudo do arquivo
+
+@author Daniel Magalhaes
+@since 19/12/2013
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Function TAFReadFl( cFilePath )
+Local nFileLen := 0
+Local lStRead  := .T.
+Local cContent := ""
+Local cBuffer  := ""
+Local nHdlFile := -1 //Handle para leitura do arquivo
+Local nPosFile := 0
+Local nByteLeft:= 0
+Local nBlock   := 512
+Local nMaxStr  := 1048575 //tamanho maximo string do protheus
+
+
+If ( nHdlFile := FOpen( cFilePath, FO_READ+FO_DENYWRITE ) ) >= 0
+
+	// Posiciona no fim do arquivo, retornando o tamanho do mesmo
+	nFileLen := FSeek(nHdlFile, 0, FS_END)
+
+	//Verifica o tamanho do arquivo
+	If nFileLen > nMaxStr
+
+		lStRead := .F.
+
+	Else
+
+		// Posiciona no inicio do arquivo
+		nPosFile  := FSeek(nHdlFile, 0)
+		nByteLeft := nFileLen
+
+		//Percorre o arquivo ate o final
+		While nByteLeft > 0
+
+			nPosFile := FRead( nHdlFile, @cBuffer, nBlock )
+			cContent += cBuffer
+
+			nByteLeft -= nBlock
+
+		EndDo
+
+
+	EndIf
+
+	// Fecha arquivo
+	FClose(nHdlFile)
+
+Else
+
+	lStRead := .F.
+
+EndIf
+
+Return { nFileLen, lStRead, cContent }
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFModelIncons
+Adiciona no array de inconsistencias os erros do Model
+
+@noreturn
+
+@author Daniel Magalhaes
+@since 06/04/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFModelIncons( aIncons, aModelError )
+Default aIncons     := {}
+Default aModelError := Array(5)
+
+Aadd( aIncons, "Id do formulario de origem:" + ' [' + AllToChar( aModelError[1]  ) + ']' )
+Aadd( aIncons, "Id do campo de origem:     " + ' [' + AllToChar( aModelError[2]  ) + ']' )
+Aadd( aIncons, "Id do formulario de erro:  " + ' [' + AllToChar( aModelError[3]  ) + ']' )
+Aadd( aIncons, "Id do campo de erro:       " + ' [' + AllToChar( aModelError[4]  ) + ']' )
+Aadd( aIncons, "Id do erro:                " + ' [' + AllToChar( aModelError[5]  ) + ']' )
+
+If Len(aModelError) >= 6
+
+	Aadd( aIncons, "Mensagem do erro:          " + ' [' + AllToChar( aModelError[6]  ) + ']' )
+
+EndIf
+
+If Len(aModelError) >= 7
+
+	Aadd( aIncons, "Mensagem da solucao:       " + ' [' + AllToChar( aModelError[7]  ) + ']' )
+
+EndIf
+
+If Len(aModelError) >= 8
+
+	Aadd( aIncons, "Valor atribuido:           " + ' [' + AllToChar( aModelError[8]  ) + ']' )
+
+EndIf
+
+If Len(aModelError) >= 9
+
+	Aadd( aIncons, "Valor anterior:            " + ' [' + AllToChar( aModelError[9]  ) + ']' )
+
+EndIf
+
+Return
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFTotTrib
+Adiciona no valores no array totalizador de tributos
+
+@noreturn
+
+@author Daniel Magalhaes
+@since 06/04/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFTotTrib( oModelC30, oModelC35, aTotTrib )
+
+//Auxiliares
+Local nAtTot   := 0
+Local aAux     := {}
+
+//Chave do Array
+Local cCodTri  := oModelC35:GetValue( "C35_CODTRI" )
+Local cCodCST  := oModelC35:GetValue( "C35_CST   " )
+Local cCodCFOP := oModelC30:GetValue( "C30_CFOP  " )
+Local cCodSer  := oModelC30:GetValue( "C30_CODSER" )
+Local nAliq    := oModelC35:GetValue( "C35_ALIQ  " )
+
+//Valores
+Local nC35_BASE   := oModelC35:GetValue( "C35_BASE  " )
+Local nC35_VALOR  := oModelC35:GetValue( "C35_VALOR " )
+Local nC35_BASEQT := oModelC35:GetValue( "C35_BASEQT" )
+Local nC35_VLRPAU := oModelC35:GetValue( "C35_VLRPAU" )
+Local nC35_BASENT := oModelC35:GetValue( "C35_BASENT" )
+Local nC35_VLNT   := oModelC35:GetValue( "C35_VLNT  " )
+Local nC35_VLISEN := oModelC35:GetValue( "C35_VLISEN" )
+Local nC35_VLOUTR := oModelC35:GetValue( "C35_VLOUTR" )
+
+//Posicao dos campos Chave
+Local nPosCodTri  := 1 //C2F_CODTRI
+Local nPosCodCST  := 2 //C2F_CST
+Local nPosCodCFOP := 3 //C2F_CFOP
+Local nPosCodSer  := 4 //C2F_CODSER
+Local nPosAliq    := 5 //C2F_ALIQ
+
+//Posicao dos campos de Valores
+Local nPosBASE   := 06 //C2F_BASE
+Local nPosVALOR  := 07 //C2F_VALOR
+Local nPosBASEQT := 08 //C2F_BASEQT
+Local nPosVLRPAU := 09 //C2F_VLRPAU
+Local nPosBASENT := 10 //C2F_BASENT
+Local nPosVLNT   := 11 //C2F_VLNT
+Local nPosVLISEN := 12 //C2F_VLISEN
+Local nPosVLOUTR := 13 //C2F_VLOUTR
+
+//Verificacao para nao gravar chave em branco
+Local lSemChave := Empty(cCodTri ) .and.;
+				   Empty(cCodCST ) .and.;
+				   Empty(cCodCFOP) .and.;
+				   Empty(cCodSer ) .and.;
+				   Empty(nAliq   )
+
+If !lSemChave
+
+	nAtTot := aScan( aTotTrib, { |arr| arr[nPosCodTri ] == cCodTri ;
+								 .and. arr[nPosCodCST ] == cCodCST ;
+								 .and. arr[nPosCodCFOP] == cCodCFOP;
+								 .and. arr[nPosCodSer ] == cCodSer ;
+								 .and. arr[nPosAliq   ] == nAliq   } )
+
+	If nAtTot == 0
+		aAdd( aAux, cCodTri  ) //C2F_CODTRI
+		aAdd( aAux, cCodCST  ) //C2F_CST
+		aAdd( aAux, cCodCFOP ) //C2F_CFOP
+		aAdd( aAux, cCodSer  ) //C2F_CODSER
+		aAdd( aAux, nAliq    ) //C2F_ALIQ
+
+		aAdd( aAux, nC35_BASE   ) //C2F_BASE
+		aAdd( aAux, nC35_VALOR  ) //C2F_VALOR
+		aAdd( aAux, nC35_BASEQT ) //C2F_BASEQT
+		aAdd( aAux, nC35_VLRPAU ) //C2F_VLRPAU
+		aAdd( aAux, nC35_BASENT ) //C2F_BASENT
+		aAdd( aAux, nC35_VLNT   ) //C2F_VLNT
+		aAdd( aAux, nC35_VLISEN ) //C2F_VLISEN
+		aAdd( aAux, nC35_VLOUTR ) //C2F_VLOUTR
+
+		//Adiciona o novo tributo ao array principal
+		aAdd( aTotTrib, aAux )
+
+	Else
+
+		//Recupero a posicao do tributo
+		aAux := aClone( aTotTrib[nAtTot] )
+
+		aAux[nPosBASE  ] += nC35_BASE
+		aAux[nPosVALOR ] += nC35_VALOR
+		aAux[nPosBASEQT] += nC35_BASEQT
+		aAux[nPosVLRPAU] += nC35_VLRPAU
+		aAux[nPosBASENT] += nC35_BASENT
+		aAux[nPosVLNT  ] += nC35_VLNT
+		aAux[nPosVLISEN] += nC35_VLISEN
+		aAux[nPosVLOUTR] += nC35_VLOUTR
+
+		//Atualizo o array principal dos totalizadores
+		aTotTrib[nAtTot] := aClone(aAux)
+
+	EndIf
+
+EndIf
+
+Return
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFGrvTrib
+Grava o modelo C2F com base no array totalizador de tributos
+
+@noreturn
+
+@author Daniel Magalhaes
+@since 06/04/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Static Function TAFGrvTrib( oModelC2F, aTotTrib )
+
+//Auxiliares
+Local nAtTot := 0
+
+//Posicao dos campos Chave
+Local nPosCodTri  := 1 //C2F_CODTRI
+Local nPosCodCST  := 2 //C2F_CST
+Local nPosCodCFOP := 3 //C2F_CFOP
+Local nPosCodSer  := 4 //C2F_CODSER
+Local nPosAliq    := 5 //C2F_ALIQ
+
+//Posicao dos campos de Valores
+Local nPosBASE   := 06 //C2F_BASE
+Local nPosVALOR  := 07 //C2F_VALOR
+Local nPosBASEQT := 08 //C2F_BASEQT
+Local nPosVLRPAU := 09 //C2F_VLRPAU
+Local nPosBASENT := 10 //C2F_BASENT
+Local nPosVLNT   := 11 //C2F_VLNT
+Local nPosVLISEN := 12 //C2F_VLISEN
+Local nPosVLOUTR := 13 //C2F_VLOUTR
+
+//Grava os totalizadores
+For nAtTot := 1 To Len(aTotTrib)
+
+	//Inclui linha na grid do modelo
+	If nAtTot > 1
+		// Informa que a linha está válida para que seja incluída uma nova linha
+		oModelC2F:LVALID := .T.
+
+		// Inclui uma linha a cada volta do laço
+		oModelC2F:AddLine()
+	EndIf
+
+	oModelC2F:LoadValue( "C2F_CODTRI", aTotTrib[nAtTot][nPosCodTri ] )
+	oModelC2F:LoadValue( "C2F_CST   ", aTotTrib[nAtTot][nPosCodCST ] )
+	oModelC2F:LoadValue( "C2F_CFOP  ", aTotTrib[nAtTot][nPosCodCFOP] )
+	oModelC2F:LoadValue( "C2F_CODSER", aTotTrib[nAtTot][nPosCodSer ] )
+	oModelC2F:LoadValue( "C2F_ALIQ  ", aTotTrib[nAtTot][nPosAliq   ] )
+	oModelC2F:LoadValue( "C2F_BASE  ", aTotTrib[nAtTot][nPosBASE   ] )
+	oModelC2F:LoadValue( "C2F_VALOR ", aTotTrib[nAtTot][nPosVALOR  ] )
+	oModelC2F:LoadValue( "C2F_BASEQT", aTotTrib[nAtTot][nPosBASEQT ] )
+	oModelC2F:LoadValue( "C2F_VLRPAU", aTotTrib[nAtTot][nPosVLRPAU ] )
+	oModelC2F:LoadValue( "C2F_BASENT", aTotTrib[nAtTot][nPosBASENT ] )
+	oModelC2F:LoadValue( "C2F_VLNT  ", aTotTrib[nAtTot][nPosVLNT   ] )
+	oModelC2F:LoadValue( "C2F_VLISEN", aTotTrib[nAtTot][nPosVLISEN ] )
+	oModelC2F:LoadValue( "C2F_VLOUTR", aTotTrib[nAtTot][nPosVLOUTR ] )
+
+Next nAtTot
+
+Return
+
+//---------------------------------------------------------------------------
+/*/{Protheus.doc} TAFIntDefine
+Funcao para ler os Defines necessarios para o Webservice TAFWSIMPORT
+
+@param cDefName, character, Nome da Define a retornar
+
+@return xRet, conteudo do define
+
+@author Daniel Magalhaes
+@since 06/04/2014
+@version 1.0
+/*/
+//---------------------------------------------------------------------------
+Function TAFIntDefine( cDefName )
+Local xRet := ""
+
+
+Do Case
+	Case cDefName == "cST1TAB"
+
+		xRet := cST1TAB
+
+	Case cDefName == "cST2TAB"
+
+		xRet := cST2TAB
+
+	Case cDefName == "aTafSocial"
+
+		xRet := aTafSocial
+
+EndCase
+
+Return xRet
+
+//----------------------------------------------------------------------
+/*/{Protheus.doc} TAFProc7
+Rotina de monitoramento do Status das NFes
+
+@author Evandro dos Santos Oliveira
+@since 23/04/2014
+@version 1.0
+
+@param lEnd	    	- Flag para Controle de Execução
+@param lJog    		- Define se a rotina está sendo executada por Job
+@param cIDThread 	- Numero da Thread que a função está sendo executada
+
+@return Nil
+/*/
+//------------------------------------------------------------------------
+Function TAFProc7(lEnd,lJob,cIDThread)
+
+	Local cAliasNF 	:= GetNextAlias()
+	Local cURL     	:= PadR(GetNewPar("MV_TAFSURL","http://"),250)
+	Local cIdEnt	:= TAFRIdEnt()
+	Local cAuxRes 	:= ""
+	Local cStat 	:= ""
+	Local cMsgRet 	:= ""
+	Local cId   	:= ""
+	Local cXml 	    := ""
+	Local cRecibo   := ""
+	Local nX  	    := 0
+	Local nTotReg   := 0
+	Local aIds		:= {}
+	Local aChvs		:= {}
+	Local nPosChv	:= 0
+    Local aLoteNfe  := {}
+    Local cStatCan  := "151,152,218,220,240,358,420,650,651,652,686,690"
+	Local cCodDen   := "110,301,205,302,303,304,305,306"
+	Local lRetSefz	:= .F.
+
+	BeginSql alias cAliasNF
+
+	SELECT  C20.C20_SERIE   	AS SERIE
+	       ,C20.C20_CHVNF		AS CHVNF
+		   ,C20.C20_NUMDOC		AS NOTA
+		   ,CU0.R_E_C_N_O_		AS CU0REC
+	FROM %table:CU0% CU0
+	INNER JOIN %table:C20% C20 ON CU0.CU0_CHVNF = C20.C20_CHVNF
+	AND C20.%NotDel%
+	AND C20.C20_FILIAL = %xFilial:C20%
+	WHERE CU0.CU0_CHVNF <> %exp:''%
+	AND CU0.%NotDel%
+	AND CU0.CU0_FILIAL = %xFilial:CU0%
+	AND CU0.CU0_STATUS = %exp:'2'%
+
+	EndSql
+
+	Count To nTotReg
+	If nTotReg > 0
+		(cAliasNF)->(dbGoTop())
+	   	IIf(!lJob,ProcRegua(nTotReg),xTAFMsgJob(AllTrim(Str(nTotReg)) + " documento(s) a consultar",,2))
+
+		While (cAliasNF)->(!Eof())
+			aAdd(aIds,Substr(AllTrim((cAliasNF)->SERIE),1,3)+StrZero(Val((cAliasNF)->NOTA),9))
+			/*+----------------------------------------------------------+
+			  | Guardo as Chaves das NFs para uso posterior, divido      |
+			  | em 2 Arrays para facilitar a leitura do código		     |
+			  +----------------------------------------------------------+*/
+			aAdd(aChvs,{Substr(AllTrim((cAliasNF)->SERIE),1,3)+StrZero(Val((cAliasNF)->NOTA),9);
+					  ,(cAliasNF)->CHVNF;
+					  ,(cAliasNF)->CU0REC})
+			(cAliasNF)->(dbSkip())
+		EndDo
+
+		If Len(aIds) > 0
+			aIds := aSort(aIds)
+
+			oWs:= WsNFeSBra():New()
+			oWs:cUserToken 	:= "TOTVS"
+			oWs:cID_ENT    	:= cIdEnt
+			oWS:_URL       	:= AllTrim(cURL)+"/NFeSBRA.apw"
+			oWS:CIDINICIAL  	:= aIds[1]
+			oWS:CIDFINAL    	:= aTail(aIds)
+			oWS:CMODELO     	:= "55"
+			oWS:MonitorFaixa()
+
+			For nX := 1 To Len(oWS:OWSMONITORFAIXARESULT:OWSMONITORNFE)
+				If !lJob
+					IncProc("Verificando Status da Nota " + oWS:OWSMONITORFAIXARESULT:OWSMONITORNFE[nX]:CID)
+				Else
+					xTAFMsgJob("Verificando Status da Nota " + oWS:OWSMONITORFAIXARESULT:OWSMONITORNFE[nX]:CID,,2)
+				EndIf
+
+				aLoteNfe := aTail(oWS:OWSMONITORFAIXARESULT:OWSMONITORNFE[nX]:OWSERRO:OWSLOTENFE)
+
+				cStat   	:= aLoteNfe:cCodRetNfe
+				cMsgRet 	:= aLoteNfe:cMsgRetNfe
+			    cId     	:= oWS:OWSMONITORFAIXARESULT:OWSMONITORNFE[nX]:CID
+			    cRecibo 	:= AllTrim(Str(aLoteNfe:nReciboSefaz))
+
+		    	//Metodo Retorna Notas
+		    	oWs2:= WsNFeSBra():New()
+				oWs2:cUserToken    		:= "TOTVS"
+				oWs2:cID_ENT       		:= cIdEnt
+				oWs2:_URL       			:= AllTrim(cURL)+"/NFeSBRA.apw"
+				oWs2:oWSNFEID          	:= NFESBRA_NFES2():New()
+				oWs2:oWSNFEID:oWSNotas 	:= NFESBRA_ARRAYOFNFESID2():New()
+				aAdd(oWS2:oWSNFEID:oWSNotas:oWSNFESID2,NFESBRA_NFESID2():New())
+				Atail(oWS2:oWSNFEID:oWSNotas:oWSNFESID2):cID := cId
+				oWs2:nDIASPARAEXCLUSAO 	:= 0
+				oWs2:_URL          	  	:= AllTrim(cURL)+"/NFeSBRA.apw"
+
+				If oWs2:RETORNANOTAS()
+				 	If Len(oWs2:oWsRetornaNotasResult:OWSNOTAS:oWSNFES3) > 0
+				   		cXml := oWs2:oWsRetornaNotasResult:OWSNOTAS:oWSNFES3[1]:oWSNFE:cXML
+			   		EndIf
+			   	EndIf
+			  	/*+------------------------------------------------------------------------+
+				  | Busco as Informações da Nota no array auxiliar através utilizando o ID |
+				  +------------------------------------------------------------------------+*/
+			   	nPosChv := aScan(aChvs,{|x|x[1] == aIds[nX]})
+			   	If nPosChv > 0
+			   		dbSelectArea("CU0")
+					dbGoTo(aChvs[nPosChv][3])
+				 	If AllTrim(CU0->CU0_CHVNF) == AllTrim(aChvs[nPosChv][2])
+				 	    dbSelectArea("CU0")
+					 	Begin Transaction
+					 	RecLock("CU0",.F.)
+					 	If cStat == "100" .And. (AllTrim(CU0->CU0_CODERR) <> cStat)
+							CU0->CU0_STATUS 	:= "4"
+							CU0->CU0_RECIBO 	:= cRecibo
+							lRetSefz			:= .T.
+						ElseIf cStat $ ("101,"+cStatCan)
+							CU0->CU0_STATUS 	:= "5"
+							lRetSefz			:= .T.
+						ElseIf !Empty(AllTrim(cStat))
+							CU0->CU0_STATUS 	:= "3"
+							CU0->CU0_RECIBO 	:= cRecibo
+							lRetSefz			:= .T.
+						Else
+							xTAFMsgJob("Wait ..." + cMsgRet,,2)
+							lRetSefz 			:= .F.
+						EndIf
+
+						If lRetSefz
+						 	CU0->CU0_DTOCOR 	:= dDatabase
+							CU0->CU0_PROTOC 	:= oWS:OWSMONITORFAIXARESULT:OWSMONITORNFE[nX]:CPROTOCOLO
+							CU0->CU0_DCODER 	:= cMsgRet
+							CU0->CU0_CODERR 	:= cStat
+							CU0->CU0_XML 		:= xIdentXML(cXml)
+							CU0->CU0_PROC   	:= "6"
+						EndIf
+						CU0->(MsUnlock())
+
+						dbSelectArea("C20")
+						dbSetOrder(4)
+						If MsSeek(xFilial("C20")+aChvs[nPosChv][2])
+							RecLock("C20",.F.)
+							If CU0->CU0_STATUS == "5"
+							  	C20->C20_DTCANC := dDataBase
+							   	C20->C20_CODSIT := '000003
+								C20->C20_PROTOC := oWS:OWSMONITORFAIXARESULT:OWSMONITORNFE[nX]:CPROTOCOLO
+						 	ElseIf cStat == "100"
+						 	 	C20->C20_CHVELE := SubStr(TAFIdNfe(cXml,"Id"),4)
+							EndIf
+						EndIf
+						End Transaction
+						xTAFMsgJob("Id " + aChvs[nPosChv][2] + " - " + cMsgRet,,2)
+					 	oWs2:oWsRetornaNotasResult:OWSNOTAS:oWSNFES3 := {}
+					EndIf
+			 	Else
+					xTAFMsgJob("Erro na gravação da ocorrência do registro " + aIds[nX])
+				EndIf
+			Next nX
+			lEnd := .T.
+		EndIf
+	Else
+		If lJob
+	   		xTAFMsgJob("Nao ha registros para consulta",,2)
+		EndIf
+	  	lEnd := .F.
+	EndIf
+
+Return Nil
+//-------------------------------------------------------------------
+/*{Protheus.doc} TAFLoadLay()
+@author Alexandre Inacio Lemes
+@since 09/04/2014
+@version 1.0
+*/
+//-------------------------------------------------------------------
+Function TAFLoadLay( cLayInteg )
+
+Local aOrdDel		:=	{}
+Local cLayOut		:=	""
+Local cLine		:=	""
+Local nPosZ4		:=	0
+Local lNewLayOut	:=	.F.
+Local aModel		:=	{}
+Local oModel		:=	Nil
+Local lFaz			:=	.T.
+Local lLayUnic	:=	.F.
+Local cFile		:=	TAFLayout()
+
+Default cLayInteg	:= ""
+
+aLayOut := {}
+aLayDel := {}
+
+If File( cFile )
+
+	FT_FUSE( cFile )
+	FT_FGotop()
+
+	// -------------------------------------------------
+	// Carregamento de layout Total
+	// -------------------------------------------------
+	While (!FT_FEof())
+
+		cLine := AllTrim(Upper(FT_FREADLN()))
+
+		// ----------------------------------------------------
+		// Verifica se quero fazer a carga de um Layout unico
+		// ----------------------------------------------------
+		If !Empty(cLayInteg) .AND. !lLayUnic
+			lFaz := .F.
+
+			If !lFaz .AND. ( "["+cLayInteg $ cLine )
+				lFaz := .T.
+				lLayUnic := .T.
+			EndIf
+
+		// ------------------------------------------------
+		// Verifica se é o fim da carga do Layout unico
+		ElseIf lLayUnic .AND. "###"$cLine
+			If Len(aOrdDel) > 0
+				aSort( aOrdDel ,,, { |x,y| PadR(x[1],6) > PadR(y[1],6) } )
+				aLayDel[Len(aLayDel)][Len(aLayDel[Len(aLayDel)])] := aOrdDel
+			EndIf
+			aOrdDel := {}
+			Exit
+		EndIf
+
+
+		If lFaz
+
+
+			If Substr(cLine,1,10) == "XZ1_LAYOUT"
+				aadd(aLayOut,{Substr(cLine,12,8),"","","","","","",""})
+				lNewLayOut:= .T.
+				cLayOut := Substr(cLine,12,8)
+
+				Conout( "Carregando o Layout de Integracao->" + cLayOut )
+				oModel  := FWLoadModel( cLayOut )
+				aModel  := oModel:GetDependency()
+
+	 		ElseIf Substr(cLine,1,8) == "XZ1_DESC"
+				aLayOut[Len(aLayOut)][Z1_DESC]  := Substr(cLine,10,50)
+			ElseIf Substr(cLine,1,9) == "XZ1_ADAPT"
+				aLayOut[Len(aLayOut)][Z1_ADAPT] := Substr(cLine,11,10)
+			ElseIf Substr(cLine,1,9) == "XZ1_TABLE"
+				aLayOut[Len(aLayOut)][Z1_TABLE] := Substr(cLine,11,3)
+			ElseIf Substr(cLine,1,10) == "XZ1_DESTAB"
+				aLayOut[Len(aLayOut)][Z1_DESTAB]:= Substr(cLine,12,40)
+			ElseIf Substr(cLine,1,9) == "XZ1_ORDER"
+				aLayOut[Len(aLayOut)][Z1_ORDER] := Substr(cLine,11,1)
+			ElseIf Substr(cLine,1,10) == "XZ1_MVCOPT"
+				aLayOut[Len(aLayOut)][Z1_MVCOPT]:= Substr(cLine,12,1)
+			ElseIf Substr(cLine,1,10) == "XZ1_MVCMET"
+				aLayOut[Len(aLayOut)][Z1_MVCMET]:= Substr(cLine,12,1)
+			EndIf
+
+			If Substr(cLine,1,10) == "XZ2_CHANEL"
+
+				lT001 := .F.
+				lRegFilho := .F.
+				If Len( aLayOut[ Len(aLayout) ] ) == 8
+					aadd(aLayOut[Len(aLayOut)],{ {"","","","","",""} } )
+
+					//Tratamento para que quando se tratar do registro T001 seja criada a estrutura corretamente.
+					If Len(aLayout) == 6
+						lT001 := .T.
+					EndIf
+				Else
+					lRegFilho := .T.
+				EndIf
+
+				If 	lT001 .Or. lRegFilho
+
+					aadd(aLayOut[Len(aLayOut)][Z1_CHANELS], {"","","","","","",""} )
+
+					If lNewLayOut
+						aadd(aLayDel , {Substr(cLine,12,20) , {Substr(cLine,12,20) , "" } } )
+	 					aadd(aOrdDel , {Substr(cLine,12,20) , "" } )
+						lNewLayOut := .F.
+					Else
+						aadd(aOrdDel , { Substr(cLine,12,20) , ""} )
+					EndIf
+
+				EndIf
+
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut)][Z1_CHANELS])][Z2_CHANEL]:= Substr(cLine,12,20)
+
+			ElseIf Substr(cLine,1,9) == "XZ2_SUPER"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut)][Z1_CHANELS])][Z2_SUPER] := Substr(cLine,11,20)
+			ElseIf Substr(cLine,1,10) == "XZ3_CHANEL"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut)][Z1_CHANELS])][Z3_RELAC] := Substr(cLine,12,20)
+			ElseIf Substr(cLine,1,8) == "XZ3_DESC"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut)][Z1_CHANELS])][Z3_DESC]  := Substr(cLine,10,50)
+			ElseIf Substr(cLine,1,9) == "XZ3_IDOUT"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut)][Z1_CHANELS])][Z3_IDOUT] := Substr(cLine,11,15)
+
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut)][Z1_CHANELS])][Z3_RELAC] := GetRelac( aModel , Substr(cLine,11,15) , .F. )
+
+				If Len(aLayOut[Len(aLayOut)][Z1_CHANELS]) > 1
+					aOrdDel[Len(aOrdDel),2] := Substr(cLine,17,3)
+				EndIf
+			ElseIf Substr(cLine,1,10) == "XZ3_OCCURS"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut)][Z1_CHANELS])][Z3_OCCURS]:= Substr(cLine,12,1)
+			ElseIf Substr( cLine, 1, 9 ) == "XZ3_ORDER"
+				aLayOut[Len( aLayOut )][Z1_CHANELS][Len( aLayOut[Len( aLayOut )][Z1_CHANELS] )][Z3_ORDER] := SubStr( cLine, 11, 1 )
+			EndIf
+
+			If Substr(cLine,1,7) == "XZ4_SEQ"
+				If Len( aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])]) == 7
+					aadd( aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])] ,{ {"","","","","",""} } )
+				Else
+					aadd( aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])][Z3_FIELDS], {"","","","","",""} )
+				EndIf
+
+				nPosZ4 := Len(aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayout)][Z1_CHANELS])][Z3_FIELDS])
+
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])][Z3_FIELDS][nPosZ4][Z4_SEQ]:= Substr(cLine,9,3)
+			ElseIf Substr(cLine,1,9) == "XZ4_FIELD"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])][Z3_FIELDS][nPosZ4][Z4_FIELD]:= Substr(cLine,11,10)
+			ElseIf Substr(cLine,1,8)  == "XZ4_DESC"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])][Z3_FIELDS][nPosZ4][Z4_DESC]:= Substr(cLine,10,50)
+			ElseIf Substr(cLine,1,10) == "XZ4_TYPFLD"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])][Z3_FIELDS][nPosZ4][Z4_TYPFLD]:= Substr(cLine,12,1)
+			ElseIf Substr(cLine,1,10) == "XZ4_SOURCE"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])][Z3_FIELDS][nPosZ4][Z4_SOURCE]:= Substr(cLine,12,40)
+			ElseIf Substr(cLine,1,8)  == "XZ4_EXEC"
+				aLayOut[Len(aLayOut)][Z1_CHANELS][Len(aLayOut[Len(aLayOut),Z1_CHANELS])][Z3_FIELDS][nPosZ4][Z4_EXEC]:= Substr(cLine,10,250)
+			EndIf
+
+		EndIf
+
+		FT_FSKIP()
+
+		cLine := AllTrim(FT_FREADLN())
+		If Len(aOrdDel) > 0
+			If ( Substr(cLine,1,10) == "XZ1_LAYOUT" .And. !Empty(cLayOut) .And.  cLayOut <> Substr(cLine,12,8) ) .Or. FT_FEof()
+				aSort( aOrdDel ,,, { |x,y| PadR(x[1],6) > PadR(y[1],6) } )
+				aLayDel[Len(aLayDel)][Len(aLayDel[Len(aLayDel)])] := aOrdDel
+				aOrdDel := {}
+	        EndIf
+	    EndIf
+
+	EndDo
+
+	FT_FUse()
+
+	If FErase( cFile ) < 0
+		Aviso( "Atenção", "Falha para apagar o arquivo: " + cFile + "." + Chr( 13 ) + Chr( 10 ) + "Código do erro: " + AllTrim( Str( FError() ) ) + Chr( 13 ) + Chr( 10 ) + "Mais informações: http://tdn.totvs.com/display/tec/FError", { "Fechar" }, 3 )
+	EndIf
+
+EndIf
+
+Return( aLayout )
+//-------------------------------------------------------------------
+/*{Protheus.doc} GetRelac()
+Funcao recursiva de apoio a funcao TAFLoadLay buscar o relacionamento
+do canal atraves do MODELO passado pela TAFLoadLay()
+
+@param aModel, cModelo, lEnd
+@return aRetorno = Relacionamento do Canal
+
+@author Alexandre Inacio Lemes
+@since 07/05/2014
+@version 1.0
+*/
+//-------------------------------------------------------------------
+Static Function GetRelac( aModel , cModelo , lEnd )
+
+Local aRetorno := {}
+Local n1       := 0
+
+For n1 := 1 to Len(aModel)
+   If aModel[n1][2] == cModelo
+      aRetorno := aModel[n1][3]:GetRelation()[1]
+	  lEnd := .T.
+      Exit
+   Else
+	  If Len(aModel[n1][4])	> 0
+       	aRetorno := GetRelac( aModel[n1][4] , cModelo , @lEnd )
+		If lEnd
+			Exit
+		EndIf
+      EndIf
+   EndIf
+Next n1
+
+Return( aRetorno )
+
+//-------------------------------------------------------------------
+/*{Protheus.doc} FTAFFlag
+
+Rotina com o objetivo de processar a alteracao de status de registros
+nas tabelas compartilhadas TAFST1 e TAFST2.
+
+@Param cAlias  - Alias a ser executado a troca de status (TAFST1 ou  TAFST2)
+       aRecno  - Registros que devem ser processados a troca de status
+       cStatus - Informacao a ser gravada no campo de status
+
+@Return lOk - Informa se o processo foi executado com sucesso
+
+@Author Felipe C. Seolin
+@Since 23/05/2014
+@Version 1.0
+*/
+//-------------------------------------------------------------------
+Function FTAFFlag( cAlias, aRecno, cStatus )
+
+Local cSql			:=	""
+Local cRecno		:=	""
+Local nI			:=	0
+Local nLength		:=	0
+Local aSql			:=	{}
+Local lOk			:=	.F.
+
+ConOut( "Iniciou FTafFlag( : " + Time() )
+
+If !Empty( aRecno )
+
+	//Felipe Seolin - 26/03/2015
+	//Para alguns bancos existe tamanho máximo para a instrução update.
+	//Limito em 500 caracteres o comando sql, evitando problemas com o banco de dados.
+	For nI := 1 to Len( aRecno )
+
+		cRecno += AllTrim( Str( aRecno[nI] ) ) + ", "
+		nLength += Len( cRecno )
+
+		If nLength > 500
+			cRecno := SubStr( cRecno, 1, Len( cRecno ) - 2 )
+			aAdd( aSql, cRecno )
+			cRecno := ""
+			nLength := 0
+		EndIf
+	Next nI
+
+	If nLength > 0
+		cRecno := SubStr( cRecno, 1, Len( cRecno ) - 2 )
+		aAdd( aSql, cRecno )
+		cRecno := ""
+		nLength := 0
+	EndIf
+
+EndIf
+
+For nI := 1 to Len( aSql )
+
+	cSql := "UPDATE " + cAlias + " "
+	cSql += "SET TAFSTATUS = '" + cStatus + "' "
+	cSql += " WHERE R_E_C_N_O_ IN ( " + aSql[nI] + " ) "
+
+	lOk := TcSQLExec( cSql ) >= 0 //Executa o update.
+
+	//Se update com sucesso, realizo commit.
+	If lOk
+		TCSQLExec( "COMMIT" )
+	Else
+		ConOut( "" )
+		ConOut( "Query -> " + StrZero( Len( cSql ), 12 ) )
+		ConOut( "" )
+		ConOut( "            NOT OK " + TCSQLError() )
+	EndIf
+Next nI
+
+ConOut( "Terminou FTafFlag( : " + Time() )
+
+Return( lOk )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFVerEstru
+
+Funcao
+
+Funcao que verifica estrutura dos registros da TAFST2 antes de selecionar
+os registros elegiveis a integracao. Esta funcionalidade atua apenas nos registros
+do Layout TOTVS - TXT = TAFCODMSG = 1
+
+@param
+aLayout - Layout TOTVS carregado
+
+@author Demetrio Fontes De Los Rios
+
+@since 30/07/2014
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFVerEstru( lEnd, cST2Alias, aLayout, lJob, cXERPAlias )
+
+Local _cKey		:=	""
+Local cTafKeySeq	:=	""
+Local cChanel		:=	""
+Local cFathMsg	:=	""
+Local nContCh		:=	0
+Local nI			:=	0
+Local nContRegs	:=	0
+Local nProcQtd	:=	0
+Local nChanel		:=	0
+Local nFather		:=	0
+Local nPosFields	:=	0
+Local nQtdCmpos	:=	0
+Local nMaxRef		:=	0
+Local nLenDados	:=	0
+Local aRecErro	:=	{}
+Local aRecnoSt2	:=	{}
+Local aDadosST2	:=	{}
+
+If lJob
+	xTAFMsgJob( "Selecionando registros para validação..." )
+Else
+	nContRegs := ( cST2Alias )->( RecCount() )
+	ProcRegua( nContRegs )
+EndIf
+
+ConOut( "INICIOU TAFVerEstru " + Time() )
+
+_cKey := ( cST2Alias )->( TAFFIL + TAFSTATUS + TAFCODMSG )
+
+While ( cST2Alias )->( !Eof() ) .and. _cKey == ( cST2Alias )->( TAFFIL + TAFSTATUS + TAFCODMSG )
+
+	aDadosST2 := {}
+	aRecnoSt2 := {}
+	cTafKeySeq := ( cST2Alias )->TAFKEY
+
+	//------------------------------------------------
+	//Verifica se a mensagem não esta em branco
+	If Empty( AllTrim( ( cST2Alias )->TAFMSG ) )
+
+		aAdd( aRecErro, ( cST2Alias )->( Recno() ) )
+		TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000001" )
+
+	Else
+
+		//Funcao para alimentar o array aDadosST2 com as informacoes da Shared Table tratando
+		//tambem os casos onde a informacao esta quebrada em mais de uma linha
+		xTAFVldSeq( .T., cST2Alias, cTafKeySeq, @aDadosST2,,, @aRecnoSt2, cXERPAlias )
+
+		//--------------------------------
+		//Varre o registro
+		For nContCh := 1 to Len( aDadosST2 )
+
+			//--------------------------------------------------------------
+			//Verifica se eh o pai para definir posicionamento do mesmo
+			cFathMsg := Iif ( AllTrim( aDadosST2[1,1] ) == "T999", AllTrim( aDadosST2[1,2] ), AllTrim( aDadosST2[1,1] ) )
+			If nContCh == 1
+				nFather := aScan( aLayOut , { |x| AllTrim( SubStr( x[Z1_DESC], 1, At( "-", x[Z1_DESC] ) - 1 ) ) == cFathMsg } )
+			EndIf
+
+			//Se pai for valido
+			If nFather > 0 .and. ( AllTrim( aDadosST2[1,1]) == AllTrim( ( cST2Alias )->TAFTPREG ) .or. AllTrim( ( cST2Alias )->TAFTPREG ) == "T999" )
+
+				cChanel := Iif( AllTrim( aDadosST2[nContCh,1] ) == "T999", AllTrim( aDadosST2[nContCh,2] ), AllTrim( aDadosST2[nContCh,1] ) )
+				nChanel := aScan( aLayOut[nFather,Z1_CHANELS], { |x| AllTrim( x[Z2_CHANEL] ) == cChanel } )
+
+				//Se existir dois registros pais dentro do mesmo MEMO na TAFST2
+				If AllTrim( aDadosST2[nContCh,1] ) == AllTrim( aDadosST2[1,1] ) .and. nContCh > 1
+					If Len( aRecnoSt2 ) > 0
+						For nI := 1 to Len( aRecnoSt2 )
+							aAdd( aRecErro, aRecnoSt2[nI] )
+							TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000001" )
+						Next nI
+					EndIf
+					Exit
+				EndIf
+
+				//--------------------------------
+				//Verifica se Channel esta dentro da estrutura
+				If nChanel > 0
+
+					nPosFields := Len( aLayOut[nFather,Z1_CHANELS,nChanel] )
+					nQtdCmpos := Len( aLayOut[nFather,Z1_CHANELS,nChanel,nPosFields] )
+					nMaxRef := 0
+
+					//Essa validacao eh necessaria pois nao eh a quantidade de campos do Layout.def que define
+					//quantos campos devem ser enviados para o registro mas sim a maior referencia indicada no
+					//layout.def, o laco abaixo busca essa referencia.
+					For nI := 1 to Len( aLayOut[nFather,Z1_CHANELS,nChanel,nPosFields] )
+						If Val( aLayOut[nFather,Z1_CHANELS,nChanel,nPosFields,nI,5] ) > nMaxRef
+							nMaxRef := Val( aLayOut[nFather,Z1_CHANELS,nChanel,nPosFields,nI,5] )
+						EndIf
+					Next nI
+
+					nLenDados := Len( aDadosST2[nContCh] )
+
+					Iif( aDadosST2[nContCh,1] == "T999", nQtdCmpos ++, ) //+ 1 se for regitro exclusão
+
+					// --------------------------------
+					// Valida quantidade de campos - Retirado a trava para aceitar integração
+					/*If nLenDados < nMaxRef
+						If Len( aRecnoSt2 ) > 0
+							For nI := 1 to Len( aRecnoSt2 )
+								aAdd( aRecErro, aRecnoSt2[nI] )
+								TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000001" )
+							Next nI
+						EndIf
+						Exit
+					EndIf*/
+
+				Else //Registro invalido
+					If Len( aRecnoSt2 ) > 0
+						For nI := 1 to Len( aRecnoSt2 )
+							aAdd( aRecErro, aRecnoSt2[nI] )
+							TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000001" )
+						Next nI
+					EndIf
+					Exit
+				EndIf
+
+			Else //Registro invalido
+				If Len( aRecnoSt2 ) > 0
+					For nI := 1 to Len( aRecnoSt2 )
+						aAdd( aRecErro, aRecnoSt2[nI] )
+						TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000001" )
+					Next nI
+				EndIf
+				Exit
+			EndIf
+
+		Next nContCh
+
+	EndIf
+
+	//Cancelamento do Registro
+	If !lJob .and. lEnd
+		Exit
+	EndIf
+
+	//Demetrio - 17/08/2014
+	//Variavel para tratamento, evitando INCPROC para todo registro, apenas de 5 em 5. Melhor performance/custo INCPROC.
+	nProcQtd += 1
+
+	//Tratamento para funcionalidade via Job/Schedule
+	If !lJob .and. nProcQtd > 2
+		IncProc( "Processando registro: " + AllTrim( ( cST2Alias )->TAFKEY ) )
+		nProcQtd := 0
+	EndIf
+
+	( cST2Alias )->( DBSkip() )
+EndDo
+
+//------------------------------------------------------
+//Realizar o Flag nos registros inconsistentes
+If Len( aRecErro ) > 0
+	FTAFFlag( cST2TAB, aRecErro, "9" )
+EndIf
+
+ConOut( "TERMINOU TAFVerEstru " + Time() )
+
+Return()
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} xTAFVldSeq
+Esta funcao tem como objetivo fazer uma pre validacao das informacoes a serem
+integradas para o TAF pelo motor de integracao, eh utilizada tanto no momento
+da validacao da estrutura quando no momento da integracao das informacoes.
+
+@param
+cST2Alias  - Work Area da tabela TAFST2
+cTafKeySeq - Chave do registro da TAFST2 que esta sendo processado
+aDadosST2  - Array com as informacoes que devem ser processadas no retorno dessa funcao
+aRecInt    - Array com os recnos dos registros que serao processados e integrados para o TAF
+aRecErr    - Array com os recnos dos registros que possuem uma filial nao existete no cadastro de
+			  complemento de empresa
+aRecnoSt2 -
+
+@Author Rodrigo Aguilar
+
+@since 16/08/2014
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function xTAFVldSeq( lVldEstrut, cST2Alias, cTafKeySeq, aDadosST2, aRecInt, aRecErr, aRecnoSt2, cXERPAlias )
+
+Local cRegistro := ""
+Local cChannel  := ""
+Local cSlice	  := ""
+Local cQuery    := ""
+Local cLine	  := ""
+
+Local cSeqReg := "000"
+
+Local lInteg    := .T.
+
+Local aFindFil  := {}
+Local aKeyDupl := {}
+
+Local cAliasTrb := ""//GetNextAlias()
+
+Local lQuery    := .F.
+
+Local nTagEnd	  := 0
+Local nQtdRegs  := 0
+
+Default aRecInt    := {}
+Default aRecErr    := {}
+Default aRecnoSt2  := {}
+
+//Busco a informacao do channel que sera processado
+cChannel := AllTrim( (cST2Alias)->TAFTPREG )
+
+//Gravo informacao da linha que sera processada
+cLine    := Upper((cST2Alias)->TAFMSG)
+
+//Verifico se existem quebras dentro do MEMO que sera processado
+//Tratamento específico para T123, pois possue campo MEMO que pode ser
+//alimentado com conteúdo que excede o limite permitido para o banco de dados
+If AT( CHR(10) , cLine ) > 0 .or. AllTrim( ( cST2Alias )->TAFTPREG ) == "T123"
+
+	/*Rodrigo Aguilar - lQuery apenas para um teste de performance, retirar esse trecho na compatibilizacao
+	If lQuery
+		cQuery := " SELECT  COUNT(*) SEQ FROM " + cST2TAB + " TAFST2 "
+		cQuery += " WHERE TAFST2.TAFKEY = '" + cTafKeySeq + "' AND TAFST2.D_E_L_E_T_ = '' "
+
+		cQuery := ChangeQuery( cQuery )
+		DbUseArea( .T., 'TOPCONN', TcGenQry(,,cQuery), cAliasTrb, .T., .F. )
+
+		nQtdRegs := (cAliasTrb)->SEQ
+
+		(cAliasTrb)->( DbCloseArea() )
+	Else*/
+		(cST2Alias)->( DbSkip() )
+
+		//Caso se trate da mesma chave significa que o registro foi quebrado em
+		//varias linhas na TAFST2
+		If 	cTafKeySeq == (cST2Alias)->TAFKEY
+
+			cAliasTrb	:=	GetNextAlias()
+
+			//Conout( "EXECUTEI A QUERY DO SEQ > 1" )
+
+			cQuery := " SELECT  COUNT(*) SEQ FROM " + cST2TAB + " TAFST2 "
+			cQuery += " WHERE TAFST2.TAFKEY = '" + cTafKeySeq + "' AND TAFST2.D_E_L_E_T_ = '' "
+
+			cQuery := ChangeQuery( cQuery )
+			DbUseArea( .T., 'TOPCONN', TcGenQry(,,cQuery), cAliasTrb, .T., .F. )
+
+			nQtdRegs := (cAliasTrb)->SEQ
+
+			(cAliasTrb)->( DbCloseArea() )
+		Else
+			nQtdRegs  := 1
+		EndIf
+		(cST2Alias)->( DbSkip(-1) )
+	//EndIf
+
+	cSeqReg := "000"
+
+	//Enquanto se tratar do mesmo registro, como no while da cAliasST2 utilizamos o indice 2 ( Key + Seq )
+	//garanto que as informacoes estarao na ordem correta no momento da integracao
+	While (cST2Alias)->( !Eof() ) .And. cTafKeySeq == (cST2Alias)->TAFKEY
+
+		//Tratamento para que quando exista mais de um TAFKEY com o mesmo TAFSEQ nao ocorra
+		//erro de chave duplicada
+		If Val(cSeqReg) == Val((cST2Alias)->TAFSEQ)
+			Exit
+		EndIf
+		lInteg := .T.
+
+		//Verifico se existe a filial de referencia na tabela de complemento de empresa, caso contrario
+		//aborto o processamento
+		If AllTrim( ( cST2Alias )->TAFTPREG ) <> "T001"
+			FTafGetFil( ( cST2Alias )->TAFFIL, @aFindFil )
+
+			//Caso retorne erro na validação do complemento de empresa o array estará vazio e assim
+			//setamos a variável lInteg como .F., porém prosseguimos com o processamento para que
+			//todos os registros referentes a esta mesma chave sejam setados com status '8'
+			If !Empty( aFindFil )
+				lInteg := .F.
+				TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "8", "000002" )
+			EndIf
+		EndIf
+
+		If lInteg
+			cLine := Upper((cST2Alias)->TAFMSG)
+
+			//Tratamento específico para T123, pois possue campo MEMO que pode ser
+			//alimentado com conteúdo que excede o limite permitido para o banco de dados
+			If AllTrim( ( cST2Alias )->TAFTPREG ) == "T123"
+
+				If SubStr( cLine, Len( cLine ) - 1, 2 ) == "| "
+					cLine := SubStr( cLine, 1, Rat( "|", cLine ) - 1 )
+				EndIf
+
+				cRegistro += cLine
+
+				aAdd( aRecInt, { ( cST2Alias )->( Recno() ), ( cST2Alias )->TAFKEY } )
+			Else
+
+				While .T.
+
+					nTagEnd := AT( CHR(10) , cLine ) - 2
+
+					If nTagEnd < 0
+						cLine += CHR(10)
+						nTagEnd := AT( CHR(10) , cLine ) - 2
+					EndIf
+
+					//Em alguns casos o nTagEnd esta retornando uma posicao antes do Pipe final ocasionando erro
+					//na integracao, incluido esse tratamento para que nesses casos o Pipe final seja incluido
+					If Right( Substr( cLine , 1 , nTagEnd ) , 1 ) <> "|"
+						cRegistro :=  Substr( cLine , 1 , nTagEnd ) + "|"
+					Else
+						cRegistro :=  Substr( cLine , 1 , nTagEnd )
+					EndIf
+
+					//Tratamento para que seja retirado o primeiro pipe da linha do registro, o mesmo não pode ser utilizado
+					//senao ocorre erro no Str2Arr().
+					If Substr(cRegistro,1,1) == "|"
+						cRegistro := Substr(cRegistro,2,nTagEnd+5)
+					EndIf
+
+					If !Empty(cRegistro)
+						aAdd( aDadosST2, Str2Arr( cRegistro , "|" ) )
+					EndIf
+
+					Aadd(aKeyDupl,{(cST2Alias)->TAFKEY, (cST2Alias)->TAFSEQ } )
+
+					cSlice := SubStr( cLine, nTagEnd + 3, Len( cLine ) )
+
+					If Empty( cSlice )
+						Exit
+					EndIf
+
+					cChannel := SubStr( cSlice, 1, At( "|", cSlice ) - 1 )
+					cLine := SubStr( cSlice, 1, Len( cSlice ) )
+
+					If At( Chr( 10 ), cLine ) == 0
+						cLine := cLine
+
+						//Tratamento para que seja retirado o primeiro pipe da linha do registro, o mesmo
+						//não pode ser utilizado, senão ocorre erro no Str2Arr().
+						If Substr( cLine, 1, 1 ) == "|"
+							cLine := SubStr( cLine, 2, Len( cLine ) )
+						EndIf
+
+						If !Empty(cLine)
+							aAdd( aDadosST2, Str2Arr( cLine, "|" ) )
+						EndIf
+						aAdd( aKeyDupl, { ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFSEQ } )
+
+						Exit
+					EndIf
+
+				EndDo
+
+				//Conout( " $$$$$$$$$$$$$$$$$$   "  + cLine )
+				aAdd(aRecInt, { (cST2Alias)->(Recno()), (cST2Alias)->TAFKEY } )
+
+			EndIf
+
+		Else
+			aAdd(aRecErr,(cST2Alias)->(Recno()))
+		EndIf
+
+		Aadd( aRecnoSt2, (cST2Alias)->(Recno()))
+
+		cSeqReg := (cST2Alias)->TAFSEQ
+
+		//Tratamento para que quando exista quebra de informacao na TAFST2 o array aDadosST2 seja
+		//populado com todas as linhas e processado corretamente, o cST2Alias deve sempre estar posicionado
+		//no ultimo registro com a mesma chave.
+		If nQtdRegs <> 1
+			(cST2Alias)->( DbSkip() )
+		Else
+			Exit
+		EndIf
+		nQtdRegs--
+	EndDo
+	//Tratamento para posicionar corretamente, quando houver dois tickets, com mesmo TAFKEY e mais de uma sequência.
+	If (cTafKeySeq <> (cST2Alias)->TAFKEY)
+		(cST2Alias)->( DbSkip(-1) )
+	Endif
+
+	//Tratamento específico para T123, pois possue campo MEMO que pode ser
+	//alimentado com conteúdo que excede o limite permitido para o banco de dados
+	If AllTrim( ( cST2Alias )->TAFTPREG ) == "T123"
+
+		//Tratamento para que seja retirado o primeiro pipe da linha do registro, o mesmo
+		//não pode ser utilizado senão ocorre erro no Str2Arr()
+		If SubStr( cRegistro, 1, 1 ) == "|"
+			cRegistro := SubStr( cRegistro, 2 )
+		EndIf
+
+		//Tratamento para que o Pipe final seja incluido
+		If SubStr( cRegistro, Len( cRegistro ), 1 ) <> "|" .And. !Empty(cRegistro)
+			cRegistro := cRegistro + "|"
+		Else
+			cRegistro := cRegistro
+		EndIf
+
+		If !Empty(cRegistro)
+			aAdd( aDadosST2, Str2Arr( cRegistro, "|" ) )
+		EndIf
+
+	EndIf
+
+Else
+
+	//Verifico se existe a filial de referência na tabela de complemento de empresa, caso contrário
+	//aborto o processamento
+	If AllTrim( ( cST2Alias )->TAFKEY ) <> "T001"
+		FTafGetFil( ( cST2Alias )->TAFFIL, @aFindFil )
+
+		//Caso retorne erro na validação do complemento de empresa o array estará vazio e assim
+		//setamos a variável lInteg como .F., porém prosseguimos com o processamento para que
+		//todos os registros referentes a esta mesma chave sejam setados com status '8'
+		If !Empty( aFindFil )
+			lInteg := .F.
+			TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "8", "000002" )
+		EndIf
+	EndIf
+
+	If lInteg
+
+		cRegistro :=  cLine
+
+		//Tratamento para que seja retirado o primeiro pipe da linha do registro, o mesmo não pode ser utilizado
+		//senao ocorre erro no Str2Arr().
+		If Substr(cRegistro,1,1) == "|"
+			cRegistro := Substr(cRegistro,2,Len(cRegistro))
+		EndIf
+
+		If 	!Empty(cRegistro)
+			aAdd( aDadosST2, Str2Arr( cRegistro , "|" ) )
+		EndIf
+
+		aAdd(aRecInt, { (cST2Alias)->(Recno()), (cST2Alias)->TAFKEY } )
+	Else
+		aAdd(aRecErr,(cST2Alias)->(Recno()))
+	EndIf
+
+	Aadd( aRecnoSt2, (cST2Alias)->(Recno()))
+
+EndIf
+
+//If Len( aDadosST2 ) > 0 .And. !lVldEstrut
+	//xTafVlCont( aDadosST2, aDadosST2[1][1], @aKeyDupl, @aRecInt, @aRecnoSt2 )
+//EndIf
+
+Return ( Nil )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} xTafVlCont
+
+@param
+
+
+@Author Rodrigo Aguilar
+
+@since 20/08/2014
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function xTafVlCont( aDadosST2, cRegInt, aKeyDupl, aRecInt, aRecnoSt2 )
+
+Local cChvDupl := ""
+Local aItem    := Array(01)
+
+local nPosDup := 0
+Local nlI, nlY := 1
+Local aRegDuplc := {}
+
+For nlI := 1 To Len( aDadosST2 )
+
+ 	aItem[1]   := "|"
+	For nlY := 1 To Len( aDadosST2[nlI] )
+		aItem[1] += Alltrim(  aDadosST2[nlI][nlY] ) + "|"
+	Next
+
+	Conout( aItem[1] )
+
+	nPosDup := aScan( aRegDuplc, {|x| x[1] == aItem[1] } )
+
+	If nPosDup > 0
+
+		nPosDup := aRegDuplc[nPosDup][2]
+
+		cChvDupl :=  "Informação Duplicada, Registro " + Alltrim( cRegInt ) + ":" + Chr(13)+Chr(10)
+		cChvDupl +=  "TafKey: " + Alltrim( aKeyDupl[nPosDup][1] ) + Chr(13)+Chr(10)
+		cChvDupl +=  "TafSeq: " + Alltrim( aKeyDupl[nPosDup][2] ) + Chr(13)+Chr(10)
+		cChvDupl +=  "TafKey: " + Alltrim( aKeyDupl[nlI][1] ) + Chr(13)+Chr(10)
+		cChvDupl +=  "TafSeq: " + Alltrim( aKeyDupl[nlI][2] ) + Chr(13)+Chr(10)
+		cChvDupl +=  "Linha: " + aItem[1] + Chr(13)+Chr(10)
+		cChvDupl +=  Replicate( "-", 100 )+ Chr(13)+Chr(10)
+	Else
+		Aadd( aRegDuplc, { aItem[1], nlI } )
+	EndIf
+Next
+
+If !Empty( cChvDupl )
+	Aviso("Chaves Duplicadas",cChvDupl,{"Ok"},3)
+
+	For nlI := 1 To Len( aRecInt )
+		aAdd(aRecnoSt2, aRecInt[nlI][1] )
+	Next
+	aRecInt := {}
+EndIf
+
+Return ( Nil )
+//-------------------------------------------------------------------
+/*/{Protheus.doc} FExcRegInt
+Esta função tem como objetivo realizar a exclusão das informacoes no periodo que
+esta sendo integrado, alguns registro do bloco F do Sped Contribuiçoes necessitam da
+descrição complementar na chave e para naõ criar essa regra na integração sempre assumimos
+que a informacao que o cliente esta enviando eh a mais atual, desconsideando as anterioes
+
+@param
+cAliasReg  - Alias da tabela
+cFilChvUnq - Filial do registro para exclusao
+aDadosST2 - Periodo a ser pesquisado para exclusao
+
+@Author Rodrigo Aguilar
+
+@since 25/09/2014
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function FExcRegInt( cAliasReg, cFilChvUnq, aDadosST2 )
+
+If cAliasReg == "C85"
+	(cAliasReg)->( DbSetOrder( 2 ) ) //FILIAL + PERIODO
+	cPeriod := aDadosST2[2]
+Else
+	(cAliasReg)->( DbSetOrder( 1 ) ) //FILIAL + PERIODO
+	cPeriod := aDadosST2[2]
+EndIf
+
+If (cAliasReg)->( MsSeek( cFilChvUnq + cPeriod ) )
+	While (cAliasReg)->( !Eof() ) .And. DTos( (cAliasReg)->&(cAliasReg+"_PERIOD") ) == cPeriod
+		RecLock( cAliasReg, .F. )
+			(cAliasReg)->( DbDelete() )
+		(cAliasReg)->( MsUnlock() )
+
+		(cAliasReg)->( DbSkip() )
+	EndDo
+EndIf
+
+Return ( Nil )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFGetInd
+
+Esta funcao tem como objetivo criar o índice da tabela baseando-se no layout.def para distinguir
+os campos que compõe a chave e normalizar o indice de acordo com os dados passados na integração (aDadosST2)
+
+@param
+nFather	 	- Indexador do registro PAI
+nChanel	 	- Posição do canal no array aLayout
+aDadosST2		- Dados enviados na tabela TAFST2
+cFilRegInt  	- Filial do registro a ser integrado
+nChlST2    	- Indexador do Array aDadosST2
+aIncons		- Array dos registros com inconsitências
+cCpoAlias		- Alias da tabela Pai
+lNative
+nMtd3Order		- Índice utilizado no Método 3 de Integração
+
+@return cKey	- Chave Normalizada
+
+@Author Evandro dos Santos Oliveira
+@Since 06/11/2014
+@Version 1.0
+
+@Obs	24/02/2016 - Felipe C. Seolin - Aplicação de condições para utilização do Método 3 de Integração
+/*/
+//-------------------------------------------------------------------
+Function TAFGetInd( nFather, nChanel, aDadosST2, cFilRegInt, nChlST2, aIncons, cCpoAlias, lNative, nMtd3Order )
+
+	Local cFldsIndex	:=	""
+	Local cKey			:=	""
+	Local cAuxKey		:=	""
+	Local aSource		:=	{}
+	Local aFldsIndex	:=	{}
+	Local nFoundCpo	:=	0
+	Local nPosAux		:=	0
+	Local nSource		:=	0
+	Local nI			:=	0
+
+	Default nMtd3Order	:=	0
+
+	//Retira o Identificador de Exclusão para não atrapalhar a identificação dos registros
+	If (AllTrim(aDadosST2[1][1]) == "T999")
+		aDel(aDadosST2[1],1)
+		aSize(aDadosST2[1],Len(aDadosST2[1])-1)
+	EndIf
+
+	dbSelectArea(cCpoAlias)
+
+	// -----------------------------------------------------------------
+	// Verificação se foi chamado pelo Método 3 de Integração
+	//
+	// A verificação é feita a partir da variável nMtd3Order, pois ela
+	// deve estar com valor 0 nos demais métodos. Se tratando do Método
+	// 3, deve ser considerado Índice recebido na variável nMtd3Order e
+	// os campos _FILIAL e _ID não devem fazer parte da chave
+	// -----------------------------------------------------------------
+	If nMtd3Order == 0
+		DBSetOrder( Val( aLayOut[nFather][Z1_ORDER] ) )
+		cFldsIndex := ( cCpoAlias )->( IndexKey() )
+
+		cFldsIndex := StrTran( cFldsIndex, "DTOS(", "" )
+		cFldsIndex := StrTran( cFldsIndex, "STR(", "" )
+		cFldsIndex := StrTran( cFldsIndex, ")", "" )
+		aFldsIndex := Str2Arr( cFldsIndex, "+" )
+
+		cKey := IIf( cCpoAlias == "C1E", xFilial( "C1E" ), FTafGetFil( cFilRegInt, @aIncons , cCpoAlias ) )
+	Else
+		DBSetOrder( nMtd3Order )
+		cFldsIndex := ( cCpoAlias )->( IndexKey( nMtd3Order ) )
+
+		cFldsIndex := StrTran( cFldsIndex, "DTOS(", "" )
+		cFldsIndex := StrTran( cFldsIndex, "STR(", "" )
+		cFldsIndex := StrTran( cFldsIndex, ")", "" )
+
+		cFldsIndex := StrTran( cFldsIndex, cCpoAlias + "_FILIAL+", "" )
+		cFldsIndex := StrTran( cFldsIndex, cCpoAlias + "_ID+", "" )
+
+		aFldsIndex := Str2Arr( cFldsIndex, "+" )
+	EndIf
+
+	//tratar aIncons
+
+	For nI:= 1 To Len(aFldsIndex)
+
+		//Tratamento para retirar possiveis "virgulas" deixadas pela Função STR
+		aFldsIndex[nI] := IIf((nPosAux := AT(",",aFldsIndex[nI])) > 0,Substr(aFldsIndex[nI],1,nPosAux-1),aFldsIndex[nI])
+		nFoundCpo := aScan(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS],{|x| AllTrim(x[Z4_FIELD]) == AllTrim(aFldsIndex[nI])})
+
+		If nFoundCpo > 0
+
+			If AT(";" ,	aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_SOURCE]) > 0
+
+				If !Empty(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_EXEC])
+
+					aSource := Str2Arr( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_SOURCE] , ";" )
+
+					For nSource := 1 To Len(aSource)
+
+						If nSource == 1
+							xA := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 2
+							xB := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 3
+							xC := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 4
+							xD := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 5
+							xE := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 6
+							xF := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 7
+							xG := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 8
+							xH := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 9
+							xI := aDadosST2[nChlST2][Val(aSource[nSource])]
+						ElseIf nSource == 10
+							xJ := aDadosST2[nChlST2][Val(aSource[nSource])]
+						EndIf
+
+					Next nSource
+
+					//Tratamento para que quando o campo seja numerico e faca parte da chave seja alterado o valor de
+					//"," para "." para que o Seek nao falhe duplicando as informações.
+					If aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_TYPFLD] == "N"
+						cAuxKey := StrTran( &(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_EXEC]), ",", "." )
+					Else
+						cAuxKey := &(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_EXEC])
+					EndIf
+
+					cKey += PadR( cAuxKey, ;
+					TamSX3( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_FIELD] )[1] )
+
+				Else
+					//Tratamento para que quando o campo seja numerico e faca parte da chave seja alterado o valor de
+					//"," para "." para que o Seek nao falhe duplicando as informações.
+					If aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_TYPFLD] == "N"
+						cAuxKey := StrTran( aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_SOURCE]) ], ",", "." )
+					Else
+						cAuxKey := aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_SOURCE]) ]
+					EndIf
+					cKey += PadR( cAuxKey  , ;
+					TamSX3( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_FIELD] )[1] )
+				EndIf
+
+			Else
+
+				If !Empty(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_EXEC])
+					xA := aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_SOURCE]) ]
+
+					//Tratamento para que quando o campo seja numerico e faca parte da chave seja alterado o valor de
+					//"," para "." para que o Seek nao falhe duplicando as informações.
+					If aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_TYPFLD] == "N"
+						cAuxKey := StrTran( &(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_EXEC]), ",", "." )
+					Else
+						cAuxKey := &(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_EXEC])
+					EndIf
+
+					cKey += PadR( cAuxKey , ;
+					TamSX3( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_FIELD] )[1] )
+
+				Else
+					//Tratamento para que quando o campo seja numerico e faca parte da chave seja alterado o valor de
+					//"," para "." para que o Seek nao falhe duplicando as informações.
+					If aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_TYPFLD] == "N"
+						cAuxKey := StrTran( aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_SOURCE]) ], ",", "." )
+					Else
+						cAuxKey := aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_SOURCE]) ]
+					EndIf
+					cKey += PadR( cAuxKey  , ;
+					TamSX3( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFoundCpo][Z4_FIELD] )[1] )
+				EndIf
+
+			EndIf
+
+		EndIf
+
+	Next nI
+
+Return cKey
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFExpChv
+Cria arquivo CSV com os indices das tabelas (PAI) do MILE
+
+@Author Evandro dos Santos Oliveira
+
+@since 06/11/2014
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFExpChv()
+
+Local cLayOut    	:= ""
+Local cLine      	:= ""
+Local cFldsIndex 	:= ""
+Local cCpoAlias  	:= ""
+Local cString    	:= ""
+
+Local aLayFath   	:= {}
+Local aFldsIndex 	:= {}
+Local aNotExis   	:= {}
+Local nPosAux		:= 0
+Local nY			:= 0
+Local nX			:= 0
+aLayDel := {}
+
+If File(GetSrvProfString("Startpath","")+"LAYOUT.DEF")
+
+	FT_FUSE("LAYOUT.DEF")
+	FT_FGotop()
+
+	While (!FT_FEof())
+
+		cLine := AllTrim(Upper(FT_FREADLN()))
+
+		If Substr(cLine,1,10) == "XZ1_LAYOUT"
+			aAdd(aLayFath,{Substr(cLine,12,8),"","","","","","",""})
+			cLayOut := Substr(cLine,12,8)
+			ConOut( "***********" + 	cLayOut )
+
+ 		ElseIf Substr(cLine,1,8) == "XZ1_DESC"
+			aLayFath[Len(aLayFath)][Z1_DESC]  := Substr(cLine,10,50)
+		ElseIf Substr(cLine,1,9) == "XZ1_ADAPT"
+			aLayFath[Len(aLayFath)][Z1_ADAPT] := Substr(cLine,11,10)
+		ElseIf Substr(cLine,1,9) == "XZ1_TABLE"
+			aLayFath[Len(aLayFath)][Z1_TABLE] := Substr(cLine,11,3)
+		ElseIf Substr(cLine,1,10) == "XZ1_DESTAB"
+			aLayFath[Len(aLayFath)][Z1_DESTAB]:= Substr(cLine,12,40)
+		ElseIf Substr(cLine,1,9) == "XZ1_ORDER"
+			aLayFath[Len(aLayFath)][Z1_ORDER] := Substr(cLine,11,1)
+		ElseIf Substr(cLine,1,10) == "XZ1_MVCOPT"
+			aLayFath[Len(aLayFath)][Z1_MVCOPT]:= Substr(cLine,12,1)
+		ElseIf Substr(cLine,1,10) == "XZ1_MVCMET"
+			aLayFath[Len(aLayFath)][Z1_MVCMET]:= Substr(cLine,12,1)
+		EndIf
+
+		FT_FSKIP()
+	EndDo
+
+	FT_FUse()
+
+	For nX := 1 To Len(aLayFath)
+
+		cCpoAlias := ""
+
+		If AliasInDic(aLayFath[nX][Z1_TABLE])
+
+			dbSelectArea(aLayFath[nX][Z1_TABLE]) //Z1_TABLE = 04
+			dbSetOrder(Val(aLayFath[nX][Z1_ORDER]))
+			cFldsIndex := (aLayFath[nX][Z1_TABLE])->(IndexKey())
+
+			cFldsIndex := StrTran( cFldsIndex , "DTOS(" , "" )
+			cFldsIndex := StrTran( cFldsIndex , "STR("  , "" )
+			cFldsIndex := StrTran( cFldsIndex , ")"     , "" )
+			aFldsIndex := Str2Arr( cFldsIndex , "+" )
+
+			cString += "Layout: " + aLayFath[nX][Z1_DESC] + ";" + "Tabela: " + aLayFath[nX][Z1_TABLE] + CRLF
+
+			For nY := 1 To Len(aFldsIndex)
+				aFldsIndex[nY] := IIf((nPosAux := AT(",",aFldsIndex[nY])) > 0,Substr(aFldsIndex[nY],1,nPosAux-1),aFldsIndex[nY])
+				cString +=  "Campo: " + aFldsIndex[nY] + ";" + "Descrição: " + GetSx3Cache(aFldsIndex[nY],"X3_DESCRIC") + CRLF
+			Next nY
+
+			cString += CRLF + CRLF
+
+		Else
+			aAdd(aNotExis,"Layout: " + aLayFath[nX][Z1_DESC] + ";"+ "Tabela: " + aLayFath[nX][Z1_TABLE])
+		EndIf
+
+	Next nX
+
+EndIf
+
+cString += Replicate("*",40) + CRLF
+cString += "Tabelas/Layouts não encontrados" + CRLF + CRLF
+
+For nX := 1 To Len(aNotExis)
+	cString += aNotExis[nX]+ CRLF
+Next nX
+
+MemoWrite(GetSrvProfString("Startpath","") + "Layouts.csv", cString )
+
+Return .T.
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFProcLine
+Funcao para encapsular as funcionalidados do processamento de uma linha TXT a ser processada.
+
+Realiza as mesmas acoes dentro do proc2, processamento foi apenas isolado. Para que possamos chamar
+diretamente de dentro dos livros fiscais ou de motor de integracao arquivo texto.
+
+Basta passar a linha a ser processada para realizacao da integracao.
+
+
+Possui atualmente três métodos de integração, sendo eles:
+	1 - Alteração direta: Utilizado para os layouts que não possuem relacionamento de tabelas, ou seja,
+		não possuem hierarquia entre entidades como pai e filho; pai, filho e neto, etc.
+		Neste caso, quando uma informação estiver sendo reintegrada, os dados dos campos apenas serão
+		alterados.
+	2 - Excluir/Incluir: Utilizado para os layouts que possuem hierarquia entre entidades, com dois ou
+		mais níveis como pai e filho; pai, filho e neto, etc.
+		Neste caso, quando uma informação estiver sendo reintegrada, toda a hierarquia a partir do segundo
+		nível terá todos os seus registros excluídos da base de dados e incluídos novamente. O registro "pai" ( primeiro
+		nível ) terá os campos apenas alterados.
+	3 - Exclusão Parcial / Inclusão: Utilizado para os layouts que possuem hierarquia entre entidades, com dois ou
+		mais níveis como pai e filho; pai, filho e neto, etc.
+		Este método consiste em excluir apenas os registros que façam parte de uma chave específica para uma tabela
+		de segundo nível ( ou maior ), no caso de existência desta chave na base. O registro "pai" ( primeiro
+		nível ) terá os campos apenas alterados.
+
+@param lNative		= Define se a rotina foi chamada atraves de integração nativa ou não - Default .F. - Banco-a-banco
+@param cST2Alias	= Alias - para modelo banco a banco
+@param cFilRegInt	= Filial do registro a ser integrado
+@param aDadosST2	= Array com dados a processar
+@param aRecInt		= Array contendo os recnos integrados
+@param aRecErr		= Array contendo os recnos com erros
+@param aErrChav		= Array contendo registros onde a chave não foi encontrada na base de dados durante uma tentativa
+				  	  de exclusão ( T999 )
+@param aErrIntr		= Array contendo registros onde o layout enviado não foi encontrado no layout TOTVS durante uma tentativa
+				  	  de exclusão ( T999 )
+@param aIncons		= Array de inconsistencias
+@param cLayInteg	= Layout que está sendo integrado, utilizado somente na integração nativa.
+@param cXERPAlias	= Alias da tabela TAFXERP
+
+@obs Luccas ( 31/03/2016 ): Devido a mudança em relação ao compartilhamento das tabelas
+do TAF ( inicialmente todas eram exclusivas, mas o cliente pode optar por ter tabelas
+compartilhadas, por exemplo Plano de Contas, Centro de Custo, Itens, etc. ), as rotinas
+de geração das obrigações e integração tiveram que ser alteradas ( em algumas situações ) para a
+utilização da função xFilial ao invés da variável cFilSel.
+Em relação as integrações, essa alteração foi feita na função FTAFGetFil().
+
+@author Demetrio Fontes De Los Rios
+
+@since 20/10/2014
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFProcLine( lNative , cST2Alias , cFilRegInt , aDadosST2 , aRecInt , aRecErr , aErrChav , aErrIntr , aIncons , cLayInteg , cXERPAlias )
+
+Local nChlST2			:= 0 			// Variavel contador
+Local nChanel   		:= 0			// Numero do Canal
+Local nFoundCpo 		:= 0		 	// Verifica a existencia do campo
+Local nFather			:= 0			// Variavel para identificar a posicao do registro pai no aLayout
+Local nFldLayOut		:= 0			// Variavel de controle
+Local nI 				:= 0 			// Variavel de controle
+Local nX 				:= 0			// Variavel de controle
+Local nSource			:= 0			// Variavel de controle
+Local nDel 				:= 0 			// Variavel de controle
+Local nlz				:= 0			// Variavel de controle
+Local nLayDel   		:= 0			// Variavel de controle layout  a ser deletado
+Local nPosCpo   		:= 0			// Variavel de controle do campo a ser integrado
+
+Local lNewReg    		:= .F.			// Tratamento para registros especificos "|C4L|C85|C6M|"
+Local lRet 				:= .F. 		// Retorno - Variavel de retorno.
+
+Local cExec      		:= ""			// Tratamento para registros especificos "|C4L|C85|C6M|"
+Local cIDFather  		:= ""			// Id do registro Pai
+Local cVersao			:=	""			// Versão do Registro Pai
+Local cCpoAlias  		:= ""			// Alias da tabela a ser gravada
+Local cCpoName   		:= ""			// Campo a ser gravado
+Local cCpoType   		:= ""			// Tipo do dado
+Local cFldsIndex 		:= ""			// Indice da tabela a ser gravada
+Local cKey       		:= ""			// Chave do registro
+Local cConteudo  		:= ""			// Informacao/conteudo após execução da macro.
+Local cCHVorID   		:= ""			// Informações do campo Chave ou _ID
+Local cFilialDel 		:= ""			// Filial da exclusao dos registros
+Local cKeyDel    		:= ""			// Chave do registro à excluir
+Local cAliasDel  		:= ""			// Alias do registro de exclusao
+Local _cRegFil			:= ""			// Filial do registro a ser gravado - Retorno da TafFil()
+Local cAuxKey     		:= ""			// Variavel de auxilio
+Local cAutSeq    		:= "000"		// Variavel de controle de sequencial
+Local cSeqErro  	 	:= "0000"		// Variavel de contrle sequencial de codigos de erro
+
+Local aRelation			:= {} 			// Relação entre os registros
+Local aFldsIndex 		:= {}			// Array dos indices da tabela
+Local aCmpUnq			:= {}			// Array que guarda as chaves unicas das tabelas filhas, sob-demanda.
+
+Local cTabDel			:= ""
+Local cChavDel			:= ""
+Local cMsgExcl			:= ""
+Local cFather			:= ""
+Local cChanel			:= ""
+Local aAreaBkp			:= {}
+
+Local cAliasXERP		:=	""			// Alias do Registro Pai para gravação na tabela TAFXERP
+Local nRecnoXERP		:=	0			// Recno do Registro Pai para gravação na tabela TAFXERP
+Local aAreaXERP			:= {}
+Local cOper				:=	""
+Local lDel				:=	.F.
+Local lErroInt			:=	.F.
+
+//Variáveis para controle de erro na gravação no TafGrvDados
+Local cErroGrv			:=	""
+Local nSeqErrGrv		:=	0
+Local lErroGrv			:=	.F.
+
+//Variáveis para controle do Método 3 de Integração
+Local cAliasAnt			:=	""
+Local cChvAnt			:=	""
+Local nMtd3Order		:=	0
+
+Default aDadosST2 		:= {} 			// Array com dados a processar
+Default aRecInt			:= {} 			// Array contendo os recnos integrados
+Default aRecErr			:= {} 			// Array contendo os recnos com erros
+Default lNative			:= .F. 		// Define o modelo de integração - .T. - Nativo Protheus / .F. - Banco-a-banco
+Default cST2Alias		:= ""			// Alias da tabela compartilhada
+Default cFilRegInt		:= FWCodFil()	// Filial do registro a ser integrado
+Default cLayInteg		:= ""			// Layout que está sendo integrado, utilizado somente na integração nativa.
+
+Private cIndOpe  		:= ""   		//Utilizada no modelo TAFA062E/S
+
+//Quando se tratar da integração nativa apenas devo carregar o layout referente ao registro que será integrado
+If lNative
+	TAFLoadLay( cLayInteg )
+EndIf
+
+//------------------------------------------------------------------------
+//Varre todos os canais (Registros Pai e Filhos) obtidos acima no
+//array aDadosST2 e sincroniza com o LayOut TOTVS contido no
+//array aLayOut para a gravacao dos conteudos nas tabelas do TAF
+
+For nChlST2 := 1 To Len(aDadosST2)
+
+	If nChlST2 == 1 // Define a posicao do registro Pai
+		// Demetrio - Alterado para sempre considerar a primeira posição o Pai
+		cFather := IIf ( AllTrim( aDadosST2[1][1] ) == "T999",AllTrim( aDadosST2[1][2]),AllTrim( aDadosST2[1][1] ))
+		nFather := aScan( aLayOut , {|x| AllTrim( Substr( x[Z1_DESC] ,1 , AT( "-" , x[Z1_DESC] )-1 ) ) == cFather } )
+
+		If nFather > 0
+			cAliasXERP := aLayOut[nFather,Z1_TABLE]
+		Endif
+	EndIf
+	
+	//Devo prosseguir apenas se o layout do pai foi carregado corretamente
+	If nFather > 0
+		// Demetrio - Alterado para sempre considerar a primeira posição o Pai
+		cChanel := IIf ( AllTrim( aDadosST2[nChlST2][1] ) == "T999",AllTrim( aDadosST2[nChlST2][2]),AllTrim( aDadosST2[nChlST2][1] ))
+		nChanel := aScan( aLayOut[nFather][Z1_CHANELS] , {|x| AllTrim(x[Z2_CHANEL])== cChanel  } )
+	
+		If aDadosST2[nChlST2][1] == "T999"
+	
+			cTabDel  := aLayOut[nFather][Z1_TABLE]
+			cChavDel := TAFGetInd( nFather , nChanel , aDadosST2 , cFilRegInt , nChlST2 , @aIncons , cTabDel , lNative )
+			aAreaBkp := GetArea()
+			TAFDelRegs( ,,@cMsgExcl, nFather, cChavDel,, @aErrChav, @aErrIntr, lNative, cXERPAlias )
+			RestArea(aAreaBkp)
+			cOper := "1"
+	
+		Else
+	
+			If Len(aLayOut[nFather][Z1_CHANELS][nChanel]) == 8 // Somente se Houver Campos no layout
+	
+				cCpoAlias  := Substr(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][1][Z4_FIELD],1,3)
+	
+				//----------------------------------------------------------------------------------------------------------------------------
+				//Para os registros F130/F525/F150 do Sped Contribuições a chave exigida inclui campo de descricao ( Descricao Complementar)
+				//como temos limitação no tamanho do indice para criacao, nestes registros sera realizada a exclusao dos eventos do periodo
+				//e Re-Incluidos
+				lNewReg := .F.
+				If cCpoAlias $ ( "|C4L|C85|C6M|" )
+	
+					//Garanto que apenas na primeira ocorrencia de cada registro realizo a exclusao das informacoes
+					If  (  ( cCpoAlias == "C4L" .And. !( ( cCpoAlias + aDadosST2[nChlST2][2] ) $ cExec   ) ) .Or. ;
+							( cCpoAlias == "C85" .And. !( ( cCpoAlias + aDadosST2[nChlST2][2] ) $ cExec   ) ) .Or.;
+							( cCpoAlias == "C6M" .And. !( ( cCpoAlias + aDadosST2[nChlST2][2] ) $ cExec   ) ) )
+	
+						cExec += ( cCpoAlias + aDadosST2[nChlST2][2] )
+						cFilChvUnq := IIf( cCpoAlias == "C1E" , xFilial("C1E") , FTafGetFil( cFilRegInt , @aIncons , cCpoAlias ) )
+						FExcRegInt( cCpoAlias, cFilChvUnq, aDadosST2[nChlST2] )
+					EndIf
+	
+					lNewReg := .T. //Seto esta variavel para .T. garantindo que o registro sera incluido sem tratamento do Seek de chave unica
+				EndIf
+	
+				//Definicao do indice TAF correspondente ao Layout. E' necessario organizar o conteudo
+				//do array aDadosST2 conforme o indice utilizado no registro Pai para iniciar o processo
+				//de gravacao (dbSeeks para Inclusao, Alteracao e exclusao)
+				If nChlST2 == 1
+					cKey	:=	TAFGetInd( nFather , nChanel , aDadosST2 , cFilRegInt , nChlST2 , @aIncons , cCpoAlias )
+				EndIf
+	
+			EndIf
+	
+			// 1 - Na integração nativa não deve realizar o tratamento abaixo pois não utiliza-se o Ticket
+			// 2 - Quando a chave existir no TAF, mesmo que o TAFKEY já foi integrado previamente, deve-se
+			//     seguir o fluxo padrão de alteração, para não perder a referência do ID dos registros
+			If !lNative .and. nChlST2 == 1
+				If ( cXERPAlias )->( MsSeek( ( cST2Alias )->( TAFKEY ) ) )
+			 		If !( ( cCpoAlias )->( MsSeek( cKey ) ) )
+						lDel := TAFExcKey( cXERPAlias, AllTrim( ( cST2Alias )->( TAFTPREG ) ), aLayout )
+					EndIf
+				EndIf
+			EndIf
+	
+			// --------------------------------------------------------------
+			//³Inicio da rotina de gravacao do conteudo do array aDadosST2³
+			//³nas tabelas do TAF.      Inclusao / Alteracao              ³
+	
+			If aLayOut[nFather][Z1_MVCOPT] == "2"
+	
+				Begin Transaction
+					// --------------------------------------------------------------
+					//³Modo de Gravacao - Alteracao Direta.³
+					// --------------------------------------------------------------
+					If aLayOut[nFather][Z1_MVCMET] == "1" .And. nChlST2 == 1
+	
+						If (cCpoAlias)->(dbSeek(cKey))
+							cOper := "2" //Status 2 - Registro Alterado ( TAFXERP )
+							RecLock(cCpoAlias,.F.)
+							
+							//reset do status para casos de alteração e inclusão, só no caso de encontrar o registro acima
+							(aLayOut[nFather][Z1_TABLE])->&(aLayOut[nFather][Z1_TABLE]+'_STATUS') :=''
+						Else
+							cOper := "1" //Status 1 - Registro Incluído ( TAFXERP )
+							//o GetSX8Num fica fora do Reclock pois estava desposicionando a tabela a ser gravada
+							//cID := GetSX8Num( (cCpoAlias) , cCpoAlias+"_ID" )
+	
+							//					Geração do ID do registro. 					 //
+							//No caso de algumas tabelas ele deve gerar o ID no novo formato //
+	
+							cCHVorID := IIf( aLayOut[nFather][Z1_TABLE] == "C20" , "_CHVNF" , "_ID" )
+	
+							If cCpoAlias $ "T18|T30|T32|T39|T051"
+								cID := TAFGeraID( "TAF" )
+							Else
+								cID := GetSX8Num( (cCpoAlias) , cCpoAlias + cCHVorID )
+							EndIf
+	
+							RecLock(cCpoAlias,.T.)
+	
+							(cCpoAlias)->(ConfirmSX8())
+	
+							(cCpoAlias)->&(cCpoAlias+"_FILIAL"):= FTafGetFil( cFilRegInt , @aIncons , cCpoAlias )
+							(cCpoAlias)->&(cCpoAlias+"_ID")    := cID
+						EndIf
+	
+						aAreaXERP := GetArea()
+	
+					EndIf
+	
+					// --------------------------------------------------------------
+					//³Modo de Gravacao - Excluir / Incluir³
+					// --------------------------------------------------------------
+					If aLayOut[nFather][Z1_MVCMET] == "2"
+	
+						If nChlST2 == 1
+	
+							//dbSelectArea(cCpoAlias)
+							//dbSetOrder(Val(aLayOut[nFather][Z1_ORDER]))
+	
+							If !lNewReg .And. (cCpoAlias)->(dbSeek(cKey))
+								cOper := "2" //Status 2 - Registro Alterado ( TAFXERP )
+	
+								RecLock(cCpoAlias,.F.)
+								
+								//reset do status para casos de alteração e inclusão, só no caso de encontrar o registro acima
+								(aLayOut[nFather][Z1_TABLE])->&(aLayOut[nFather][Z1_TABLE]+'_STATUS') :=''
+	
+								cCHVorID := IIf( aLayOut[nFather][Z1_TABLE] == "C20" , "_CHVNF" , "_ID" )
+	
+								If cCpoAlias == "C1E"
+									nLayDel := 6
+									cVersao := C1E->C1E_VERSAO
+								Else
+									nLayDel := aScan( aLayDel , {|x| AllTrim(x[1]) == AllTrim( aLayOut[nFather][Z1_CHANELS][nChanel][Z2_CHANEL] )} )
+								EndIf
+	
+								// Tratamento Especifico para NF - C20, pois ela difere do padrão _ID
+								cIDFather := IIf( aLayOut[nFather][Z1_TABLE] == "C20" , (cCpoAlias)->C20_CHVNF , (cCpoAlias)->&(cCpoAlias+"_ID") )
+	
+								// ----------------------------------------------------------------
+								//³Exclui todos os registros das tabelas Filho para nova inclusao.³
+								// ----------------------------------------------------------------
+								TAFDelChild( nLayDel , cCpoAlias , cFilRegInt , cIDFather , cCHVorID , aIncons )
+	
+							Else
+	
+								cOper := "1" //Status 1 - Registro Incluído ( TAFXERP )
+	
+								//Quando se tratar do registro T001 devo sempre assumir a filial como compartilhada.
+								If cCpoAlias == "C1E"
+									_cRegFil := xFilial("C1E")
+								Else
+									_cRegFil := FTafGetFil( cFilRegInt , @aIncons , cCpoAlias )
+								EndIf
+	
+								//o GetSX8Num fica fora do Reclock pois estava desposicionando a tabela a ser gravada
+								cCHVorID := IIf( aLayOut[nFather][Z1_TABLE] == "C20" , "_CHVNF" , "_ID" )
+	
+								//					Geração do ID do registro. 					 //
+								//No caso de algumas tabelas ele deve gerar o ID no novo formato //
+								If cCpoAlias $ "T18|T30|T32|T39|T051"
+									cIDFather := TAFGeraID("TAF")
+								Else
+									cIDFather := GetSX8Num( (cCpoAlias) , cCpoAlias + cCHVorID )
+								EndIf
+	
+								If RecLock(cCpoAlias,.T.) // If DbSeek
+	
+									(cCpoAlias)->&(cCpoAlias+"_FILIAL"):= _cRegFil
+									(cCpoAlias)->&(cCpoAlias+cCHVorID) := cIDFather
+	
+									(cCpoAlias)->(ConfirmSX8())
+								EndIf
+	
+							EndIf
+	
+							aAreaXERP := GetArea()
+	
+						Else   // Se for filhos
+	
+							cCpoAlias := Substr(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][1][Z4_FIELD],1,3)
+	
+							// Chama DBCommit para garantir nada preso na tabela.
+							lErroInt := TAFCOMMIT(cCpoAlias)
+							RecLock(cCpoAlias,.T.)
+							(cCpoAlias)->&(cCpoAlias+"_FILIAL"):= Iif( nFather ==6, xFilial("C1E"), FTafGetFil( cFilRegInt , @aIncons , cCpoAlias ))
+							(cCpoAlias)->&(cCpoAlias+cCHVorID) := cIDFather
+
+							//Exceção utilizada na integração de registros SCP para preenchimento automático dos campos _VERSAO e _ATIVO
+							If Len( aLayOut[nFather,Z1_CHANELS] ) >= 4 .and. aLayOut[nFather,Z1_CHANELS,nChanel,Z2_CHANEL] $ "T001AA|T001AM"
+								( cCpoAlias )->&( cCpoAlias + "_VERSAO" ) := cVersao
+								( cCpoAlias )->&( cCpoAlias + "_ATIVO" ) := "1"
+							EndIf
+
+						EndIf
+	
+					EndIf
+	
+					// ----------------------------------------------------------
+					// Método 3 de Integração - Exclusão Parcial / Inclusão
+					//
+					// Este método consiste em excluir apenas os registros que
+					// façam parte de uma chave específica para uma tabela filha,
+					// no caso de existência desta chave na base.
+					// Apenas a lógica de integração para os filhos foi alterada
+					// ----------------------------------------------------------
+					If aLayOut[nFather][Z1_MVCMET] == "3"
+	
+						If nChlST2 == 1
+	
+							If !lNewReg .and. ( cCpoAlias )->( DBSeek( cKey ) )
+								cOper := "2" //Status 2 - Registro Alterado ( TAFXERP )
+	
+								RecLock( cCpoAlias, .F. )
+								
+								//reset do status para casos de alteração e inclusão, só no caso de encontrar o registro acima
+								(aLayOut[nFather][Z1_TABLE])->&(aLayOut[nFather][Z1_TABLE]+'_STATUS') :=''
+	
+								cCHVorID := IIf( aLayOut[nFather][Z1_TABLE] == "C20", "_CHVNF", "_ID" )
+	
+								If cCpoAlias == "C1E"
+									nLayDel := 6
+								Else
+									nLayDel := aScan( aLayDel, { |x| AllTrim( x[1] ) == AllTrim( aLayOut[nFather][Z1_CHANELS][nChanel][Z2_CHANEL] ) } )
+								EndIf
+	
+								//Tratamento específico para NF - C20, pois ela difere do padrão _ID
+								cIDFather := IIf( aLayOut[nFather][Z1_TABLE] == "C20", ( cCpoAlias )->C20_CHVNF, ( cCpoAlias )->&( cCpoAlias + "_ID" ) )
+							Else
+								cOper := "1" //Status 1 - Registro Incluído ( TAFXERP )
+	
+								//Quando se tratar do registro T001 devo sempre assumir a filial como compartilhada
+								If cCpoAlias == "C1E"
+									_cRegFil := xFilial( "C1E" )
+								Else
+									_cRegFil := FTafGetFil( cFilRegInt, @aIncons , cCpoAlias )
+								EndIf
+	
+								//O GetSX8Num fica fora do RecLock pois estava desposicionando a tabela a ser gravada
+								cCHVorID := IIf( aLayOut[nFather][Z1_TABLE] == "C20", "_CHVNF", "_ID" )
+	
+								//Geração do ID do registro
+								//No caso de algumas tabelas ele deve gerar o ID no novo formato
+								If cCpoAlias $ "T18|T30|T32|T39|T051"
+									cIDFather := TAFGeraID( "TAF" )
+								Else
+									cIDFather := GetSX8Num( ( cCpoAlias ), cCpoAlias + cCHVorID )
+								EndIf
+	
+								If RecLock( cCpoAlias, .T. ) //If DbSeek
+									( cCpoAlias )->&( cCpoAlias + "_FILIAL" ) := _cRegFil
+									( cCpoAlias )->&( cCpoAlias + cCHVorID ) := cIDFather
+									( cCpoAlias )->( ConfirmSX8() )
+								EndIf
+							EndIf
+	
+							aAreaXERP := GetArea()
+	
+						Else //Se for filhos
+	
+							// ----------------------------------------------------------------
+							// Para o Método 3, em caso de alteração, deve-se verificar a
+							// existência de informações da chave na tabela filho e excluí-las
+							// ----------------------------------------------------------------
+							If cOper == "2"
+	
+								nMtd3Order := Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_ORDER] )
+	
+								cTabDel := aLayOut[nFather][Z1_TABLE]
+	
+								// -------------------------------------------------------
+								// Busca a chave de acordo com a chave do filho no Layout
+								// -------------------------------------------------------
+								cChavDel := TAFGetInd( nFather, nChanel, aDadosST2, cFilRegInt, nChlST2, @aIncons, cCpoAlias, lNative, nMtd3Order )
+	
+								// -------------------------------------------------------------------------
+								// Verifica se é outra tabela ou se é mesma tabela, mas com chave diferente
+								// -------------------------------------------------------------------------
+								If cAliasAnt <> cCpoAlias .or. ( cAliasAnt == cCpoAlias .and. cChavDel <> cChvAnt )
+									// ------------------------------------------
+									// Exclui os registros das tabelas filho que
+									// fazem parte da chave para nova inclusão
+									// ------------------------------------------
+									TAFDelChild( nLayDel, cTabDel, cFilRegInt, cIDFather, cCHVorID, aIncons, nMtd3Order, cChavDel, cCpoAlias )
+								EndIf
+	
+								nMtd3Order := 0
+								cAliasAnt := cCpoAlias
+								cChvAnt := cChavDel
+	
+							EndIf
+	
+							cCpoAlias := SubStr( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][1][Z4_FIELD], 1, 3 )
+	
+							// Chama DBCommit para garantir nada preso na tabela.
+							lErroInt := TAFCommit( cCpoAlias )
+	
+							RecLock( cCpoAlias, .T. )
+							( cCpoAlias )->&( cCpoAlias + "_FILIAL" ) := Iif( nFather ==6, xFilial( "C1E" ), FTafGetFil( cFilRegInt, @aIncons , cCpoAlias ) )
+							( cCpoAlias )->&( cCpoAlias + cCHVorID ) := cIDFather
+	
+						EndIf
+	
+					EndIf
+	
+					//Rotina de gravação do conteúdo nas tabelas correspondentes do TAF
+					TafGrvDados( aLayout, nFather, nChanel, nFldLayOut, cCpoAlias, nChlST2, @cSeqErro, lNative, aRecInt, aDadosST2, @aRelation, @cAutSeq, @lErroGrv, @cErroGrv, @nSeqErrGrv )
+	
+					//Chamo a função que executa o Commit, onde deve ser capturado possível erro chave duplicada para tratamento
+					lErroInt := TAFCommit( cCpoAlias )
+	
+				End Transaction
+	
+				//Se ocorreu erro na TAFCommit, nem prossegue com a gravação das informações restantes
+				If lErroInt
+					TAFExcReg( ,, { { aDadosST2[1,1], aAreaXERP[1], aAreaXERP[3], "1" } }, aLayout, .T. )
+					Exit
+				EndIf
+	
+			EndIf
+	
+		EndIf
+	
+		// Tratamento para efetuar controle e trava do registro apenas no modelo banco-a-banco.
+		If !lNative
+			dbSelectArea(cST2Alias)
+		EndIf
+	Endif
+Next nChlST2
+
+//Caso ocorra erro na gravação de dados, exceto erro de 'chave duplicada', deve ser feito rollback das informações
+If lErroGrv .and. !lErroInt
+	DisarmTransaction()
+EndIf
+
+//Quando se tratar de integração online não executar a regra abaixo
+If !Empty( cAliasXERP ) .And. !lNative
+
+	If lDel
+		cOper := "2"
+	EndIf
+
+	If Len( aAreaXERP ) > 0
+		RestArea( aAreaXERP )
+	EndIf
+
+	nRecnoXERP := ( cAliasXERP )->( Recno() )
+
+	//Caso encontre erro na integração grava o ticket com mensagem de inconsistência.
+	If lErroInt
+		TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,cAliasXERP, nRecnoXERP, "9","000005" )
+	ElseIf lErroGrv
+		TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000009", cErroGrv )
+	Else
+		TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET, cAliasXERP, nRecnoXERP, cOper )
+	EndIf
+
+Elseif nFather <= 0
+
+	TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET, , , "9" , "000006" )
+
+EndIf
+
+Return()
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFDelChild
+
+
+
+@param
+@param
+@param
+@param
+@param
+@param
+@Param	nMtd3Order - Índice utilizado no Método 3 de Integração
+@Param	cMtd3Chave - Chave utilizado no Método 3 de Integração
+@Param	cMtd3Alias - Tabela a ser considerada no Método 3 de Integração
+
+@Author Luccas Curcio
+@Since 13/03/2015
+@Version 1.0
+
+@Obs	24/02/2016 - Felipe C. Seolin - Aplicação de condições para utilização do Método 3 de Integração
+/*/
+//-------------------------------------------------------------------
+Function TAFDelChild( nLayDel, cCpoAlias, cFilRegInt, cIDFather, cCHVorID, aIncons, nMtd3Order, cMtd3Chave, cMtd3Alias )
+
+Local nDel			:=	0
+Local cAliasDel	:=	Nil
+Local cFilialDel	:=	Nil
+Local cKeyDel		:=	Nil
+Local cIndex		:=	""
+Local nOrderDel	:=	Nil
+
+Default nLayDel		:=	0
+Default nMtd3Order	:=	0
+Default cMtd3Chave	:=	""
+Default cMtd3Alias	:=	""
+
+If nLayDel == 0
+	TAFLoadLay()
+EndIf
+
+For nDel := 1 to Len( aLayDel[nLayDel][2] )
+
+	If aLayDel[nLayDel][2][nDel][2] <> cCpoAlias
+
+		// -----------------------------------------------------------------
+		// Verificação se foi chamado pelo Método 3 de Integração
+		//
+		// A verificação é feita a partir da variável nMtd3Order, pois ela
+		// deve estar com valor 0 nos demais métodos. Se tratando do Método
+		// 3, apenas os registros do Alias passado deve ser excluído.
+		// -----------------------------------------------------------------
+		If nMtd3Order > 0 .and. aLayDel[nLayDel][2][nDel][2] <> cMtd3Alias
+			Loop
+		EndIf
+
+		cAliasDel := AllTrim( aLayDel[nLayDel][2][nDel][2] )
+
+		//Quando se tratar do registro T001 devo sempre assumir a filial como compartilhada
+		If cCpoAlias == "C1E"
+			cFilialDel := xFilial( "C1E" )
+		Else
+			cFilialDel := FTafGetFil( cFilRegInt, @aIncons , cAliasDel )
+		EndIf
+
+		// -----------------------------------------------------
+		// Para o Método 3, deve ser considerado Índice e Chave
+		// recebidos nas variáveis nMtd3Order e cMtdChave
+		// -----------------------------------------------------
+		If nMtd3Order == 0
+			cKeyDel := cFilialDel + cIDFather
+
+			//O índice de busca por ID desta tabela é o 4
+			nOrderDel := 1
+			If cAliasDel == "C6E"
+				nOrderDel := 4
+			ElseIf cAliasDel $ ( "|C3R|C5Z|C3Q|C1J|" )
+				nOrderDel := 3
+			ElseIf cAliasDel $ ( "|C4J|" )
+				nOrderDel := 2
+			EndIf
+		Else
+			nOrderDel := nMtd3Order
+			cKeyDel := cFilialDel + cIDFather + cMtd3Chave
+		EndIf
+
+		( cAliasDel )->( DBSetOrder( nOrderDel ) )
+
+		If nMtd3Order == 0
+			cIndex := ( cAliasDel )->( cAliasDel + "_FILIAL" ) + "+" + ( cAliasDel )->( cAliasDel + cCHVorID )
+		Else
+			cIndex := ( cAliasDel )->( IndexKey( nOrderDel ) )
+		EndIf
+
+		If ( cAliasDel )->( DBSeek( cKeyDel ) )
+			While ( cAliasDel )->( !Eof() ) .and. ( cAliasDel )->( &( cIndex ) ) == cKeyDel
+				If RecLock( cAliasDel, .F. )
+					( cAliasDel )->( DBDelete() )
+					( cAliasDel )->( DBCommit(), MsUnLock() )
+				EndIf
+				( cAliasDel )->( DBSkip() )
+			EndDo
+		EndIf
+
+	EndIf
+
+Next nDel
+
+Return()
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFDelRegs
+Realiza exclusão com base no arquivo de integração do Layout TOTVS
+*Utilizando a chave do registro PAI
+
+@param
+cTafMsg			- Registro contendo o arquivo para exclusão
+				 *(Utilizado quando a função É chamada fora do TAFAINTEG)
+cFilRegInt	 	- Filial para a Integração
+				 *(Utilizado quando a função É chamada fora do TAFAINTEG)
+cMsg		 	- Mensagem de retorno da exclusão
+nFather  		- Indexador do Registro Pai
+cChaveDel		- Chave da Exclusão
+nRecSt2			- Numero do RecNo do registro
+aErrChav		- Array com RecNo dos registros com problemas nas chaves
+				  na Exclusão
+aErrIntr		- Array com RecNo dos registros com problemas de Integridade
+				  na Exclusão
+
+@Author Evandro dos Santos Oliveira
+
+@since 06/11/2014
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFDelRegs(cTafMsg,cFilRegInt,cMsg,nFather,cChaveDel,nRecSt2,aErrChav,aErrIntr,lNative, cXERPAlias)
+
+	Local lDel			:= .T.
+	Local oModel 		:= ""
+	Local cAlias		:= ""
+	Local nOrder		:= 0
+	Local cKey			:= ""
+ 	Local cLayout 	:= ""
+	Local aErro		:= {}
+	Local aInfST2 	:= {}
+	Local nChanel 	:= 0
+	Local nChlST2 	:= 0
+	Local aIncons 	:= {}
+	Local cCpoAlias 	:= ""
+	Local cModelo		:= ""
+	Local lLayOk		:= .T.
+	Local lTafInteg	:= .F.
+	Local nlI := 0
+
+	Private lVldModel := .T.
+
+	Default cTafMsg	:= ""
+	Default nFather	:= 1
+	Default cFilRegInt	:= ""
+	Default aErrChav	:= {}
+	Default lNative	:=	.F.
+
+	lTafInteg := IIf (Empty(cTafMsg),.T.,.F.)
+
+	If lTafInteg
+		oModel := FWLoadModel(aLayOut[nFather][Z1_LAYOUT])
+		cKey := cChaveDel
+	Else
+		/*+------------------------------------------------------------------------+
+		  | As variáveis nChlST2, nFather são 1 por que o aInfST2 deve ser passado |
+		  | como um array multidimensional  para a  função TAFGetInd e como o  meu |
+		  | aInfST2 sempre terá somente 1 posição eu passo 1 nessas variaveis      |
+		  +------------------------------------------------------------------------+*/
+		nChlST2 := 1
+		aInfST2 := Str2Arr(cTafMsg,"|")
+		//Apago a primeira posicão por causa do primeiro PIPE
+		If Empty(AllTrim(aInfST2[1]))
+			aDel(aInfST2,1)
+			aSize(aInfST2,Len(aInfST2)-1)
+		EndIf
+		TAFLoadLay(aInfST2[1])
+		If Len(aLayOut) > 0
+			nChanel := aScan( aLayOut[nFather][Z1_CHANELS] , {|x| AllTrim(x[Z2_CHANEL])== aInfST2[1] })
+			oModel  	:= FWLoadModel(aLayOut[nFather][Z1_LAYOUT])
+			cCpoAlias 	:= aLayOut[nFather][Z1_TABLE]
+			cKey := TAFGetInd(nFather,nChanel,{aInfST2},cFilRegInt,nChlST2,aIncons,cCpoAlias)
+		Else
+			lLayOk := .F.
+		EndIf
+	EndIf
+
+	If lLayOk
+		cAlias := aLayOut[nFather][Z1_TABLE]
+		nOrder := Val(aLayOut[nFather][Z1_ORDER])
+
+		dbSelectArea(cAlias)
+		dbSetOrder(nOrder)
+		If (cAlias)->(MsSeek(cKey))
+
+			oModel:SetOperation(5)
+			oModel:Activate()
+
+			cModelo := IIf( lTafInteg,oModel:cId,aLayout[nFather][Z1_CHANELS][nChanel][Z3_IDOUT])
+
+			If oModel:VldData(cModelo,.F.)
+				If oModel:CommitData()//FWFormCommit()
+					cMsg := "Registro excluido com Sucesso"
+				Else
+					cMsg := "Erro ao Executar o Commit"
+				EndIf
+			Else
+
+				aErro := oModel:GetErrorMessage()
+				cMsg  := AllTrim(aErro[6])
+
+				//apenas retorno o status para a ST2 quando nao se tratar de integracao On Line
+				if !lNative
+					IIf( lTafInteg , aAdd(aErrIntr,nRecSt2) , )
+					TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000004" )
+				endif
+
+				lDel := .F.
+
+			EndIf
+
+			oModel:DeActivate()
+
+		Else
+
+			//apenas retorno o status para a ST2 quando nao se tratar de integracao On Line
+			if !lNative
+				IIf( lTafInteg , aAdd(aErrChav,nRecSt2) , )
+				TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000003" )
+			endif
+
+			cMsg := ("Exclusão - Chave não encontrada")
+
+			lDel := .F.
+		EndIf
+
+	Else
+		//apenas retorno o status para a ST2 quando nao se tratar de integracao On Line
+		if !lNative
+			IIf( lTafInteg , aAdd(aErrChav,nRecSt2) , )
+			TafGrvTick( cXERPAlias, "1", ( cST2Alias )->TAFKEY, ( cST2Alias )->TAFTICKET,,, "9", "000003" )
+		endif
+
+	   	cMsg := "Exclusão - Layout não encontrado"
+
+	   	lDel := .F.
+	EndIf
+
+Return lDel
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFGrvDados
+
+
+
+@param
+@param
+@param
+@param
+@param
+@param
+@param
+@param
+@param
+@param
+@param
+
+@Author Luccas Curcio
+
+@since 13/03/2015
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFGrvDados( aLayout, nFather, nChanel, nFldLayOut, cCpoAlias, nChlST2, cSeqErro, lNative, aRecInt, aDadosST2, aRelation, cAutSeq, lErroGrv, cErroGrv, nSeqErrGrv )
+
+Local cCpoName	:=	""
+Local cConteudo	:=	""
+Local cCpoType	:=	""
+Local cPosLay		:=	""
+Local xAll			:=	""
+Local cEnter		:=	Chr( 13 ) + Chr( 10 )
+Local aSource		:=	{}
+Local aCmpUnq		:=	{}
+Local nSource		:=	0
+Local nPosRec		:=	0
+Local nPosCpo		:=	0
+Local nX			:=	0
+Local lSource		:=	.F.
+
+// --------------------------------------------------------------------
+//³Rotina de Gravacao do conteudo nas tabelas correspondentes do TAF³
+// --------------------------------------------------------------------
+For nFldLayOut := 1 To Len( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS] )
+
+	//Não realizo a gravação/alteração para o campo C1E_CODFIL, para evitar que o conteúdo de/para cadastrado na CR9 sobreponha o conteúdo do campo C1E_CODFIL
+	If ( cCpoName := aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_FIELD] ) <> "C1E_CODFIL"
+
+		//Variável que identifica se o campo do layout foi encontrado no array aDadosST2.
+		//Utilizado para verificar se deve-se aplicar mensagens de erros de integração ( apenas em caso positivo )
+		lSource := .F.
+									
+		If At( ";", aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE] ) > 0
+	
+			If !Empty(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC])
+	
+				aSource := Str2Arr( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE], ";" )
+	
+				For nX := 1 to Len( aSource )
+					If Len( aDadosST2[nChlST2] ) >= Val( aSource[nX] )
+						lSource := .T.
+						Exit
+					EndIf
+				Next nX
+	
+				If lSource
+					cPosLay := ""
+	
+					For nSource := 1 to Len( aSource )
+	
+						If Empty( cPosLay )
+							cPosLay += AllTrim( Str( Val( aSource[nSource] ) ) )
+						Else
+							cPosLay += " e " + AllTrim( Str( Val( aSource[nSource] ) ) )
+						EndIf
+	
+						//Tratamento para não ocorrer erro quando existir mais
+						//campos no Layout do que nos dados enviados para integração
+						If Len( aDadosST2[nChlST2] ) >= Val( aSource[nSource] )
+							If nSource == 1
+								xA := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 2
+								xB := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 3
+								xC := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 4
+								xD := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 5
+								xE := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 6
+								xF := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 7
+								xG := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 8
+								xH := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 9
+								xI := aDadosST2[nChlST2][Val(aSource[nSource])]
+							ElseIf nSource == 10
+								xJ := aDadosST2[nChlST2][Val(aSource[nSource])] 
+							EndIf
+						EndIf
+	
+					Next nSource
+				
+					// 				-------------- ************************** -----------------
+					// Este trecho foi comentado pois, devido ao processo estar dentro de uma transacao, o dbcommit
+					// abaixo nao efetiva a gravacao e o msUnLock nao libera o registro. Mais abaixo na tentativa de
+					// fazer o reclock(.f.) novamente ocorria erro de concorrencia de lock.
+					// O tratamento deve ser feito na propria funcao utilizada no EXEC do layout.def.
+					// 				-------------- ************************** -----------------
+					/* Verifico se a função a ser executada utiliza o mesmo alias
+					 Se sim, termino a gravacao guardando o registro pelo GetArea
+					 Pois na execução da rotina ira disposiciona-la
+					nRecnoGrv := 0
+					If cCpoAlias $ AllTrim(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC]) 
+						nRecnoGrv := (cCpoAlias)->( Recno() )
+						(cCpoAlias)->(dbCommit(),MsUnLock())									 
+					EndIf*/
+													
+					cConteudo := &( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] )
+	
+					If AllTrim( cConteudo ) == "VAZIO"
+						cConteudo := ""
+					EndIf
+				
+					// 				-------------- ************************** -----------------
+					// Este trecho foi comentado pois, devido ao processo estar dentro de uma transacao, o dbcommit
+					// abaixo nao efetiva a gravacao e o msUnLock nao libera o registro. Mais abaixo na tentativa de
+					// fazer o reclock(.f.) novamente ocorria erro de concorrencia de lock.
+					// O tratamento deve ser feito na propria funcao utilizada no EXEC do layout.def.
+					// 				-------------- ************************** -----------------
+					// Caso tenha guardado o registro original para desposiciona-lo
+					// volto para ele e continuo a gravação 
+					/*If nRecnoGrv > 0
+						(cCpoAlias)->( MsGoto( nRecnoGrv ) ) 										
+						if ( cCpoAlias )->( SimpleLock() )
+							RecLock(cCpoAlias,.F.)
+						endif
+					EndIf*/
+	
+					xAll :=	Iif( Type( "xA" ) <> "U" .and. !Empty( xA ), xA, "" ) +;
+								Iif( Type( "xB" ) <> "U" .and. !Empty( xB ), xB, "" ) +;
+								Iif( Type( "xC" ) <> "U" .and. !Empty( xC ), xC, "" ) +;
+								Iif( Type( "xD" ) <> "U" .and. !Empty( xD ), xD, "" ) +;
+								Iif( Type( "xE" ) <> "U" .and. !Empty( xE ), xE, "" ) +;
+								Iif( Type( "xF" ) <> "U" .and. !Empty( xF ), xF, "" ) +;
+								Iif( Type( "xG" ) <> "U" .and. !Empty( xG ), xG, "" ) +;
+								Iif( Type( "xH" ) <> "U" .and. !Empty( xH ), xH, "" ) +;
+								Iif( Type( "xI" ) <> "U" .and. !Empty( xI ), xI, "" ) +;
+								Iif( Type( "xJ" ) <> "U" .and. !Empty( xJ ), xJ, "" )
+	
+					//Novo modelo de integração consiste em barrar campos chave e obrigatórios em 
+					//branco e campos com consulta padrão que não são encontrados na base de dados
+					If ( "XFUNCH2ID" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) .or.;
+						"XFUNSPCMIL" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) .or.;
+						"XFUNCD2ID" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) .or.;
+						"XFUNVLDMEM" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) );
+						.and. !Empty( xAll ) .and. Empty( cConteudo )
+	
+						If Len( cErroGrv ) <= TAMMAXXML
+							If !Empty( cErroGrv )
+								cErroGrv += cEnter + cEnter
+							EndIf
+	
+							nSeqErrGrv += 1
+							cErroGrv +=	"Erro " + AllTrim( Str( nSeqErrGrv ) ) + " - Linha: " + AllTrim( Str( nChlST2 ) ) + " - Coluna: " + cPosLay + cEnter +;
+											"O valor '" + AllTrim( xAll ) + "'" +;
+											" informado no campo " + AllTrim( Eval( { || SX3->( MsSeek( AllTrim( cCpoName ) ) ), X3Descric() } ) ) + " ( " + AllTrim( cCpoName ) + " )" +;
+											" não existe na base de dados."
+						EndIf
+	
+						lErroGrv := .T.
+	
+						// ----------------------------------------------------------------------------------
+						// 15/03/2016 - Felipe C. Seolin
+						// Grava código "ERXXXX" para as situações onde a informação:
+						// - Faz parte da chave
+						// - O envio do registro é feito mas ele não existe na base de dados ou o envio do
+						//   registro não é feito
+						// Tem o objetivo de burlar o processo de 'chave duplicada' na integração para
+						// tratar o erro da maneira correta.
+						// Em outro processo a frente, este registro será barrado na gravação dos dados.
+						// Não esquecer de passar o parâmetro aCmpUnq com @ para que as informações
+						// sejam cacheadas.
+						// ----------------------------------------------------------------------------------
+						If xTAFCmpUnq( @aCmpUnq, cCpoAlias, cCpoName )
+							cSeqErro := Soma1( cSeqErro, 4 )
+							cConteudo := "ER" + cSeqErro
+						EndIf
+					EndIf
+				Else
+					cConteudo := ""
+				EndIf
+			Else
+				//Tratamento para não ocorrer erro quando existir mais
+				//campos no Layout do que nos dados enviados para integração
+				If Len( aDadosST2[nChlST2] ) >= Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE] )
+					lSource := .T.
+					cConteudo := aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE]) ]
+				Else
+					cConteudo := ""
+				EndIf
+			EndIf
+	
+		Else
+			
+			If !Empty( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] )
+	
+				//Tratamento para não ocorrer erro quando existir mais
+				//campos no Layout do que nos dados enviados para integração
+				If Len( aDadosST2[nChlST2] ) >= Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE] )
+	
+					lSource := .T.
+	
+					// 				-------------- ************************** -----------------
+					// Este trecho foi comentado pois, devido ao processo estar dentro de uma transacao, o dbcommit
+					// abaixo nao efetiva a gravacao e o msUnLock nao libera o registro. Mais abaixo na tentativa de
+					// fazer o reclock(.f.) novamente ocorria erro de concorrencia de lock.
+					// O tratamento deve ser feito na propria funcao utilizada no EXEC do layout.def.
+					// 				-------------- ************************** -----------------
+					// Verifico se a função a ser executada utiliza o mesmo alias
+					// Se sim, termino a gravacao guardando o registro pelo GetArea
+					// Pois na execução da rotina ira disposiciona-la
+					/*nRecnoGrv := 0
+					If cCpoAlias $ AllTrim(aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC])
+						nRecnoGrv := (cCpoAlias)->(Recno()) 
+						(cCpoAlias)->(dbCommit(),MsUnLock())										
+					EndIf*/  
+	
+					cPosLay := AllTrim( Str( Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE] ) ) )
+	
+					xA := aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE] ) ]
+	
+					cConteudo := &( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] )
+	
+					If AllTrim( cConteudo ) == "VAZIO"
+						cConteudo := ""
+					EndIf
+	
+					//Novo modelo de integração consiste em barrar campos chave e obrigatórios em 
+					//branco e campos com consulta padrão que não são encontrados na base de dados
+					If ( "XFUNCH2ID" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) .or.;
+						"XFUNSPCMIL" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) .or.;
+						"XFUNCD2ID" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) .or.;
+						"XFUNVLDMEM" $ Upper( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_EXEC] ) );
+						.and. !Empty( xA ) .and. Empty( cConteudo )
+	
+						If Len( cErroGrv ) <= TAMMAXXML
+							If !Empty( cErroGrv )
+								cErroGrv += cEnter + cEnter
+							EndIf
+	
+							nSeqErrGrv += 1
+							cErroGrv +=	"Erro " + AllTrim( Str( nSeqErrGrv ) ) + " - Linha: " + AllTrim( Str( nChlST2 ) ) + " - Coluna: " + cPosLay + cEnter +;
+											"O valor '" + AllTrim( xA ) + "'" +;
+											" informado no campo " + AllTrim( Eval( { || SX3->( MsSeek( AllTrim( cCpoName ) ) ), X3Descric() } ) ) + " ( " + AllTrim( cCpoName ) + " )" +;
+											" não existe na base de dados."
+						EndIf
+	
+						lErroGrv := .T.
+	
+						// ----------------------------------------------------------------------------------
+						// 15/03/2016 - Felipe C. Seolin
+						// Grava código "ERXXXX" para as situações onde a informação:
+						// - Faz parte da chave
+						// - O envio do registro é feito mas ele não existe na base de dados ou o envio do
+						//   registro não é feito
+						// Tem o objetivo de burlar o processo de 'chave duplicada' na integração para
+						// tratar o erro da maneira correta.
+						// Em outro processo a frente, este registro será barrado na gravação dos dados.
+						// Não esquecer de passar o parâmetro aCmpUnq com @ para que as informações
+						// sejam cacheadas.
+						// ----------------------------------------------------------------------------------
+						If xTAFCmpUnq( @aCmpUnq, cCpoAlias, cCpoName )
+							cSeqErro := Soma1( cSeqErro, 4 )
+							cConteudo := "ER" + cSeqErro
+						EndIf
+					EndIf
+				
+					// 				-------------- ************************** -----------------
+					// Este trecho foi comentado pois, devido ao processo estar dentro de uma transacao, o dbcommit
+					// abaixo nao efetiva a gravacao e o msUnLock nao libera o registro. Mais abaixo na tentativa de
+					// fazer o reclock(.f.) novamente ocorria erro de concorrencia de lock.
+					// O tratamento deve ser feito na propria funcao utilizada no EXEC do layout.def.
+					// 				-------------- ************************** -----------------
+					// Caso tenha guardado o registro original para desposiciona-lo volto para ele e continuo a gravação 
+					/*If nRecnoGrv > 0
+						(cCpoAlias)->( MsGoto( nRecnoGrv ) )										
+						if ( cCpoAlias )->( SimpleLock() )
+							RecLock(cCpoAlias,.F.)
+						endif
+					EndIf*/
+				Else
+					cConteudo := ""
+				EndIf 
+	
+			Else
+	
+				//Tratamento para não ocorrer erro quando existir mais
+				//campos no Layout do que nos dados enviados para integração
+				If Len( aDadosST2[nChlST2] ) >= Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE] )
+					lSource := .T.
+					cConteudo := aDadosST2[nChlST2][ Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE]) ]
+				Else
+					cConteudo := ""
+				EndIf	
+			EndIf
+			
+		EndIf
+		
+		cCpoName := aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_FIELD]
+		cCpoType := aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_TYPFLD]												
+	
+		//Novo modelo de integração consiste em barrar campos chave e obrigatórios em 
+		//branco e campos com consulta padrão que não são encontrados na base de dados
+		If lSource .and. Empty( cConteudo ) .and. xTAFCmpUnq( @aCmpUnq, cCpoAlias, cCpoName )
+			If Len( cErroGrv ) <= TAMMAXXML
+				If !Empty( cErroGrv )
+					cErroGrv += cEnter + cEnter
+				EndIf
+	
+				cPosLay := AllTrim( Str( Val( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_FIELDS][nFldLayOut][Z4_SOURCE] ) ) )
+	
+				nSeqErrGrv += 1
+				cErroGrv +=	"Erro " + AllTrim( Str( nSeqErrGrv ) ) + " - Linha: " + AllTrim( Str( nChlST2 ) ) + " - Coluna: " + cPosLay + cEnter +;
+								"Campo obrigatório não informado: " + AllTrim( Eval( { || SX3->( MsSeek( AllTrim( cCpoName ) ) ), X3Descric() } ) ) + " ( " + AllTrim( cCpoName ) + " )."
+			EndIf
+	
+			lErroGrv := .T.
+	
+			// ----------------------------------------------------------------------------------
+			// 15/03/2016 - Felipe C. Seolin
+			// Grava código "ERXXXX" para as situações onde a informação:
+			// - Faz parte da chave
+			// - O envio do registro é feito mas ele não existe na base de dados ou o envio do
+			//   registro não é feito
+			// Tem o objetivo de burlar o processo de 'chave duplicada' na integração para
+			// tratar o erro da maneira correta.
+			// Em outro processo a frente, este registro será barrado na gravação dos dados.
+			// Não esquecer de passar o parâmetro aCmpUnq com @ para que as informações
+			// sejam cacheadas.
+			// ----------------------------------------------------------------------------------
+			cSeqErro := Soma1( cSeqErro, 4 )
+			cConteudo := "ER" + cSeqErro
+		EndIf
+	
+		If nFldLayOut == 1
+															 															
+			If Alltrim(cCpoAlias) == "C6J" 											
+				cAutSeq := Soma1( cAutSeq, 3 )
+				C6J->C6J_ITEMNF := cAutSeq								 
+			ElseIf Alltrim(cCpoAlias) == "C6K"
+				C6K->C6K_ITEMNF := cAutSeq
+			EndIf
+		EndIf
+		
+		If cCpoType == "C"
+			(cCpoAlias)->&(cCpoName) := cConteudo
+		ElseIf cCpoType == "M"
+			(cCpoAlias)->&(cCpoName) := cConteudo
+		ElseIf cCpoType == "N"
+			cConteudo := Val( Alltrim(StrTran(cConteudo,",",".")) )
+			(cCpoAlias)->&(cCpoName) := cConteudo
+		ElseIf cCpoType == "D"
+			cConteudo := StoD(cConteudo)
+			(cCpoAlias)->&(cCpoName) := cConteudo
+		ElseIf cCpoType == "L"
+			cConteudo := Iif( Empty( cConteudo ) .or. cConteudo $ "|F|f|0|", .F., .T. )
+			( cCpoAlias )->&( cCpoName ) := cConteudo
+		EndIf
+
+		nPosCpo := aScan( aRelation , { |x| x[1] == cCpoName } )
+		
+		If nPosCpo > 0
+			aRelation[nPosCpo][2] := cConteudo
+		Else
+			aadd( aRelation , { cCpoName , cConteudo } )
+		EndIf
+															
+		If Len( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_RELAC] ) > 0
+			
+			For nX := 1 To Len( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_RELAC] )
+				
+				If Substr( aLayOut[nFather][Z1_CHANELS][nChanel][Z3_RELAC][nX][1] ,4 ,7 ) <> "_FILIAL"
+															
+					cCpoName := aLayOut[nFather][Z1_CHANELS][nChanel][Z3_RELAC][nX][1]
+					
+					nPosCpo := aScan( aRelation , { |x| x[1] == aLayOut[nFather][Z1_CHANELS][nChanel][Z3_RELAC][nX][2] } )
+					
+					If nPosCpo > 0
+						(cCpoAlias)->&(cCpoName) := aRelation[nPosCpo][2]
+					EndIf
+				
+				EndIf
+				
+			Next nX
+			
+		EndIf
+	
+	Endif
+	
+Next nFldLayOut
+
+Return()
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFRtFis
+Retorna Array com as Informações das tabelas TAF-FISCAL
+
+@Author Evandro dos Santos Oliveira
+
+@since 03/04/2015
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFRtFis()
+
+Return( aTafFiscal )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFRtFis
+Retorna Array com as Informações das tabelas TAF-ECF
+
+@Author Evandro dos Santos Oliveira
+
+@since 03/04/2015
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFRtECF()
+
+Return( aTafECF )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFRtEso
+Retorna Array com as Informações das tabelas TAF-eSocial.
+
+@Author Evandro dos Santos Oliveira
+
+@since 16/06/2015
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFRtEso()
+Return(aTafSocial)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TafCommit
+
+Executa o commit do processamento da linha e deve capturar possível
+erro de chave duplicada na integração.
+
+@param	cCpoAlias - Alias da Tabela que irá receber o Commit
+
+@author Paulo Santana
+
+@since 24/08/2015
+
+@version 1.0
+
+/*/
+//-------------------------------------------------------------------
+Function TafCommit( cCpoAlias )
+
+Local lErroInt	:=	.F.
+Local oError		:=	ErrorBlock( { |oError| TratError( oError, @lErroInt ) } )
+
+Begin Sequence
+
+	( cCpoAlias )->( ( DBCommit(), MsUnLock() ) )
+
+Recover
+	lErroInt := .T.
+	DisarmTransaction()
+
+End Sequence
+
+oError := Nil
+
+Return( lErroInt )
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TratError
+
+Efetua tratamento de error log da chave duplicada
+
+@param	oError - Objeto carrega erro
+
+@author Paulo Santana
+
+@since 24/08/2015
+
+@version 1.0
+
+/*/
+//-------------------------------------------------------------------
+Function TratError( oError,lErroInt )
+
+Local cErr  := oError:Description
+Local cErro := ""
+lErroInt 	 := .T.
+cErro := cErr + chr(10) + chr(13)
+ConOut(cErro)
+
+Return( NIL )
+
+
+
+function TAFAlertJob( cTpMsg , aParametro )
+
+local	cMsg	:=	''
+local	cMsgAux	:=	''
+local	nX		:=	0
+
+if cTpMsg $ "JOB0_TAFA050"
+	cMsg	:=	"Para execução deste processo é necessário que ao menos uma amarração de Complemento de Empresa "
+	cMsg	+=	"seja cadastrada para o Grupo de Empresas logado."
+
+elseif cTpMsg $ "JOB0_CODFIL"
+
+	for nX := 1 to len( aParametro[1] )
+		cMsgAux	+=	"'" + allTrim( aParametro[ 1 , nX ] ) + "', "
+	next nX
+
+	//retiro os dois ultimos caracteres ", "
+	cMsgAux	:=	subStr( cMsgAux , 1 , len( cMsgAux ) - 2 )
+
+	cMsg	:=	"A cópia dos dados da tabela TAFST1 para a tabela TAFST2 será feita para os registros com TAFFIL igual a: " + cMsgAux + "."
+
+endif
+
+return cMsg

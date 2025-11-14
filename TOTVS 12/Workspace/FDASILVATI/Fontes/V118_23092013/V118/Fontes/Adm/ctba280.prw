@@ -1,0 +1,1639 @@
+/*/PMC
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ±±
+±±³ Nome          ³ Data     ³ PMCs ³  Detalhes                             									  ±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ±±
+±±³ Eduardo Nunes ³ 09/12/05 ³ 2    ³  Checagem da utilizacao do conceito de Filiais.							  ±±
+±±³ Eduardo Nunes ³ 09/12/05 ³ 4    ³  Garantir que todas as funcoes tenham apenas um ponto de saida.			  ±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ±±
+±±³               ³          ³      ³                                      										  ±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+#INCLUDE "ctba280.ch"
+#Include "PROTHEUS.Ch"
+
+#Define CODIGOMOEDA 1
+#Define SALDOATUA   1
+#Define SALDOS      2
+
+// 17/08/2009 -- Filial com mais de 2 caracteres
+STATIC MAX_LINHA
+
+STATIC __lCusto
+STATIC __lItem
+STATIC __lClVL
+
+STATIC __lCT280Skip := EXISTBLOCK("CT280SKIP")
+
+STATIC __lCTB150
+STATIC __lFKInUse
+STATIC __lAS400		:= TcSrvType() == "AS/400"
+STATIC __lAvisoSP
+Static lFWCodFil := FindFunction("FWCodFil")
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o    ³ Ctba280  ³ Autor ³ Claudio D. de Souza   ³ Data ³ 20.02.02 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³ Este programa calcula os rateios Off-Line cadastrados      ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³ Ctba280(void)                                              ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ SigaCtb                                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function Ctba280(lDireto)
+Local nOpc,;
+aSays    := {},;
+aButtons := {}
+
+Private cCadastro	:= STR0001 //"Rateios Off-Line"
+
+DEFAULT lDireto		:= .F.
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Variaveis utilizadas para parametros        ³
+//³ mv_par01 // Data de Referencia              ³
+//³ mv_par02 // Numero do Lote			      	³
+//³ mv_par03 // Numero do SubLote		         ³
+//³ mv_par04 // Numero do Documento             ³
+//³ mv_par05 // Cod. Historico Padrao           ³
+//³ mv_par06 // Do Rateio 		        	      	³
+//³ mv_par07 // Ate o Rateio               		³
+//³ mv_par08 // Moedas? Todas / Especifica      ³
+//³ mv_par09 // Qual Moeda?                  	³
+//³ mv_par10 // Tipo de Saldo 				      ³
+//³ mv_par11 // Seleciona Filiais?			      ³
+//³ mv_par12 // Filial De ?					      ³
+//³ mv_par13 // Filial Até?       			      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+//PE PARA PREPARAR O PROCESSAMENTO
+IF ExistBlock ("CT280BEFORE")
+	ExecBlock("CT280BEFORE",.F.,.F.)
+ENDIF
+
+If IsBlind() .Or. lDireto
+	
+	If MAX_LINHA = Nil
+		MAX_LINHA :=  CtbLinMax(GetMv("MV_NUMLIN"))
+	Endif
+	
+	BatchProcess( 	cCadastro, 	STR0002 + STR0003 + STR0004 +Chr(13) + Chr(10) ,"CTB280",; // "Este programa tem o objetivo de efetuar os lan‡amentos referentes aos"
+	{ || Ctb280Proc(.T.) }, { || .F. }) 									//"rateios off-line pre-cadastrados. Podera ser utilizado para ratear as"
+	//"despesas dos centros de custos improdutivos nos produtivos."
+	Return .T.
+Endif
+
+AcertaSXD(lDireto)
+
+CtAjustSx1("CTB280")
+
+Pergunte("CTB280",.F.)
+
+AADD(aSays,STR0002 ) //"Este programa tem o objetivo de efetuar os lan‡amentos referentes aos"
+AADD(aSays,STR0003 ) //"rateios off-line pre-cadastrados. Podera ser utilizado para ratear as"
+AADD(aSays,STR0004) //"despesas dos centros de custos improdutivos nos produtivos."
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Inicializa o log de processamento                            ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+ProcLogIni( aButtons )
+
+AADD(aButtons, { 5,.T.,{|| Pergunte("CTB280",.T. ) } } )
+AADD(aButtons, { 1,.T.,{|| nOpc := 1, If( ConaOk(), FechaBatch(), nOpc:=0 ) }} )
+AADD(aButtons, { 2,.T.,{|| FechaBatch() }} )
+
+FormBatch( cCadastro, aSays, aButtons ,,,430)
+
+IF nOpc == 1
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Atualiza o log de processamento   ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	ProcLogAtu(STR0013)
+	
+	If MAX_LINHA = Nil
+		MAX_LINHA :=  CtbLinMax(GetMv("MV_NUMLIN"))
+	Endif
+	
+	If FindFunction("CTBSERIALI")
+		If !CTBSerialI("CTBPROC","OFF")
+			Return
+		Endif
+	EndIF
+
+	If MV_PAR11 == 1 .And. !Empty(xFilial("CT2")) // Seleciona filiais
+		Processa({|lEnd| Ctb280Fil(MV_PAR12,MV_PAR13)})
+	Else
+		Processa({|lEnd| Ctb280Proc()})
+	EndIf
+	
+	If FindFunction("CTBSERIALI")
+		CTBSerialF("CTBPROC","OFF")
+	EndIf
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Atualiza o log de processamento   ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	ProcLogAtu(STR0014)
+	
+Endif
+
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³Ctb280Fil ºAutor  ³Alvaro Camillo Neto º Data ³  21/09/09   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Executa o processamento para cada filial                    º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ CTBA280                                                   º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function Ctb280Fil(cFilDe,cFilAte)
+Local cFilIni 	:= cFIlAnt
+Local aArea		:= GetArea()
+Local aSM0 		:= AdmAbreSM0()
+Local nContFil	:= 0
+
+For nContFil := 1 to Len(aSM0)
+	If aSM0[nContFil][SM0_CODFIL] < cFilDe .Or. aSM0[nContFil][SM0_CODFIL] > cFilAte .Or. aSM0[nContFil][SM0_GRPEMP] != cEmpAnt  
+		Loop
+	EndIf 
+	cFilAnt := IIf( lFWCodFil, FWGETCODFILIAL, SM0->M0_CODFIL )
+	ProcLogAtu("MENSAGEM",STR0025 + cFilAnt) // "EXECUTANDO A APURACAO DA FILIAL " 
+	Ctb280Proc()
+Next
+cFIlAnt := cFilIni
+RestArea(aArea)
+
+Return
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡…o    ³Ctb280Proc³ Autor ³ Claudio D. de Souza   ³ Data ³ 20.02.02 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³ Este programa calcula os rateios Off-Line cadastrados      ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³ Ctb280Proc()                                               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ CTBA280                                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Static Function Ctb280Proc(lBat)
+
+Local lRet 			:= .F.
+Local cDoc
+Local CTF_LOCK		:= 0
+Local cLinha 		:= "001", nLinha := 0
+Local cSeqLan 		:= "000"
+Local cMoeda		:= ""
+Local cHistorico 	:= ""
+Local aFormat 		:= {}
+Local aSaldos		:= {}
+
+//Variavel lFirst criada para verificar se eh a primeira vez que esta incluindo o
+//lancam. contabil. Se for a primeira vez (.T.),ira trazer 001 na linha. Se nao for
+//a primeira vez e for para repetir o lancamento anterior, ira atualizar a linha
+Local lFirst 		:= .T.
+Local lAtSldBase	:= Iif(GetMv("MV_ATUSAL")=="S",.T.,.F.)
+Local dDataIni		:= FirstDay(mv_par01), nX, lSaldo := .F., aRateio := {}, nRecnoCtq
+Local aPesos		:= {}, lPesClVl, lPesItem, lPesCC, nTipoPeso := 0
+Local cTpSald		:= mv_par10
+Local lAtSldCmp		:= Iif(GetMV("MV_SLDCOMP")== "S",.T.,.F.)
+Local nInicio		:= If(mv_par08 = 1, 1, Val(mv_par09))
+Local nFinal 		:= If(mv_par08 = 1, __nQuantas, Val(mv_par09)), dMinData := Ctod("")
+Local lMoedaEsp		:= If(mv_par08 = 1,.F.,.T.)
+Local nMoedas
+Local nPesos
+Local nRateio
+Local xFilSLD		:= ""
+Local lMudaHist		:= .F.
+Local cEntOri 		:= ""
+Local nXW			:= 1
+Local lCT280FILP	:= ExistBlock("CT280FILP")
+Local lCT280Hist	:= ExistBlock("CT280HIST")
+Local lProc			:= .F.
+Local cProcName     := ""
+Local cFilCTQ		:= xFilial("CTQ")
+Local lMSBLQL 		:= IIF( CTQ->( FieldPos( "CTQ_MSBLQL" )) > 0,.T.,.F.)
+Local lSTATUS 		:= IIF( CTQ->( FieldPos( "CTQ_STATUS" )) > 0,.T.,.F.)
+Local nK				:= 0
+Local lDefTop 		:= IIF(FindFunction("IfDefTopCTB") , IfDefTopCTB() , .F.) // verificar se pode executar query (TOPCONN)
+Local aEntid
+
+PRIVATE aCols 		:= {} // Utilizada na conversao das moedas
+PRIVATE cSubLote
+PRIVATE dDataLanc   := mv_par01 // Utilizada na funcao CRIACONV() em CTBA101.PRW
+
+DEFAULT lBat		:= .F.
+
+If MV_PAR11 == 1 .And. Empty(xFilial("CT2")) 
+	ProcLogAtu("MENSAGEM","TRATAMENTO MULTI FILIAL DESABILITADO: CT2 COMPARTILHADO") 
+EndIf
+
+// Sub-Lote somente eh informado se estiver em branco
+mv_par03 := If(Empty(GetMV("MV_SUBLOTE")), mv_par03, GetMV("MV_SUBLOTE"))
+cSubLote := MV_PAR03
+
+If __lCusto = Nil
+	__lCusto 	:= CtbMovSaldo("CTT")
+Endif
+
+If __lItem == Nil
+	__lItem	  	:= CtbMovSaldo("CTD")
+EndIf
+
+If __lCLVL == Nil
+	__lCLVL	  	:= CtbMovSaldo("CTH")
+EndIf
+
+aCols := {}
+// rotina de critica dos parametros do processamento do rateio e das entidades bloqueadas
+// RFC - Retirada do procesamento principal afim de organizar a rotina
+If ! CT280CRTOK()
+	Return
+Endif
+
+// Parametros validos, posiciona o CT8 (Historico padrao)
+dbSelectArea("CT8")
+dbSetOrder(1)
+dbSeek( xFilial( "CT8" ) + mv_par05 )
+
+cHistorico := ""
+
+If CT8->CT8_IDENT == 'C'
+	cHistorico := CT8->CT8_DESC
+	lMudaHist := .T.
+Else
+	aFormat := {}
+	While !Eof() .And. CT8->CT8_HIST == mv_par05 .And. CT8->CT8_IDENT == 'I'
+		Aadd(aFormat,CT8->CT8_DESC)
+		dbSkip()
+	Enddo
+	
+	cHistorico := MSHGetText(aFormat)
+	cHistorico := AllTrim(cHistorico)
+Endif
+
+If ! lAtSldBase	//Se os saldos nao foram atualizados na dig. lancamentos
+	//Chama rotina de atualizacao de saldos basicos
+	dIniRep := ctod("")
+	
+	If Need2Reproc(mv_par01,mv_par09,mv_par10,@dIniRep)
+		//Chama Rotina de Atualizacao de Saldos Basicos.
+		oProcess := MsNewProcess():New({|lEnd|	CTBA190(.T.,dIniRep,mv_par01,cFilAnt,cFilAnt,mv_par10,lMoedaEsp,mv_par09) },"","",.F.)
+		oProcess:Activate()
+	EndIf
+EndIf
+
+CriaConv() // Para criar aCols que sera utilizada na conversao de moedas
+
+aColsM := AClone(aCols)
+aCols  := {}
+
+For nX := 1 To Len(aColsM)
+	If ! Empty(aColsM[nX][1])
+		Aadd(aCols, aColsM[nX])
+	Endif
+Next
+
+DbSelectArea("CTO")
+dbSeek( xFilial("CTO") + "01" ,.T.)
+
+AADD(aCols, { "01", " ", 0.00, "2", .F. } )
+aSort(aCols,,,{|X,Y| x[1] < y[1]})
+
+aSaldos	:= aClone(aCols)
+For nX := 1 To Len(aCols)
+	Aadd(aCols[nX], 0)
+Next
+
+If !lBat
+	ProcRegua(CTQ->(RecCount()))
+EndIf
+
+cProcName := "CTB068"    /// "Stored Procedure ainda não homologada no padrão"
+
+
+If lDefTop .And. ExistProc( cProcName ) .And. ( TcSrvType() <> "AS/400" )
+	lRet := Ct280TCSP( cProcName , mv_par06, mv_par07 , dDataIni , lMudaHist , cHistorico )
+Else
+	
+	// Processa os rateios selecionados
+	DbSelectarea("CTQ")
+	MsSeek( cFilCTQ + mv_par06 , .T. )
+	While CTQ->( ! Eof() ) .And. CTQ->CTQ_FILIAL == cFilCTQ .And. CTQ->CTQ_RATEIO <= mv_par07
+		
+		DbSelectArea("CTQ")
+		cCtq_Rateio	:= CTQ->CTQ_RATEIO
+		
+		If __lCT280Skip
+			If ! Execblock("CT280SKIP",.F.,.F.)
+				CTQ->(MsSeek( cFilCTQ + Soma1( cCtq_Rateio ),.T.))
+				Loop
+			Endif
+		EndIf
+		
+		// restrição de bloqueio ou pelo status
+		If lMSBLQL .Or. lSTATUS
+			IF ( lMSBLQL .AND. CTQ->CTQ_MSBLQL == '1' ) .Or. ( lSTATUS .AND. CTQ->CTQ_STATUS <> '1' )
+				CTQ->(MsSeek( cFilCTQ + Soma1( cCtq_Rateio ),.T.))
+				Loop
+			ENDIF
+		Endif
+		
+		// Localiza conta origem para exibir descricao da conta na moeda a ser processada
+		DbSelectArea("CT1")
+		MsSeek(xFilial("CT1")+CTQ->CTQ_CTORI)
+		
+		// RFC - Isolado a rotina para melhotar a manutenção
+		// Retorna os saldos para o processamento
+		GetSldRat( dDataIni , @aSaldos , @lSaldo , .T. )
+		
+		lUltimoLanc := .F.
+		IncProc( STR0007 + CTQ->CTQ_CTORI + " " + CT1->&( "CT1_DESC" + aCols[1][1] )) //"Rateando conta: "
+		
+		If lSaldo // Se tiver saldo, processa os rateios cadastrados
+			aRateio 	:= {}
+			aPesos		:= {}
+			lPesCC 		:= lPesItem := lPesClvl := .F.
+			nTipoPeso	:= 0
+			
+			If lMudaHist
+				// Bloco para retornar a conta origem no historico
+				cEntOri := ""
+				If !Empty(CTQ->CTQ_CTORI)
+					cEntOri += "-"+ALLTRIM(CTQ->CTQ_CTORI)
+				EndIf
+				If !Empty(CTQ->CTQ_CCORI)
+					cEntOri += "-"+ALLTRIM(CTQ->CTQ_CCORI)
+				EndIf
+				If !Empty(CTQ->CTQ_ITORI)
+					cEntOri += "-"+ALLTRIM(CTQ->CTQ_ITORI)
+				EndIf
+				If !Empty(CTQ->CTQ_CLORI)
+					cEntOri += "-"+ALLTRIM(CTQ->CTQ_CLORI)
+				EndIf
+			EndIf
+			
+			If Empty(CTQ->CTQ_CTPAR)
+				lPesCC 	 	:= !Empty(CTQ->CTQ_CCPAR)
+				lPesItem 	:= !Empty(CTQ->CTQ_ITPAR)
+				lPesClvl 	:= !Empty(CTQ->CTQ_CLPAR)
+				nTipoPeso   := If(CTQ->CTQ_TIPO = "1", 3, 4)
+				
+				For nX := 1 To Len(aSaldos)
+					aSaldos[nX][3] := 0
+				Next
+				
+				nX := 0
+				For nX := 1 To Len(aCols)
+					
+					If lMoedaEsp // Moeda especifica
+						If nX != Val(MV_PAR09)
+							Loop
+						EndIf
+					Endif
+					
+					If lPesClVl
+						dbSelectArea("CTI")
+						dbSetOrder(4)
+						cMoeda := StrZero(nX,2)
+						xFilSLD:= xFilial("CTI")
+						
+						MsSeek(xFilSLD+CTQ->CTQ_CLPAR+cMoeda+mv_par10,.F.) // Posiciona na primeira Cl. de Valor
+						
+						While !Eof() .And. CTI->CTI_FILIAL == xFilSLD .And. CTI->CTI_CLVL == CTQ->CTQ_CLPAR
+							
+							cConta := CTI->CTI_CONTA
+							cCusto := ""
+							cItem  := ""
+							While !Eof() .AND. CTI->CTI_FILIAL == xFilSLD .And. CTI->CTI_CLVL == CTQ->CTQ_CLPAR .and. CTI->CTI_CONTA == cConta
+								
+								If CTI->CTI_MOEDA <> cMoeda .or. CTI->CTI_TPSALD <> cTpSald
+									dbSkip()
+									Loop
+								Endif
+								
+								If CTQ->CTQ_TIPO = "1"				/// SE FOR RATEIO DE MOVIMENTO
+									If CTI->CTI_DATA < dDataIni .or. CTI->CTI_DATA > mv_par01
+										dbSkip()
+										Loop
+									EndIf
+								Else								/// SE FOR RATEIO DE SALDO
+									If CTI->CTI_DATA > mv_par01
+										dbSkip()
+										Loop
+									EndIf
+								EndIf
+								
+								If CTI->CTI_CUSTO <> cCusto .or. CTI->CTI_ITEM <> cItem
+									cCusto := CTI->CTI_CUSTO
+									cItem  := CTI->CTI_ITEM
+									
+									If (!lPesCC .or. CTI->CTI_CUSTO == CTQ->CTQ_CCPAR) .And. (!lPesITEM .or. CTI->CTI_ITEM == CTQ->CTQ_ITPAR)
+										If lCT280FILP
+											If !ExecBlock("CT280FILP",.f.,.f.,{"CTI"})
+												dbSelectArea("CTI")
+												dbSkip()
+												Loop
+											EndIf
+										EndIf
+										
+										If (nPesos := Ascan(aPesos, {|x| x[3] == CTI->CTI_CLVL+CTI->CTI_CONTA+CTI_CUSTO+CTI->CTI_ITEM })) <= 0
+											Aadd(aPesos, {	Array(Len(aCols)) , CTI->(Recno()) , CTI->CTI_CLVL + CTI_CONTA + CTI_CUSTO + CTI_ITEM ,CTI->CTI_CONTA })
+											nPesos := Len(aPesos)
+										Endif
+										
+										For nXW := 1 To Len(aCols)
+											If lMoedaEsp // Moeda especifica
+												If nXW != Val(MV_PAR09)
+													Loop
+												EndIf
+											Endif
+											If Empty(aPesos[nPesos][1][nXW]) .and. aPesos[nPesos][1][nXW] <> 0
+												aPesos[nPesos][1][nXW] := MovClass(CTI->CTI_CONTA,CTI->CTI_CUSTO,CTI->CTI_ITEM,CTI->CTI_CLVL,dDataIni,mv_par01,aCols[nXW][1],mv_par10, nTipoPeso)
+												aPesos[nPesos][1][nXW] := Round(aPesos[nPesos][1][nXW] * (CTQ->CTQ_PERBAS / 100),4)
+												aSaldos[nXW][3] += aPesos[nPesos][1][nXW]
+											Endif
+										Next
+										
+									EndIf
+								Endif
+								
+								dbSkip()
+							EndDo
+						Enddo
+						
+					ElseIf lPesItem
+						
+						dbSelectArea("CT4")
+						dbSetOrder(4)
+						cMoeda := StrZero(nX,2)
+						xFilSLD:= xFilial("CT4")
+						MsSeek(xFilSLD+CTQ->CTQ_ITPAR+cMoeda+mv_par10,.T.) // Posiciona no primeiro Item Contabil
+						
+						While !Eof() .And. CT4->CT4_FILIAL == xFilSLD .And. CT4->CT4_ITEM == CTQ->CTQ_ITPAR
+							
+							cConta := CT4->CT4_CONTA
+							cCusto := ""
+							While !Eof() .AND. CT4->CT4_FILIAL == xFilSLD .And. CT4->CT4_ITEM == CTQ->CTQ_ITPAR .and.;
+								CT4->CT4_CONTA == cConta
+								
+								If CT4->CT4_MOEDA <> cMoeda .or. CT4->CT4_TPSALD <> cTpSald
+									dbSkip()
+									Loop
+								Endif
+								
+								If CTQ->CTQ_TIPO = "1"				/// SE FOR RATEIO DE MOVIMENTO
+									If CT4->CT4_DATA < dDataIni .or. CT4->CT4_DATA > mv_par01
+										dbSkip()
+										Loop
+									EndIf
+								Else								/// SE FOR RATEIO DE SALDO
+									If CT4->CT4_DATA > mv_par01
+										dbSkip()
+										Loop
+									EndIf
+								EndIf
+								
+								If CT4->CT4_CUSTO <> cCusto
+									cCusto := CT4->CT4_CUSTO
+									
+									If !lPesCC .or. CT4_CUSTO == CTQ->CTQ_CCPAR
+										If lCT280FILP
+											If !ExecBlock("CT280FILP",.f.,.f.,{"CT4"})
+												dbSelectArea("CT4")
+												dbSkip()
+												Loop
+											EndIf
+										EndIf
+										
+										If (nPesos := Ascan(aPesos, { |x| x[3] == CT4->CT4_ITEM+CT4->CT4_CONTA+CT4_CUSTO })) <= 0
+											Aadd(aPesos, {Array(Len(aCols)),CT4->(Recno()), CT4_ITEM+CT4_CONTA+CT4_CUSTO , CT4->CT4_CONTA })
+											nPesos := Len(aPesos)
+										Endif
+										
+										For nXW := 1 To Len(aCols)
+											If lMoedaEsp // Moeda especifica
+												If nXW != Val(MV_PAR09)
+													Loop
+												EndIf
+											Endif
+											If Empty(aPesos[nPesos][1][nXW]) .and. aPesos[nPesos][1][nXW] <> 0
+												aPesos[nPesos][1][nXW] := MovItem(CT4->CT4_CONTA,CT4->CT4_CUSTO, CT4->CT4_ITEM,dDataIni,mv_par01,aCols[nXW][1],mv_par10, nTipoPeso)
+												aPesos[nPesos][1][nXW] := Round(aPesos[nPesos][1][nXW] * (CTQ->CTQ_PERBAS / 100),4)
+												aSaldos[nXW][3] += aPesos[nPesos][1][nXW]
+											Endif
+										Next
+										
+									Endif
+								Endif
+								dbSkip()
+							EndDo
+						EndDo
+						
+					ElseIf lPesCC
+						dbSelectArea("CT3")
+						dbSetOrder(6)
+						cMoeda := StrZero(nX,2)
+						xFilSLD := xFilial("CT3")
+						MsSeek(xFilSLD+cMoeda+mv_par10+CTQ->CTQ_CCPAR,.T.) // Posiciona na primeira Conta
+						
+						cConta := ""
+						While !Eof() .And. CT3->CT3_FILIAL == xFilSLD .And. CT3->CT3_MOEDA  == cMoeda .And.;
+							CT3->CT3_TPSALD == cTpSald .And. CT3->CT3_CUSTO == CTQ->CTQ_CCPAR
+							
+							If CT3->CT3_MOEDA <> cMoeda .or. CT3->CT3_TPSALD <> cTpSald
+								dbSkip()
+								Loop
+							Endif
+							If CTQ->CTQ_TIPO = "1"				/// SE FOR RATEIO DE MOVIMENTO
+								If CT3->CT3_DATA < dDataIni .or. CT3->CT3_DATA > mv_par01
+									dbSkip()
+									Loop
+								EndIf
+							Else								/// SE FOR RATEIO DE SALDO
+								If CT3->CT3_DATA > mv_par01
+									dbSkip()
+									Loop
+								EndIf
+							EndIf
+							
+							
+							If CT3->CT3_CONTA <> cConta
+								cConta := CT3->CT3_CONTA
+								If lCT280FILP
+									If !ExecBlock("CT280FILP",.f.,.f.,{"CT3"})
+										dbSelectArea("CT3")
+										dbSkip()
+										Loop
+									EndIf
+								EndIf
+								
+								If (nPesos := Ascan(aPesos, { |x| x[3] == CT3->CT3_CUSTO+CT3->CT3_CONTA })) <= 0
+									Aadd(aPesos, {	Array(Len(aCols)), CT3->(Recno()), CT3_CUSTO+CT3_CONTA, CT3->CT3_CONTA })
+									nPesos := Len(aPesos)
+								Endif
+								
+								For nXW := 1 To Len(aCols)
+									If lMoedaEsp // Moeda especifica
+										If nXW != Val(MV_PAR09)
+											Loop
+										EndIf
+									Endif
+									If Empty(aPesos[nPesos][1][nXW]) .and. aPesos[nPesos][1][nXW] <> 0
+										aPesos[nPesos][1][nXW] := MovCusto(CT3->CT3_CONTA,CT3->CT3_CUSTO,dDataIni,mv_par01,aCols[nXW][1],mv_par10, nTipoPeso)
+										aPesos[nPesos][1][nXW] := Round(aPesos[nPesos][1][nXW] * (CTQ->CTQ_PERBAS / 100),4)
+										aSaldos[nXW][3] += aPesos[nPesos][1][nXW]
+									Endif
+								Next
+							Endif
+							
+							CT3->(dbSkip())
+						Enddo
+					Endif
+					
+				Next
+				
+			Endif
+			
+ 			While CTQ->(!Eof()) .And. CTQ->CTQ_FILIAL == cFilCTQ .And. CTQ->CTQ_RATEIO == cCtq_Rateio
+				Aadd(aRateio, CTQ->(Recno()))
+				
+				DbSelectArea("CTQ")
+				DbSkip()
+			Enddo
+			
+			nRecnoCtq := CTQ->(Recno())
+			
+			For nRateio := 1 To Len(aRateio)
+				CTQ->(DbGoto(aRateio[nRateio]))
+				
+				aEntid := GetAEntidades()
+				
+				If lCT280Hist		/// P.ENTRADA PARA ALTERAÇÃO DO HISTORICO
+					cHistorico := ExecBlock("CT280HIST",.F.,.F.,{cHistorico})
+					cHistorico := AllTrim(cHistorico)
+				EndIf
+				
+				
+				If Len(aPesos) > 0
+					For nPesos := 1 To Len(aPesos)
+						Ct280GerRat(@lFirst, @nLinha, @cLinha, @cDoc, @CTF_LOCK, @cSeqLan,;
+						cHistorico+cEntOri, lAtSldBase, aSaldos,;
+						aPesos[nPesos][4],aPesos[nPesos][4],;
+						CTQ->CTQ_CCCPAR,CTQ->CTQ_CCPAR,CTQ->CTQ_ITCPAR,;
+						CTQ->CTQ_ITPAR,CTQ->CTQ_CLCPAR,CTQ->CTQ_CLPAR,;
+						nRateio = Len(aRateio) .And.;
+						nPesos = Len(aPesos), aPesos[nPesos][1], aEntid)
+					Next
+				Else
+					cCTCPAR := CTQ->CTQ_CTCPAR
+					
+					If Empty(cCTCPAR)
+						If !Empty(CTQ->CTQ_CTPAR)
+							cCTCPAR := CTQ->CTQ_CTPAR
+						ElseIf !Empty(CTQ->CTQ_CTORI)
+							cCTCPAR := CTQ->CTQ_CTORI
+						Else
+							CTQ->(DbGoto(nRecnoCtq))
+							Loop
+						EndIf
+					EndIf
+					
+					Ct280GerRat(@lFirst, @nLinha, @cLinha, @cDoc, @CTF_LOCK, @cSeqLan,;
+					cHistorico+cEntOri, lAtSldBase, aSaldos,;
+					cCTCPAR,CTQ->CTQ_CTPAR,;
+					CTQ->CTQ_CCCPAR,CTQ->CTQ_CCPAR,CTQ->CTQ_ITCPAR,;
+					CTQ->CTQ_ITPAR,CTQ->CTQ_CLCPAR,CTQ->CTQ_CLPAR,;
+					nRateio = Len(aRateio),,aEntid)
+				EndIf
+			Next
+			
+			//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			//³ Grava tabela de historico de rateios off-line (CV9) ³
+			//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			CtbHistRat( CTQ->CTQ_RATEIO, mv_par02, mv_par03, cDoc, mv_par01, "CTBA280", "CTQ" )
+			
+			CTQ->(DbGoto(nRecnoCtq))
+		Else
+			CTQ->(MsSeek(cFilCTQ+Soma1(cCtq_Rateio),.T.))
+		Endif
+	Enddo
+EndIf
+
+If CTF_LOCK > 0					/// LIBERA O REGISTRO NO CTF COM A NUMERCAO DO DOC FINAL
+	dbSelectArea( "CTF" )
+	dbGoTo( CTF_LOCK )
+	CtbDestrava(mv_par01,mv_par02,mv_par03,cDoc,@CTF_LOCK)
+Endif
+
+If __lAvisoSP <> Nil .and. __lAvisoSP .and. !IsBlind()
+	//'Erro na chamada do processo - Gravacao de Saldos - CTB150'
+	MsgInfo(STR0010+ CRLF+CRLF+STR0012,cCadastro)//'Deve-se executar reprocessamento de saldos e verificar os rateios gerados.'
+EndIf
+
+Return
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Program   ³Ct280GerRat³ Autor ³ Wagner Mobile Costa  ³ Data ³ 13.11.02 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³ Grava o lancamento de rateio no CT2                        ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³Ct280GerRat(lFirst, nLinha, cLinha, cDoc, CTF_LOCK, cSeqLan,³±±
+±±³          ³            lUltimoLanc)                                    ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³ lFirst   = Indica se esta efetuando o 1o Lancto.           ³±±
+±±³          ³ nLinha   = Numero da linha atual que esta sendo gerado     ³±±
+±±³          ³ USADA PARA COMPARACAO COM O NUMERO MAXIMO DE LINHAS P/ DOC ³±±
+±±³          ³ cLinha   = Numero da linha atual utilizada para gravacao   ³±±
+±±³          ³ cDoc     = Numero do Documento utilizado para gravacao     ³±±
+±±³          ³ CTF_LOCK = Lock de semaforo do documento                   ³±±
+±±³          ³ cSeqLan  = Sequencia do lancamento atual                   ³±±
+±±³          ³ cHistorico = Historico do lancamento de rateio             ³±±
+±±³          ³ lAtSldBase = Indica se devera gerar saldos basicos (CT7 ..)³±±
+±±³          ³ aSaldos  = Array com os saldos por moeda                   ³±±
+±±³          ³ cCt1CPar = Conta a debito do rateio						  ³±±
+±±³          ³ cCt1Par = Conta a credito do rateio						  ³±±
+±±³          ³ cCttCPar = Centro de custo a debito do rateio			  ³±±
+±±³          ³ cCttPar = Centro de custo a credito do rateio			  ³±±
+±±³          ³ cCtdCPar = Item Contabil a debito do rateio			  	  ³±±
+±±³          ³ cCtdPar = Item Contabil a credito do rateio			  	  ³±±
+±±³          ³ cCthCPar = Classe Valor a debito do rateio			  	  ³±±
+±±³          ³ cCthPar = Classe de Valor a credito do rateio			  ³±±
+±±³          ³ lUltimoL = Indica se eh a geracao do ultimo lancto rateio  ³±±
+±±³          ³ aPesos   = Array com os pesos para cada moeda              ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function Ct280GerRat(lFirst, nLinha, cLinha, cDoc, CTF_LOCK, cSeqLan, cHistorico,;
+lAtSldBase, aSaldos, cCt1CPar, cCt1Par, cCttCPar, cCttPar,;
+cCtdCPar, cCtdPar, cCthCPar, cCthPar, lUltimoL, aPesos, aEntid)
+
+Local nX		:= 0
+Local nDif
+Local nSaldo
+Local nValorLanc
+Local lSequen 	:= .T.
+Local cGrvM1 	:= "3"				/// SE DEVE GRAVAR O LANCAMENTO NA MOEDA 1 (P/ PROC. ESPECIFICO) 0=Nao / 1=Vlr < 0 / 2=Vlr > 0
+Local nVlrMX 	:= 0
+Local cSoma  	:= STRZERO(SuperGetMv("MV_SOMA"),1)
+Local lDefTop 	:= IIF(FindFunction("IfDefTopCTB") , IfDefTopCTB() , .F.) // verificar se pode executar query (TOPCONN)
+Local aOutros	:= {}
+Local nEntid
+
+Private cSeqCorr := ""
+
+DEFAULT aEntid := {}
+
+If __lCTB150 == Nil
+	#IFDEF TOP
+		If __lAS400
+			__lCTB150	:= .F.
+		Else
+			__lCTB150	:= ExistProc("CTB150")
+			__lFKInUse	:= FkInUse()
+		EndIf
+	#ELSE
+		__lCTB150	:= .F.
+	#ENDIF
+EndIf
+
+//Chamar a multlock
+aTravas := {}
+IF !Empty(cCT1PAR)
+	AADD(aTravas,cCT1PAR)
+Endif
+IF !Empty(cCT1CPAR)
+	AADD(aTravas,cCT1CPAR)
+Endif
+
+/// VERIFICA SE O SEMAFORO DE CONTAS PERMITE GRAVAÇÃO DOS LANÇAMENTOS/SALDOS
+If CtbCanGrv(aTravas,@lAtSldBase)
+	
+	BEGIN TRANSACTION
+	
+	For nX := 1 To Len(aCols)
+		
+		nSaldo := aSaldos[nX][3]
+		
+		If (mv_par08 == 2 .And. nX <> Val(mv_par09)) .And. nX <> 1
+			Loop
+		Endif
+		
+		If nSaldo == 0 .And. nX <> 1
+			Loop
+		Endif
+		
+		nValorLanc := Round( nSaldo * ( CTQ->CTQ_PERCEN / 100 ) , 4)
+		
+		If aPesos # Nil .and. aPesos[nX] # Nil
+			nValorLanc *= ABS(aPesos[nX]) / ABS(aSaldos[nX][3])
+		Endif
+		
+		If aPesos <> Nil .and. aPesos[nX] <> Nil
+			If ( aPesos[nX] < 0 .and. nValorLanc > 0 ) .or. (aPesos[nX] > 0 .and. nValorLanc < 0)
+				nValorLanc *= -1
+			EndIf
+		Else
+			If (nSaldo < 0 .and. nValorLanc > 0) .or. (nSaldo > 0 .and. nValorLanc < 0)
+				nValorLanc *= -1
+			EndIf
+		EndIf
+		
+		nValorLanc := Round( nValorLanc ,2 ) // faz o arredondamento para a gravação do lançamento
+		
+		// Calcula a diferenca de rateio e ajusta o valor do lancamento
+		aCols[nX][Len(aCols[nX])] += nValorLanc // Valor Lancamento
+		
+		If lUltimoL
+			nDif := nSaldo - aCols[nX][Len(aCols[nX])]
+			
+			IF ( nDif # 0 )
+				nValorLanc := Round( nValorLanc + nDif , 2 )
+			ENDIF
+			
+			/* 			If nDif < 0
+			If nDif < nValorLanc						  /// SO RETIRA SE A DIFERENCA FOR MENOR QUE O VALOR DO LANC.
+			nValorLanc -= ABS(nDif)                   /// PARA NAO GERAR LANC. COM VLR NEGATIVO
+			Endif										  /// CASO CONTRARIO NAO EFETUA AJUSTE DA DIFERENCA
+			Endif
+			*/
+		EndIf
+		
+		aCols[nX][3] := nValorLanc // Valor Lancamento
+		
+		// Saldo origem negativo, lanca a credito na conta partida e outro
+		// a debito na conta rateada (contra partida)
+		If ( nSaldo <> 0 .and. nValorLanc <> 0 ) .or. ( nX == 1 .and. mv_par08 == 2 .and. mv_par09 <> "01" )
+			
+			If (nX == 1 .and. mv_par08 == 2 .and. mv_par09 <> "01")/// SE FOR MOEDA ESPECIFICA DIFERENTE DE MOEDA 01
+				nMoedaPar := val(mv_par09)
+				
+				nVlrMX := NoRound(aSaldos[nMoedaPar][3]*(CTQ->CTQ_PERCEN/100), 4)
+				
+				If aPesos # Nil .and. aPesos[nMoedaPar] # Nil
+					nVlrMX *=  ABS(aPesos[nMoedaPar]) / ABS(aSaldos[nMoedaPar][3])
+				Endif
+				
+				nVlrMX := Round(nVlrMX,2)
+				
+				If aPesos <> Nil .and. aPesos[nMoedaPar] <> Nil
+					If ( aPesos[nMoedaPar] < 0 .and. nVlrMX > 0 ) .or. (aPesos[nMoedaPar] > 0 .and. nVlrMX < 0)
+						nVlrMX *= -1
+					EndIf
+				Else
+					If (aSaldos[nMoedaPar][3] < 0 .and. nVlrMX > 0) .or. (aSaldos[nMoedaPar][3] > 0 .and. nVlrMX < 0)
+						nVlrMX *= -1
+					EndIf
+				EndIf
+				
+				If nVlrMX < 0
+					cGrvM1 := "1"	 /// SO GRAVA NA MOEDA 1 SE HOUVER SALDO NA MOEDA ESPECIFICA
+				ElseIf nVlrMX > 0
+					cGrvM1 := "2"	 /// SO GRAVA NA MOEDA 1 SE HOUVER SALDO NA MOEDA ESPECIFICA
+				Else
+					cGrvM1 := "0"	 /// CASO CONTRARIO NAO IRA GRAVAR O LANCAMENTO
+				EndIf
+			Else
+				cGrvM1 := "3"	 /// POR DEFAULT DEVE GRAVAR O LANCAMENTO
+			Endif
+			
+			
+			// Gravação do lancamento do rateio off
+			If cGrvM1 <> "0"
+			    
+			    nlinha++
+				If lFirst .Or.  nLinha >= MAX_LINHA 
+	   				Do While !ProxDoc(mv_par01,mv_par02,mv_par03,@cDoc,@CTF_LOCK)
+						//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+						//³ Caso o N§ do Doc estourou, incrementa o lote         ³
+						//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+						cLote := strzero(Val(cLote)+1,6)
+						DbSelectArea("SX5")
+						MsSeek(xFilial("SX5")+"09"+If(cModulo=="CTB","CON",cModulo))
+						RecLock("SX5")
+						SX5->X5_DESCRI := Substr(cLote,3,4)
+						MsUnlock()
+					Enddo
+					lFirst := .F.
+					cLinha := "000"
+					nLinha := 1
+					cSeqLan:= "000"
+				Endif  
+
+			  
+				If lSequen
+					cSeqLan := Soma1(cSeqLan)
+					cLinha 	:= Soma1(cLinha)
+					lSequen := .F.
+				EndIf
+				
+				aCols[nX][3] := ABS(aCols[nX][3])
+				
+				If cPaisLoc == 'CHI' .and. Val(cLinha) < 2  // a partir da segunda linha do lanc., o correlativo eh o mesmo
+					cSeqCorr := CTBSqCor( CTBSubToPad(cSubLote) )
+				EndIf
+				
+				nRecLan := 0
+				nRecPos	:= 0
+				
+				aOutros := {}
+				For nEntid := 1 to Len(aEntid)
+					&("M->"+"CT2_EC"+StrZero(nEntid+4, 2)+"DB")	:= aEntid[nEntid][1]
+					AADD(aOutros,"CT2_EC"+StrZero(nEntid+4, 2)+"DB")
+					&("M->"+"CT2_EC"+StrZero(nEntid+4, 2)+"CR")	:= aEntid[nEntid][2]
+					AADD(aOutros,"CT2_EC"+StrZero(nEntid+4, 2)+"CR")
+				Next
+				
+				If nValorLanc < 0 .or. cGrvM1 == "1"
+					GravaLanc(	mv_par01,mv_par02,mv_par03,cDoc,cLinha,"3",aCols[nX][1],;
+					mv_par05,cCt1CPar, cCt1Par, cCttCPar, cCttPar,;
+					cCtdCPar, cCtdPar, cCthCPar, cCthPar,;
+					ABS(nValorLanc),cHistorico,mv_par10,cSeqLan,3,lAtSldBase,;
+					aCols,cEmpAnt,cFilAnt,0,;
+					,,,, "CTBA280" ,,,aOutros,,@nRecLan,,,,, CTQ->CTQ_INTERC)
+					
+				ElseIf nValorLanc > 0 .or. cGrvM1 == "2"
+					GravaLanc(	mv_par01,mv_par02,mv_par03,cDoc,cLinha,"3",aCols[nX][1],;
+					mv_par05,cCt1Par, cCt1CPar, cCttPar, cCttCPar,;
+					cCtdPar, cCtdCPar, cCthPar, cCthCPar, nValorLanc,cHistorico,;
+					mv_par10,cSeqLan,3,lAtSldBase,aCols,cEmpAnt,cFilAnt,0,;
+					,,,, "CTBA280" ,,,aOutros,,@nRecLan,,,,, CTQ->CTQ_INTERC)
+				Endif
+				
+				CT2->(dbCommit())										/// SOMENTE DEPOIS DE ATUALIZADA A LIB
+				
+				If lDefTop .And. !__lAS400 .and. __lCTB150
+					nRecPos := CT2->(Recno())
+					If nRecPos <> nRecLan
+						CT2->(dbGoTo(nRecLan))
+					EndIf
+					
+					aResult := TCSPEXEC( xProcedures('CTB150'), IIf( lFWCodFil, FWGETCODFILIAL, SM0->M0_CODFIL ), CT2->CT2_LOTE, CT2->CT2_SBLOTE,CT2->CT2_DOC, Dtos(CT2->CT2_DATA)	, "3"				 , cSoma 			   , CT2->CT2_LINHA, CT2->CT2_MOEDLC	,'0'						, If(__lFKInUse, '1' , '0' ))
+					
+					If Empty(aResult) .and. __lAvisoSP == Nil
+						If !IsBlind()
+							MsgAlert(STR0010)//'Erro na chamada do procedure - Gravacao de Saldos - CTB150'
+							If MsgYesNo(STR0011)//"Deseja cancelar esta mensagem caso volte a ocorrer ? "
+								__lAvisoSP := .T.
+							EndIf
+						EndIf
+					Endif
+					
+					If nRecPos <> nRecLan
+						CT2->(dbGoTo(nRecPos))
+					EndIf
+				Else
+					// efetua a gravação dos saldos para o lancamento de rareio
+					If nValorLanc < 0 .or. cGrvM1 == "1"
+						CtbGravSaldo(	mv_par02, mv_par03 , cDoc    , mv_par01, '3'    , aCols[nX][1] , cCt1CPar  ,;
+									cCt1Par , cCttCPar , cCttPar , cCtdCPar, cCtdPar, cCthCPar     , cCthPar   ,;
+									ABS(nValorLanc)    , mv_par10, 3  , "" , ""  , "" , "" , "" ,  "" , "" , "" , 0 ,;
+									  " "," ", "  ", __lCusto, __lItem,__lClVL, Abs(nSaldo),,,,,,,,,,,,,,aEntid )
+					ElseIf nValorLanc > 0 .or. cGrvM1 == "2"
+						CtbGravSaldo(	mv_par02, mv_par03 , cDoc    , mv_par01, '3'    , aCols[nX][1] , cCt1Par,;
+						cCt1CPar ,  cCttPar , cCttCPar , cCtdPar, cCtdCPar,  cCthPar, cCthCPar     ,;
+						ABS(nValorLanc)    , mv_par10, 3  , "" , ""  , "" , "" , "" , "" , "" , "" , 0 , " ",;
+						" ", "  ", __lCusto, __lItem,__lClVL, Abs(nSaldo),,,,,,,,,,,,,, aEntid )
+					EndIf
+				EndIf
+			EndIf
+		Endif
+	Next
+	END TRANSACTION
+EndIF
+
+Return .T.
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³CT280CrtOkºAutor  ³Renato F. Campos    º Data ³  08/06/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Rotina de Validação dos parametros                         º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                        º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function CT280CrtOk()
+Local aSaveArea	:= GetArea()
+Local lRet 		:= .T.
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Antes de iniciar o processamento, verifico os parametros ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Pergunte( "CTB280", .F. )
+
+// Data de referencia nao preenchida.
+IF lRet .And. Empty(mv_par01)
+	lRet := .F.
+	Help(" ",1,"NOCTBDTLP")
+	ProcLogAtu("ERRO","NOCTBDTLP",Ap5GetHelp("NOCTBDTLP"))
+Endif
+
+// Lote nao preenchido
+IF lRet .And. Empty(mv_par02)
+	lRet := .F.
+	Help(" ",1,"NOCT280LOT")
+	ProcLogAtu("ERRO","NOCT280LOT",Ap5GetHelp("NOCT280LOT"))
+Endif
+
+// Sub Lote nao preenchido
+IF lRet .And. Empty(mv_par03)
+	lRet := .F.
+	Help(" ",1,"NOCTSUBLOT")
+	ProcLogAtu("ERRO","NOCTSUBLOT",Ap5GetHelp("NOCTSUBLOT"))
+Endif
+
+// Documento nao preenchido.
+IF lRet .And. Empty(mv_par04)
+	lRet := .F.
+	Help(" ",1,"NOCT280DOC")
+	ProcLogAtu("ERRO","NOCT280DOC",Ap5GetHelp("NOCT280DOC"))
+Endif
+
+// Historico Padrao nao preenchido
+IF lRet .And. Empty(mv_par05)
+	lRet := .F.
+	Help(" ",1,"CTHPVAZIO")
+	ProcLogAtu("ERRO","CTHPVAZIO",Ap5GetHelp("CTHPVAZIO"))
+Endif
+
+If lRet
+	//Historico Padrao nao existe no cadastro.
+	dbSelectArea("CT8")
+	dbSetOrder(1)
+	
+	IF ! dbSeek( xFilial( "CT8" ) + mv_par05 )
+		lRet := .F.
+		Help(" ",1,"CT280NOHP")
+		ProcLogAtu("ERRO","CT280NOHP",Ap5GetHelp("CT280NOHP"))
+	Endif
+Endif
+
+// Rateio inicial e final nao preenchidos.
+IF lRet .And. Empty(mv_par06) .And. Empty(mv_par07)
+	lRet := .F.
+	Help(" ",1,"NOCT280RT")
+	ProcLogAtu("ERRO","NOCT280RT",Ap5GetHelp("NOCT280RT"))
+Endif
+
+// Moeda especifica nao preenchida
+IF lRet .And. mv_par08 == 2 .And. Empty(mv_par09)
+	lRet := .F.
+	Help(" ",1,"NOCTMOEDA")
+	ProcLogAtu("ERRO","NOCTMOEDA",Ap5GetHelp("NOCTMOEDA"))
+Endif
+
+// Tipo de saldo nao preenchido
+IF lRet .And. Empty(mv_par10)
+	lRet := .F.
+	Help(" ",1,"NO280TPSLD")
+	ProcLogAtu("ERRO","NO280TPSLD",Ap5GetHelp("NO280TPSLD"))
+Endif
+
+//Verificar se o calendario da data solicitada esta encerrado
+IF lRet .And. ! CtbValiDt(1,mv_par01,,mv_par10)
+	lRet := .F.
+	ProcLogAtu("ERRO","CTBVALIDT","CTBVALIDT")
+EndIf
+
+// Efetua a validação do rateio
+IF lRet .And. ! CT280RTOK( mv_par06 , mv_par07 )
+	lRet := .F.
+Endif
+
+IF lRet .And. ExistBlock( "CT280MVOK" )
+	lRet := ExecBlock( "CT280MVOK", .F., .F. )
+Endif
+
+RestArea(aSaveArea)
+
+Return lRet
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³GetSldRat ºAutor  ³Renato F. Campos    º Data ³  08/06/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³                                                            º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                        º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Static Function GetSldRat( dDataIni , aSaldos , lSaldo , lIncProc )
+Local aSaveArea	:= GetArea()
+Local nMoeda	:= 1
+Local nX		:= 1
+
+DEFAULT lSaldo 		:= .T.
+DEFAULT aSaldos		:= {}
+DEFAULT lIncProc	:= .F.
+
+// tratativa para a Moeda Especifica
+If MV_PAR08 == 2
+	nMoeda := VAL( mv_par09 )
+Endif
+
+// percorro os itens da aCols
+For nX := nMoeda To Len( aCols )
+	
+	IF lIncProc
+		IncProc( STR0005 + CTQ->CTQ_CTORI + STR0006 + aCols[nX][1]+" "+aCols[nX][2]) //"Obtendo saldo da conta: " ## " moeda "
+	Endif
+	
+	aSaldos[nX][3] := 0
+	
+	If ! Empty(CTQ->CTQ_CTORI)
+		
+		If ! Empty(CTQ->CTQ_CLORI)
+			
+			// Saldo da conta/centro de custo/Item/Classe de Valor
+			If CTQ->CTQ_TIPO = "1"
+				aSaldos[nX][3] := MovClass(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,CTQ->CTQ_ITORI,CTQ->CTQ_CLORI,dDataIni,mv_par01,aCols[nX][1],mv_par10, 3)
+			Else
+				aSaldos[nX][3] := SaldoCTI(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,CTQ->CTQ_ITORI,CTQ->CTQ_CLORI,mv_par01,aCols[nX][1],mv_par10)[1]
+			Endif
+			
+		ElseIf ! Empty(CTQ->CTQ_ITORI)
+			
+			// Saldo da conta/centro de custo/Item
+			If CTQ->CTQ_TIPO = "1"
+				aSaldos[nX][3] := MovItem(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,CTQ->CTQ_ITORI,dDataIni,mv_par01,aCols[nX][1],mv_par10, 3)
+			Else
+				aSaldos[nX][3] := SaldoCT4(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,CTQ->CTQ_ITORI,mv_par01,aCols[nX][1],mv_par10)[1]
+			Endif
+			
+		ElseIf ! Empty(CTQ->CTQ_CCORI)
+			
+			// Saldo da conta/centro de custo
+			If CTQ->CTQ_TIPO = "1"
+				aSaldos[nX][3] := MovCusto(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,dDataIni,mv_par01,aCols[nX][1],mv_par10, 3)
+			Else
+				aSaldos[nX][3] := SaldoCT3(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,mv_par01,aCols[nX][1],mv_par10)[1]
+			Endif
+			
+		Else
+			// Saldo da conta
+			If CTQ->CTQ_TIPO = "1"
+				aSaldos[nX][3] := MovConta(CTQ->CTQ_CTORI,dDataIni,mv_par01,aCols[nX][1],mv_par10, 3)
+			Else
+				aSaldos[nX][3] := SaldoCT7(CTQ->CTQ_CTORI,mv_par01,aCols[nX][1],mv_par10)[1]
+			Endif
+		EndIf
+		
+	ElseIf 	!Empty(CTQ->CTQ_CLORI) // classe de valor
+		aSaldos[nX][3] := MovClass(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,CTQ->CTQ_ITORI,CTQ->CTQ_CLORI,dDataIni,mv_par01,aCols[nX][1],mv_par10, If(CTQ->CTQ_TIPO = "1", 3, 4))
+		
+	ElseIf	!Empty(CTQ->CTQ_ITORI) // Item
+		aSaldos[nX][3] := MovItem(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,CTQ->CTQ_ITORI,dDataIni,mv_par01,aCols[nX][1],mv_par10,If(CTQ->CTQ_TIPO = "1", 3, 4))
+		
+	ElseIf 	!Empty(CTQ->CTQ_CCORI) // Centro de custo
+		aSaldos[nX][3] := MovCusto(CTQ->CTQ_CTORI,CTQ->CTQ_CCORI,dDataIni,mv_par01,aCols[nX][1],mv_par10, If(CTQ->CTQ_TIPO = "1", 3, 4))
+		
+	Endif
+	
+	aSaldos[nX][3] := Round( NoRound( aSaldos[nX][3] * (CTQ->CTQ_PERBAS / 100) , 4 ) , 4)
+	
+	lSaldo := aSaldos[nX][3] # 0 .Or. lSaldo
+	
+	aCols[nX][Len(aCols[nX])] := 0
+	
+	aCols[nX][2] := If(nX = 1, "1", "4")
+	
+	// Se for moeda especifica, simplesmente saio do loop
+	If MV_PAR08 == 2
+		EXIT
+	Endif
+Next
+
+aCols[1][2]	:= If( aSaldos[1][3] = 0, "5", "1")
+
+RestArea(aSaveArea)
+
+Return
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³Ct280TCSP ºAutor  ³Renato F. Campos    º Data ³  08/06/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³                                                            º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                        º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Function Ct280TCSP( cProcName , cRatIni , cRatFim, dDataIni , lMudaHist , cHistorico )
+Local aResult
+Local lRet := .T.
+
+DEFAULT cProcName 	:= "CTB068"
+DEFAULT cCtq_Rateio := ''
+DEFAULT dDataIni 	:= dDataBase
+DEFAULT cHistorico 	:= ''
+
+aResult := TCSPExec( xProcedures(cProcName), IIf( lFWCodFil, FWGETCODFILIAL, SM0->M0_CODFIL ),  cRatIni , cRatFim ,  mv_par02,;
+mv_par03,   mv_par04,  mv_par09,  Iif(mv_par08 = 2, '1', '0'), dtos(dDataIni),;
+dtos(mv_par01),  mv_par10,  Iif(lMudaHist, '1', '0'), cHistorico, mv_par05,;
+IIf( lFWCodFil, FWGETCODFILIAL, SM0->M0_CODFIL ), SM0->M0_CODIGO )
+
+If Empty(aResult)
+	lRet := .F.
+	ProcLogAtu( "ERRO",STR0015,STR0016 ) // "Stored Procedure" ## "Erro na chamada do processo Rateio Off-Line"
+	
+	If !Isblind()
+		MsgAlert( STR0016,STR0015+" "+cProcName )//'Erro na chamada do processo Rateio Off-Line ' ## "Stored Procedure "
+	Else
+		CONOUT( STR0016+ " " + STR0015 + ' ' + cProcName  )
+	EndIf
+	
+Elseif aResult[1] == "01" .or. aResult[1] == "1"
+	lRet := .T.
+	ProcLogAtu( "MENSAGEM",STR0015, STR0001 + " OK" ) // 'Rateio Offline OK'
+	
+	If !Isblind()
+		MsgInfo( STR0001 + " OK" ) //'Rateio Offline OK'
+	EndIf
+Else
+	lRet := .F.
+	ProcLogAtu( "ERRO",STR0015,STR0017 )
+	
+	If !Isblind()
+		MsgAlert( STR0017,STR0015+cProcName ) // 'Rateio Off-Line com erro '
+	Else
+		CONOUT( STR0017 + ' - '+ STR0015 + " " + cProcName  )
+	EndIf
+Endif
+
+Return lRet
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³Ct280RtOk ºAutor  ³Renato F. Campos    º Data ³  08/07/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Validação das entidades do rateio somente para topconn      º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Function CT280RTOK(cRatIni, cRatFim)
+Local lRet	  := .T.
+Local cAliasE := "TMPENT"
+
+DEFAULT cRatIni := ""
+DEFAULT cRatFim := Replicate( "Z" , len( CTQ->CTQ_RATEIO ) )
+
+#IFNDEF TOP
+	ProcLogAtu( "MENSAGEM","CT280RTOK" , STR0018 ) // "Rotina disponivel somente para TOPConn!"
+	RETURN .T.
+#ENDIF
+
+// verifica se o parametro de validação das entidades está habilitado.
+// lembrando que a execução dessa rotina é opcional
+IF ! GetNewPar( "MV_VLENTRT" , .F. )
+	ProcLogAtu( "MENSAGEM","MV_VLENTRT" , STR0019 ) // "Parametro de verificação das entidades está desligado!"
+	RETURN .T.
+ENDIF
+
+// rotina de retorno dos rateios bloqueados
+lRet := GetRtBlqEnt( cAliasE , cRatIni , cRatFim )
+
+IF lRet
+	DbSelectArea( cAliasE )
+	DbGoTop()
+	
+	WHILE (cAliasE)->( ! Eof() )
+		ProcLogAtu( "MENSAGEM","CT280RTOK" , STR0001 + " " + (cAliasE)->CTQ_RATEIO + STR0020 ) // "Rateio Off-Line" ## " com entidade(s) bloqueada(s)."
+		Conout( STR0001 + " " + (cAliasE)->CTQ_RATEIO + STR0020 ) // "Rateio Off-Line" ## " com entidade(s) bloqueada(s)."
+		
+		(cAliasE)->( DbSkip() )
+	ENDDO
+	
+	// verifica se o parametro de bloqueio do rateio está ativo caso encontre algum rateio com entidade bloqueada
+	IF lRet .And. GetNewPar( "MV_BLQRAT" , .F. )
+		lRet := Ct280BlqRt( cAliasE )
+	ENDIF
+ENDIF
+
+// fecha o cursor utilizado pela rotina
+If ( Select ( cAliasE ) <> 0 )
+	dbSelectArea ( cAliasE )
+	dbCloseArea ()
+Endif
+
+RETURN lRet
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³GetRtBlqEntºAutor  ³Renato F. Campos   º Data ³  08/12/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Retorna um cursor com os rateios bloqueados                º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+FUNCTION GetRtBlqEnt( cAliasRT , cRatIni , cRatFim )
+Local cQuery, cFrom, cWhere
+Local lMSBLQL := IIF( CTQ->( FieldPos( "CTQ_MSBLQL" )) > 0,.T.,.F.)
+Local lSTATUS := IIF( CTQ->( FieldPos( "CTQ_STATUS" )) > 0,.T.,.F.)
+Local lret	  := .T.
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ RFC                                                       ³
+//³	MONTAGEM DO WHERE                                         ³
+//³                                                           ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+// montagem do from padrão
+cFrom  := " FROM " + RetSqlName( "CTQ" ) + " CTQ "
+
+// montagem do where padrão
+cWhere := " CTQ_FILIAL = '" + xFilial("CTQ") + "'"
+
+IF ! Empty( cRatIni )
+	cWhere += " AND CTQ_RATEIO >= '" + cRatIni + "'"
+Endif
+
+IF ! Empty( cRatFim )
+	cWhere += " AND CTQ_RATEIO <= '" + cRatFim + "'"
+Endif
+
+IF lMSBLQL
+	// somente rateios desbloqueados ou sem status de bloqueio
+	cWhere += " AND CTQ_MSBLQL IN ( ' ','2' ) "
+Endif
+
+IF lSTATUS
+	// somente rateios desbloqueados ou sem status de bloqueio
+	cWhere += " AND CTQ_STATUS IN ( ' ','1' ) "
+Endif
+
+cWhere += " AND D_E_L_E_T_ = ' '"
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ RFC                                                       ³
+//³	MONTAGEM DA QUERY PRINCIPAL                               ³
+//³                                                           ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cQuery := " SELECT CTQ_RATEIO FROM "
+cQuery += " 		("
+
+// Partidas
+cQuery += " SELECT DISTINCT CTQ_RATEIO, CTQ_CTORI AS CONTA"
+
+IF __lCusto
+	cQuery += ", CTQ_CCORI AS CUSTO "
+Endif
+IF __lItem
+	cQuery += ", CTQ_ITORI AS ITEM  "
+Endif
+IF __lClVL
+	cQuery += ", CTQ_CLORI AS CLVL  "
+Endif
+
+cQuery += "   FROM " + RetSqlName( "CTQ" ) + " CTQ "
+cQuery += "  WHERE " + cWhere
+
+cQuery += " UNION "
+
+// Contra-partidas
+cQuery += " SELECT DISTINCT CTQ_RATEIO, CTQ_CTPAR AS CONTA"
+
+IF __lCusto
+	cQuery += ", CTQ_CCPAR AS CUSTO "
+Endif
+IF __lItem
+	cQuery += ", CTQ_ITPAR AS ITEM  "
+Endif
+IF __lClVL
+	cQuery += ", CTQ_CLPAR AS CLVL  "
+Endif
+
+cQuery += "   FROM " + RetSqlName( "CTQ" ) + " CTQ "
+cQuery += "  WHERE " + cWhere
+
+cQuery += " UNION "
+
+// itens de contra partida
+cQuery += " SELECT DISTINCT CTQ_RATEIO, CTQ_CTCPAR AS CONTA"
+
+IF __lCusto
+	cQuery += ", CTQ_CCCPAR AS CUSTO "
+Endif
+IF __lItem
+	cQuery += ", CTQ_ITCPAR AS ITEM  "
+Endif
+IF __lClVL
+	cQuery += ", CTQ_CLCPAR AS CLVL  "
+Endif
+
+cQuery += "   FROM " + RetSqlName( "CTQ" ) + " CTQ "
+cQuery += "  WHERE " + cWhere
+
+// alias para a tabela
+cQuery += " 		) ENT "
+cQuery += " WHERE ("
+
+// filtro da conta
+cQuery += " 		ENT.CONTA IN ( "
+cQuery += "				SELECT CT1.CT1_CONTA	"
+cQuery += "			 	  FROM " + RetSqlName( "CT1" ) + " CT1 "
+cQuery += "			 	 WHERE CT1.CT1_FILIAL = '" + xFilial("CT1") + "' "
+cQuery += "			 	   AND CT1.CT1_BLOQ = '1' "
+cQuery += "			 	   AND CT1.D_E_L_E_T_ = ' '"
+cQuery += " 	    	 )"
+
+IF __lCusto
+	cQuery += " 		OR"
+	
+	// filtro do custo
+	cQuery += " 		ENT.CUSTO IN ( "
+	cQuery += "				SELECT CTT.CTT_CUSTO	"
+	cQuery += "			 	  FROM " + RetSqlName( "CTT" ) + " CTT "
+	cQuery += "			 	 WHERE CTT.CTT_FILIAL = '" + xFilial("CTT") + "' "
+	cQuery += "			 	   AND CTT.CTT_BLOQ = '1' "
+	cQuery += "			 	   AND CTT.D_E_L_E_T_ = ' '"
+	cQuery += " 	    	 )"
+Endif
+
+IF __lItem
+	cQuery += " 		OR"
+	
+	// filtro do Item
+	cQuery += " 		ENT.ITEM IN ( "
+	cQuery += "				SELECT CTD.CTD_ITEM	"
+	cQuery += "			 	  FROM " + RetSqlName( "CTD" ) + " CTD "
+	cQuery += "			 	 WHERE CTD.CTD_FILIAL = '" + xFilial("CTD") + "' "
+	cQuery += "			 	   AND CTD.CTD_BLOQ = '1' "
+	cQuery += "			 	   AND CTD.D_E_L_E_T_ = ' '"
+	cQuery += " 	    	 )"
+Endif
+
+IF __lClVL
+	cQuery += " 		OR"
+	
+	// filtro do Classe de Valor
+	cQuery += " 		ENT.CLVL IN ( "
+	cQuery += "				SELECT CTH.CTH_CLVL	"
+	cQuery += "			 	  FROM " + RetSqlName( "CTH" ) + " CTH "
+	cQuery += "			 	 WHERE CTH.CTH_FILIAL = '" + xFilial("CTH") + "' "
+	cQuery += "			 	   AND CTH.CTH_BLOQ = '1' "
+	cQuery += "			 	   AND CTH.D_E_L_E_T_ = ' '"
+	cQuery += " 	    	 )"
+Endif
+
+cQuery += "			)"
+cQuery += " GROUP BY CTQ_RATEIO"
+
+cQuery := ChangeQuery( cQuery )
+
+If ( Select ( cAliasRT ) <> 0 )
+	dbSelectArea ( cAliasRT )
+	dbCloseArea ()
+Endif
+
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAliasRT,.T.,.F.)
+
+If ( Select ( cAliasRT ) <= 0 )
+	ProcLogAtu( "ERRO","GETRTBLQENT" , STR0024 ) // "Erro na criação do cursor das entidades bloqueadas."
+	lRet := .F.
+Endif
+
+RETURN lRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³Ct280BlqRtºAutor  ³Microsiga           º Data ³  08/12/08   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³                                                            º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                        º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+FUNCTION Ct280BlqRt( cAliasE )
+Local cFilCTQ 	:= xFilial( "CTQ" )
+Local lRet		:= .T.
+Local lMSBLQL 	:= IIF( CTQ->( FieldPos( "CTQ_MSBLQL" )) > 0,.T.,.F.)
+Local lSTATUS 	:= IIF( CTQ->( FieldPos( "CTQ_STATUS" )) > 0,.T.,.F.)
+
+IF !lMSBLQL .OR. !lSTATUS
+	ProcLogAtu( "ERRO","CT280BLQRT", STR0021 + "," + STR0022 ) // "Erro na atualização dos campos de bloqueio" ## "campos não criados."
+	RETURN .T.
+ENDIF
+
+dbSelectArea("CTQ")
+dbSetOrder(1)
+
+DbSelectArea( cAliasE )
+DbGoTop()
+WHILE (cAliasE)->( !Eof() )
+	
+	#IFDEF TOP
+		cQuery := "UPDATE "
+		cQuery += RetSqlName( "CTQ" ) + " "
+		cQuery += " SET   CTQ_MSBLQL = '1'"
+		cQuery += "     , CTQ_STATUS = '3'"
+		cQuery += " WHERE CTQ_FILIAL = '" + cFilCTQ + "' "
+		cQuery += "   AND CTQ_RATEIO = '" + (cAliasE)->CTQ_RATEIO + "'"
+		cQuery += "   AND D_E_L_E_T_ = ' '"
+		
+		IF TcSqlExec( cQuery ) <> 0
+			UserException( STR0021 + RetSqlName("CTQ") + CRLF + STR0023 + CRLF + TCSqlError() ) //"Erro na atualização dos campos de bloqueio " ## "Processo Cancelado"
+			ProcLogAtu( "ERRO","CT280BLQRT" , STR0021 + " " +  (cAliasE)->CTQ_RATEIO + " " + TCSqlError() )
+			lRet := .F.
+		ELSE
+			
+		ENDIF
+		
+	#ELSE
+		dbSelectArea( "CTQ" )
+		DbSeek( cFilCTQ + (cAliasE)->CTQ_RATEIO )
+		
+		WHILE CTQ->CTQ_FILIAL == cFilCTQ .And. CTQ->CTQ_RATEIO == (cAliasE)->CTQ_RATEIO
+			RecLock( "CTQ", .F. )
+			
+			CTQ->CTQ_MSBLQL	:= '1'
+			CTQ->CTQ_STATUS	:= '3'
+			
+			MsUnLock()
+			
+			CTQ->( DBSKIP() )
+		ENDDO
+	#ENDIF
+	
+	(cAliasE)->( DBSKIP() )
+ENDDO
+
+RETURN lRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o	 ³AcertaSXD ³ Autor ³ Simone Mie Sato	 	³ Data ³ 04/01/06 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³Cria registro no Arq. SXD para execucao do Schedule   	  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso		 ³SIGACTB													  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function AcertaSXD(lAuto)
+Local aArea	:= GetArea()
+
+If !lAuto
+	SXD->(DbSetOrder(1))
+	If !SXD->(DbSeek("CTBA280"))
+		DbSelectArea("SXD")
+		RecLock("SXD",.T.)
+		Replace XD_TIPO 	with "P"
+		Replace XD_FUNCAO 	with "CTBA280"
+		Replace XD_PERGUNT 	with "CTB280"
+		Replace XD_PROPRI 	with "S"
+		Replace XD_TITBRZ 	with "Rateios Off-Line"
+		Replace XD_TITSPA 	with "Prorrateos Off-Line"
+		Replace XD_TITENG 	with "Off-Line Proration"
+		Replace XD_DESCBRZ 	with "Rateios Off-Line"
+		Replace XD_DESCSPA 	with "Prorrateos Off-Line"
+		Replace XD_DESCENG 	with "Off-Line Proration"
+		MsUnLock()
+	EndIf
+EndIf
+RestArea(aArea)
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³GetAEntidadesºAutor  ³Totvs            º Data ³  02/12/10   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Retorna um array com as novas entidades                     º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function GetAEntidades()
+Local aArea		:= GetArea()
+Local aAreaCT0	:= CT0->( GetArea() )
+Local aReturn	:= {}
+
+DbSelectArea( "CT0" )
+CT0->( DbSetOrder( 1 ) )
+CT0->( dbSeek(xFilial("CT0")) )
+Do While CT0->CT0_FILIAL==xFilial("CT0") .And. !CT0->(Eof())
+	// Desconsidera as 4 entidades do padrao
+	If Val( CT0->CT0_ID ) > 4
+		aAdd( aReturn, { 	CTQ->&("CTQ_E"+CT0->CT0_ID+"CP"),;
+							CTQ->&("CTQ_E"+CT0->CT0_ID+"PAR"),;
+							0,;
+							0 } )
+	EndIf
+	
+	CT0->( DbSkip() )
+EndDo
+
+RestArea( aAreaCT0 )
+RestArea( aArea )
+
+Return aReturn

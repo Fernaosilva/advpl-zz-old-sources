@@ -1,0 +1,2227 @@
+#INCLUDE "JURA158.CH"
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "PARMTYPE.CH" 
+#INCLUDE "FWMVCDEF.CH"
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JURA158
+Inclusão de tipos de assuntos jurídicos
+
+@author André Spirigoni Pinto
+@since 23/09/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JURA158()
+
+Local oBrowse
+oBrowse := FWMBrowse():New()
+oBrowse:SetAlias('NYB')
+oBrowse:SetDescription(STR0008)//"Cadastro de Tipos de Assunto Jurídico"
+
+JurSetBSize( oBrowse )
+
+oBrowse:Activate()
+	
+Return NIL
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} MenuDef
+Menu Funcional
+
+@return aRotina - Estrutura
+[n,1] Nome a aparecer no cabecalho
+[n,2] Nome da Rotina associada
+[n,3] Reservado
+[n,4] Tipo de Transação a ser efetuada:
+1 - Pesquisa e Posiciona em um Banco de Dados
+2 - Simplesmente Mostra os Campos
+3 - Inclui registros no Bancos de Dados
+4 - Altera o registro corrente
+5 - Remove o registro corrente do Banco de Dados
+6 - Alteração sem inclusão de registros
+7 - Cópia
+8 - Imprimir
+[n,5] Nivel de acesso
+[n,6] Habilita Menu Funcional
+
+@author André Spirigoni Pinto
+@since 18/07/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function MenuDef()
+Local aRotina := {}
+
+aAdd( aRotina, { STR0001, "PesqBrw"        , 0, 1, 0, .T. } ) // "Pesquisar"
+aAdd( aRotina, { STR0002, "VIEWDEF.JURA158", 0, 2, 0, NIL } ) // "Visualizar"
+aAdd( aRotina, { STR0003, "VIEWDEF.JURA158", 0, 3, 0, NIL } ) // "Incluir"
+aAdd( aRotina, { STR0004, "VIEWDEF.JURA158", 0, 4, 0, NIL } ) // "Alterar"
+aAdd( aRotina, { STR0005, "VIEWDEF.JURA158", 0, 5, 0, NIL } ) // "Excluir"
+aAdd( aRotina, { STR0007, "JA158CLOTE", 0, 3, 0, NIL } ) // "Campos em Lote"
+aAdd( aRotina, { STR0073, "J163AjuNVH", 0, 3, 0, NIL } ) // "Atualizar Nome Tabela"
+
+Return aRotina
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ViewDef
+View de dados de Time Sheets dos Profissionais
+
+@author André Spirigoni Pinto
+@since 19/07/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ViewDef()
+Local oView
+Local oModel  := ModelDef()
+Local oStructNYB := FWFormStruct( 2, "NYB" )
+Local oStructNYC := FWFormStruct( 2, 'NYC' )
+Local oStructNVJ := FWFormStruct( 2, 'NVJ' )
+Local oStructNUZ := FWFormStruct( 2, 'NUZ' )
+Local oStructNYD := FWFormStruct( 2, 'NYD' )
+Local oStructNZN := FWFormStruct( 2, 'NZN' )
+
+oStructNYC:RemoveField( "NYC_CTPASJ" )
+oStructNVJ:RemoveField( "NVJ_CASJUR" )
+oStructNVJ:RemoveField( "NVJ_DASJUR" )
+oStructNUZ:RemoveField( "NUZ_CTAJUR" )
+oStructNUZ:RemoveField( "NUZ_DTAJUR" )
+oStructNYD:RemoveField( "NYD_CTPASJ" )
+oStructNZN:RemoveField( "NZN_TIPOAS" )
+
+JurSetAgrp( 'NYB',, oStructNYB )
+
+oView := FWFormView():New()
+oView:SetModel( oModel )
+oView:AddField( "JURA158_NYB", oStructNYB, "NYBMASTER"  )
+oView:AddGrid( "JURA158_NYC", oStructNYC, "NYCDETAIL" )
+oView:AddGrid( "JURA158_NVJ", oStructNVJ, "NVJDETAIL" )
+oView:AddGrid( "JURA158_NUZ", oStructNUZ, "NUZDETAIL" )
+oView:AddGrid( "JURA158_NYD", oStructNYD, "NYDDETAIL" )
+oView:AddGrid( "JURA158_NZN", oStructNZN, "NZNDETAIL" )
+
+oView:CreateHorizontalBox( 'SUPERIOR', 40 )
+oView:CreateHorizontalBox( 'INFERIOR', 60 )
+
+oView:CreateFolder("FOLDER_01","INFERIOR")
+oView:AddSheet("FOLDER_01", "ABA_NYC", STR0009 )//"Guias"
+oView:AddSheet("FOLDER_01", "ABA_NVJ", STR0010 )//"Pesquisas"
+oView:AddSheet("FOLDER_01", "ABA_NUZ", STR0011 )//"Campos"
+oView:AddSheet("FOLDER_01", "ABA_NYD", STR0012 )//"Exceção Campos"
+oView:AddSheet("FOLDER_01", "ABA_NZN", STR0081 )//"Relat�rios"
+
+oView:CreateHorizontalBox("FORMFOLDERNYC",100,,,'FOLDER_01',"ABA_NYC")
+oView:CreateHorizontalBox("FORMFOLDERNVJ",100,,,'FOLDER_01',"ABA_NVJ")
+oView:CreateHorizontalBox("FORMFOLDERNUZ",100,,,'FOLDER_01',"ABA_NUZ")
+oView:CreateHorizontalBox("FORMFOLDERNYD",100,,,'FOLDER_01',"ABA_NYD")
+oView:CreateHorizontalBox("FORMFOLDERNZN",100,,,'FOLDER_01',"ABA_NZN")
+
+oView:SetOwnerView( "JURA158_NYB", "SUPERIOR" )
+oView:SetOwnerView( "JURA158_NYC", "FORMFOLDERNYC" )
+oView:SetOwnerView( "JURA158_NVJ", "FORMFOLDERNVJ" )
+oView:SetOwnerView( "JURA158_NUZ", "FORMFOLDERNUZ" )
+oView:SetOwnerView( "JURA158_NYD", "FORMFOLDERNYD" )
+oView:SetOwnerView( "JURA158_NZN", "FORMFOLDERNZN" )
+
+oView:SetDescription( STR0013 ) // "Tipos de Assuntos Jurídicos"
+oView:EnableControlBar( .T. )
+
+oView:AddUserButton( STR0014,"CLIPS", { | oView | JA158TITC() } )//"Inclui Títulos"
+
+Return oView
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ModelDef
+Modelo de dados de Operações Lote Levantamento
+
+@author André Spirigoni Pinto
+@since 18/07/13
+@version 1.0
+
+
+/*/
+//-------------------------------------------------------------------
+Static Function Modeldef()
+Local oModel     := NIL
+Local oStructNYB    := FWFormStruct( 1, "NYB" )
+Local oStructNYC    := FWFormStruct( 1, "NYC" )
+Local oStructNVJ    := FWFormStruct( 1, "NVJ" )
+Local oStructNUZ    := FWFormStruct( 1, "NUZ" )
+Local oStructNYD    := FWFormStruct( 1, "NYD" )
+Local oStructNZN    := FWFormStruct( 1, "NZN" )
+
+oStructNYC:RemoveField( "NYC_CTPASJ" )
+oStructNVJ:RemoveField( "NVJ_CASJUR" )
+oStructNVJ:RemoveField( "NVJ_DASJUR" )
+oStructNUZ:RemoveField( "NUZ_CTAJUR" )
+oStructNUZ:RemoveField( "NUZ_DTAJUR" )
+oStructNYD:RemoveField( "NYD_CTPASJ" )
+oStructNZN:RemoveField( "NZN_TIPOAS" )
+
+//-----------------------------------------
+//Monta o modelo do formulário
+//-----------------------------------------
+oModel:= MPFormModel():New( "JURA158", /*Pre-Validacao*/, /*Pos-Validacao*/ {|oModel| JA158TOK(oModel)}, /*Commit*/,/*Cancel*/)
+oModel:AddFields( "NYBMASTER", NIL, oStructNYB,/*Pre-Validacao*/,/*Pos-Validacao*/ )
+
+oModel:AddGrid( "NYCDETAIL", "NYBMASTER" /*cOwner*/, oStructNYC, /*bLinePre*/, /*bLinePost*/,/*bPre*/, /*bPost*/ )
+oModel:AddGrid( "NVJDETAIL", "NYBMASTER" /*cOwner*/, oStructNVJ, /*bLinePre*/, /*bLinePost*/,/*bPre*/, /*bPost*/ )
+oModel:AddGrid( "NUZDETAIL", "NYBMASTER" /*cOwner*/, oStructNUZ, /*bLinePre*/, /*bLinePost*/,/*bPre*/, /*bPost*/ )
+oModel:AddGrid( "NYDDETAIL", "NYBMASTER" /*cOwner*/, oStructNYD, /*bLinePre*/, /*bLinePost*/,/*bPre*/, /*bPost*/ )
+oModel:AddGrid( "NZNDETAIL", "NYBMASTER" /*cOwner*/, oStructNZN, /*bLinePre*/, /*bLinePost*/,/*bPre*/, /*bPost*/ )
+
+oModel:GetModel( "NYCDETAIL" ):SetUniqueLine( {"NYC_TABELA"} )
+oModel:GetModel( "NVJDETAIL" ):SetUniqueLine( {"NVJ_PESQUI"} )
+oModel:GetModel( "NUZDETAIL" ):SetUniqueLine( {"NUZ_CAMPO"} )
+oModel:GetModel( "NYDDETAIL" ):SetUniqueLine( {"NYD_CAMPO"} )
+oModel:GetModel( "NZNDETAIL" ):SetUniqueLine( {"NZN_CAMPO"} )
+
+oModel:SetRelation( "NYCDETAIL", { { "NYC_FILIAL", "XFILIAL('NYC')" }, { "NYC_CTPASJ", "NYB_COD" } }, NYC->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NVJDETAIL", { { "NVJ_FILIAL", "XFILIAL('NVJ')" }, { "NVJ_CASJUR", "NYB_COD" } }, NVJ->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NUZDETAIL", { { "NUZ_FILIAL", "XFILIAL('NUZ')" }, { "NUZ_CTAJUR", "NYB_COD" } }, NUZ->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NYDDETAIL", { { "NYD_FILIAL", "XFILIAL('NYD')" }, { "NYD_CTPASJ", "NYB_COD" } }, NYD->( IndexKey( 1 ) ) )
+oModel:SetRelation( "NZNDETAIL", { { "NZN_FILIAL", "XFILIAL('NZN')" }, { "NZN_TIPOAS", "NYB_COD" } }, NZN->( IndexKey( 1 ) ) )
+
+oModel:SetDescription( STR0015 ) // "Modelo de dados dos tipos de assunto Jurídico"
+oModel:GetModel( "NYBMASTER" ):SetDescription( STR0016 ) //"Dados de tipos de assunto jurídico"
+oModel:GetModel( "NYCDETAIL" ):SetDescription( STR0017 ) //"Guias Vinculadas"
+oModel:GetModel( "NVJDETAIL" ):SetDescription( STR0018 ) //"Pesquisas Vinculadas"
+oModel:GetModel( "NUZDETAIL" ):SetDescription( STR0019 ) //"Campos vinculados"
+oModel:GetModel( "NYDDETAIL" ):SetDescription( STR0020 ) //"Exceções Campos"
+oModel:GetModel( "NZNDETAIL" ):SetDescription( STR0081 ) //"Relat�rios"
+
+oModel:SetOptional( "NYCDETAIL" , .T. )
+oModel:SetOptional( "NVJDETAIL" , .T. )
+oModel:SetOptional( "NUZDETAIL" , .T. )
+oModel:SetOptional( "NYDDETAIL" , .T. )
+oModel:SetOptional( "NZNDETAIL" , .T. )
+
+JurSetRules( oModel, "NYBMASTER",, "NYB",,  )
+JurSetRules( oModel, "NYCDETAIL",, "NYC",,  )
+JurSetRules( oModel, "NVJDETAIL",, "NVJ",,  )
+JurSetRules( oModel, "NUZDETAIL",, "NUZ",,  )
+JurSetRules( oModel, "NYDDETAIL",, "NYD",,  )
+JurSetRules( oModel, "NZNDETAIL",, "NZN",,  )
+
+Return oModel
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158TOK()
+Valida informações ao salvar.
+Uso na configuração de pesquisa
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158TOK(oModel)
+Local aArea			:= GetArea()
+Local lRet				:= .T.
+Local nOpc				:= oModel:GetOperation()
+Local oModelNYB	:= oModel:GetModel('NYBMASTER')
+Local oModelNYC	:= oModel:GetModel('NYCDETAIL')
+Local oModelNVJ	:= oModel:GetModel('NVJDETAIL')
+Local oModelNUZ	:= oModel:GetModel('NUZDETAIL')
+Local oModelNYD	:= oModel:GetModel('NYDDETAIL')
+Local nCt				:= 0
+Local nQtdNYC 	:= 0
+
+If nOpc == OP_INCLUIR
+
+	If lRet .And. oModelNYB:GetValue("NYB_COD") <= "050"
+		lRet := .F.
+		JurMsgErro(STR0021 + oModelNYB:GetValue("NYBMASTER", "NYB_COD") + STR0022)//"Código: "  + " não pode ser usado. Utilize códigos acima de 050"
+	EndIf
+
+	If lRet .And. oModelNYB:GetValue("NYB_COD") > "050" .And. Empty(Alltrim(oModelNYB:GetValue("NYB_CORIG")))
+		lRet := .F.
+		JurMsgErro(STR0023)//"Preencha o código do Assunto Jurídico de origem"
+	EndIf
+
+	If lRet
+		lRet := JA158NYCOK(oModel, nOpc)
+	EndIf
+	
+	If lRet
+		lRet := JA158NUZOK(oModel, nOpc)
+	EndIf
+	
+	If lRet
+		lRet := JA158NYDOK(oModel, nOpc)
+	EndIf
+
+ElseIf nOpc == OP_ALTERAR
+	
+	If lRet .And. oModelNYB:GetValue("NYB_COD") <= "050" .And. (	oModelNYC:IsDeleted() .Or. oModelNYC:IsInserted() .Or. oModelNYC:IsUpdated())//oModelNYC:IsUpdated()
+
+		nQtdNYC := oModelNYC:GetQtdLine()
+
+		If !(nQtdNYC == 1 .And. oModelNYC:IsInserted() .And. Empty(AllTrim(oModelNYC:GetValue("NYC_TABELA", nQtdNYC))))
+			lRet := .F.
+			JurMsgErro(STR0024) //"Não é permitido alterar as guias de assuntos juridicos padrão."
+		EndIf
+	EndIf
+	
+	If lRet .And. oModelNYB:GetValue("NYB_COD") <= "050" .And. !Empty(Alltrim(oModelNYB:GetValue("NYB_CORIG")))
+		lRet := .F.
+		JurMsgErro(STR0025) //"Não é permitido alterar assuntos juridicos padrão."
+	EndIf
+	
+	If lRet .And. oModelNYB:GetValue("NYB_COD") > "050" .And. Empty(Alltrim(oModelNYB:GetValue("NYB_CORIG")))
+		lRet := .F.
+		JurMsgErro(STR0026) //"Não é permitido que este assunto não tenha uma origem."
+	EndIf
+	
+	If lRet
+		lRet := JA158NYCOK(oModel, nOpc)
+	EndIf
+	
+	If lRet
+		lRet := JA158NUZOK(oModel, nOpc)
+	EndIf
+	
+	If lRet
+		lRet := JA158NYDOK(oModel, nOpc)
+	EndIf
+	
+ElseIf nOpc == OP_EXCLUIR
+
+	If lRet .And. oModelNYB:GetValue("NYB_COD") <= "050"
+		lRet := .F.
+		JurMsgErro(STR0027)//"Não é permitido excluir assuntos juridicos padrão."
+	EndIf	
+
+EndIf
+
+RestArea(aArea)
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158LDP()
+Verifica se os tipos de assuntos padrão estão cadastrados.
+
+@author André Spirigoni Pinto
+@since 23/09/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158LDP()
+Local lRet := .T.
+Local oModel := FWModelActive()
+Local nOpc := oModel:GetOperation()
+Local aArea    := GetArea()
+Local cAliasQry := GetNextAlias()
+Local lLinha := .F.
+Local lZero := .F.
+Local nI := 0
+
+BeginSql Alias cAliasQry
+		SELECT NYC_TABELA
+		FROM %table:NYC% NYC
+		WHERE NYC.NYC_CTPASJ = %Exp:FWFLDGET('NYB_CORIG')%
+		AND NYC.NYC_FILIAL = %xFilial:NYC%
+		AND NYC.%notDel%
+EndSql
+
+If nOpc == 3 .And. !Empty(FWFLDGET('NYB_CORIG'))
+
+	dbSelectArea(cAliasQry)
+	(cAliasQry)->(DbgoTop())
+	
+	//Apaga as linhas que existem, caso a query do banco tenha resultado
+	//If !(cAliasQry)->(EOF())
+		For nI := 1 To oModel:GetModel( "NYCDETAIL" ):Length()
+			oModel:GetModel( "NYCDETAIL" ):GoLine( nI )
+			If !oModel:GetModel( "NYCDETAIL" ):IsDeleted() .And. !Empty(oModel:GetModel( "NYCDETAIL" ):GetValue( "NYC_TABELA")) 
+				oModel:GetModel( "NYCDETAIL" ):DeleteLine()
+				lZero := .T.
+			EndIf
+		Next
+	//Endif
+	
+	While !(cAliasQry)->( EOF())
+		
+		If lLinha .Or. lZero
+			oModel:GetModel( "NYCDETAIL" ):AddLine()
+			lLinha := .F.
+		Endif
+		
+		If !oModel:GetModel( "NYCDETAIL" ):SetValue("NYC_TABELA", (cAliasQry)->NYC_TABELA)
+			lRet := .F.
+			JurMsgErro(STR0040)//"Tabela não permitida."
+		Else
+			lLinha := .T.
+		EndIf
+		
+		(cAliasQry)->( dbSkip() )
+		
+	EndDo
+	
+	(cAliasQry)->(dbCloseArea())
+	RestArea(aArea)
+
+Endif
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158TITC()
+Verifica se os tipos de assuntos padrão estão cadastrados.
+
+@author André Spirigoni Pinto
+@since 23/09/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158TITC()
+Local lRet := .T.
+Local oModel := FWModelActive()
+Local nI := 0
+
+For nI := 1 To oModel:GetModel( "NUZDETAIL" ):Length()
+	oModel:GetModel( "NUZDETAIL" ):GoLine( nI )
+	If !oModel:GetModel( "NUZDETAIL" ):IsDeleted() .And. !Empty(oModel:GetModel( "NUZDETAIL" ):GetValue( "NUZ_CAMPO")) 
+		oModel:GetModel( "NUZDETAIL" ):SetValue("NUZ_DESCPO",RetTitle(oModel:GetModel( "NUZDETAIL" ):GetValue( "NUZ_CAMPO")))         
+	EndIf
+Next
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158CLOTE()
+Verifica se os tipos de assuntos padrão estão cadastrados.
+
+@author André Spirigoni Pinto
+@since 23/09/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158CLOTE()
+Local lRet := .T.
+Local aListBox1 := {}
+Local aListBox2 := {}
+Local aCodPesq  := {}
+Local oGrupList := Nil                 
+Local oDlg  	:= Nil
+Local aP1
+Local aP2
+Local aP3
+Local aP4
+Local nI    
+
+Static CAMPOSNAOCONFIG := 'NT9_CNOMEA|NT9_CNOMEP'
+//Static c108LinhaProc      := ''
+
+If 1 > 0 
+	
+//DEFINE MSDIALOG oDlg TITLE "Alterações em lote - Tipos de Assuntos Jurídicos X Campos" FROM C(0),C(0) TO C(400),C(650) PIXEL
+	DEFINE MSDIALOG oDlg TITLE STR0042 FROM C(0),C(0) TO C(370),C(620) PIXEL //"Alterações em lote - Tipos de Assuntos Jurídicos X Campos"
+	
+	// Cria Componentes Padroes do Sistema 
+	@ C(006),C(010) Say    STR0043 Size C(115),C(007) COLOR CLR_BLACK PIXEL OF oDlg //"Tabelas"	
+	@ C(030),C(010) Say    STR0044 Size C(115),C(007) COLOR CLR_BLACK PIXEL OF oDlg //"Lista de campos"
+	@ C(030),C(157) Say    STR0045 Size C(106),C(008) COLOR CLR_BLACK PIXEL OF oDlg //"Campos configurados"
+	@ C(037),C(114) Button STR0046 Size C(040),C(010) PIXEL OF oDlg Action oGrupList:AllToSel () //"Add. Todos >>"  
+	@ C(052),C(114) Button STR0047 Size C(040),C(010) PIXEL OF oDlg Action oGrupList:OneToSel () //"Adicionar >>"
+	@ C(067),C(114) Button STR0048 Size C(040),C(010) PIXEL OF oDlg Action oGrupList:OneToDisp () //"<< Remove" 
+	@ C(082),C(114) Button STR0049 Size C(040),C(010) PIXEL OF oDlg Action oGrupList:AllToDisp() //"<< Rem. Todos"	
+	@ C(169),C(220) Button STR0050 Size C(039),C(010) PIXEL OF oDlg Action JA158NVCFG(oGrupList:GetCmpSel(),oGrupList,1,NYB->NYB_COD) //"Salvar"
+	@ C(169),C(266) Button STR0051 Size C(039),C(010) PIXEL OF oDlg Action oDlg:End() //"Sair"
+	
+	oGrupList := JurLstBoxD():New()
+	//Habilita pesquisa por título dos campos disponíveis e renomear títulos dos campos selecionados
+	oGrupList:SetEnabSch(.T.)
+	oGrupList:SetEnabRen(.T.)
+                   
+	oGrupList:SetPosCmbTabela( {015,010,133,007} )
+	oGrupList:SetCmbTabela(JA158Tabs(NYB->NYB_COD))	 
+  oGrupList:SetSelectTab( { |x|JA158Lista(x) } ) 
+  oGrupList:SetRefresh( { |x|JA158AtCps(x,NYB->NYB_COD,NYB->NYB_CORIG) } )    
+  
+  oGrupList:SetRemove( { |x|JA158Orig(x) } )    
+
+	//Habilita as opções de configuração
+	oGrupList:SetEnabConfig(.F.)
+	
+	//Coordenadas do get e button da pesquisa
+	oGrupList:SetPosGetSearch( {195,010,133,007} )
+	oGrupList:SetPosBtnSearch( {193,150,045,012} )
+	
+	//Coordenadas do get e button de renomeio
+	oGrupList:SetPosGetRename( {195,200,133,007} )
+	oGrupList:SetPosBtnRename( {193,340,050,012} )
+
+	//Array de campos disponíveis e coordenadas
+	oGrupList:SetCmpDisp(aListBox1)
+	oGrupList:SetPosCmpDisp( {047,010,133,140} )    
+	
+	//Array de campos selecionados e coordenadas
+	oGrupList:SetCmpSel(aListBox2)
+	oGrupList:SetPosCmpSel( {047,200,133,140} )
+	oGrupList:SetDlgWin( oDlg )
+	oGrupList:Activate()
+	
+	oGrupList:RefreshDados() 
+	
+	ACTIVATE MSDIALOG oDlg CENTERED
+		
+EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158Tabs            
+Gera o array de campos de tabelas
+Uso Geral. 
+		   	    				    
+@return aRet	    Array de tabelas
+
+@author Juliana Iwayama Velho
+@since 08/01/10
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Static Function JA158Tabs(cAssJur)
+Local aRet     := {} 	         
+Local aArea    := GetArea() 
+Local cAliasQry := GetNextAlias()
+Local cTitulo
+
+BeginSql Alias cAliasQry
+		SELECT NYC_TABELA,NYC_DTABEL,NYC_CTPASJ
+		FROM %table:NYC% NYC
+		WHERE NYC.NYC_CTPASJ = %Exp:cAssJur%
+		AND NYC.NYC_FILIAL = %xFilial:NYC%
+		AND NYC.%notDel%
+EndSql
+
+aAdd(aRet,{'','','',''})
+aAdd(aRet,{'NSZ'+"=",AllTrim(InfoSX2('NSZ', 'X2_NOME')  ) + " (" + "NSZ" + ")","NSZ","NSZ"}) //tabela padrão NSZ
+aAdd(aRet,{'NTA'+"=",AllTrim(InfoSX2('NTA', 'X2_NOME')  ) + " (" + "NTA" + ")","NTA","NTA"}) //tabela de Follow-Up NTA
+aAdd(aRet,{'NT4'+"=",AllTrim(InfoSX2('NT4', 'X2_NOME')  ) + " (" + "NT4" + ")","NT4","NT4"}) //tabela de Andamentos NT4
+
+dbSelectArea(cAliasQry)
+(cAliasQry)->(DbgoTop())
+	
+	While !(cAliasQry)->( EOF())
+
+		cTitulo := Alltrim((cAliasQry)->NYC_DTABEL) + " ("+(cAliasQry)->NYC_TABELA+")"	  
+		aAdd(aRet,{ (cAliasQry)->NYC_TABELA+"=", cTitulo, (cAliasQry)->NYC_TABELA, (cAliasQry)->NYC_TABELA })	
+		
+		(cAliasQry)->( dbSkip() )
+
+	EndDo
+
+(cAliasQry)->(dbCloseArea())	
+RestArea(aArea)
+
+Return aRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158Lista            
+Atualiza o array de campos disponíveis para exportação
+Uso Geral. 
+
+@param oGrupList    Objeto da lista		    		    				    
+@return aLista	    Lista de campos
+
+@author Juliana Iwayama Velho
+@since 05/01/10
+@version 1.0
+/*/
+//-------------------------------------------------------------------  
+Function JA158Lista( oGrupList )
+Local aLista   := {}
+Local aTab     := {}
+Local aExporta := oGrupList:GetCmpSel()
+Local cTabela  := oGrupList:GetTabela()
+Local aArea    := GetArea()
+Local aAreaSX3  := SX3->( GetArea() )
+Local lInsere  := .F.
+Local nI, nJ, nCt, nPos
+
+If !Empty(cTabela)
+	
+	SX3->( dbSetOrder( 1 ) )
+	
+	If SX3->( dbSeek( cTabela ) )
+		
+		nCt := 0
+		
+		While !SX3->( EOF() ) .AND. SX3->X3_ARQUIVO == NQ2->NQ2_TABELA
+			nCt++
+			SX3->( dbSkip() )
+		End
+		
+		// Alterar aTab para que o mesmo traga o nome 		
+		aTab := JA158Camps( cTabela, '', nCt > 1 ) 
+		
+		// Copia o conteudo do Array aTab para o array aLista
+		For nI:= 1 to Len(aTab)    
+			 aAdd(aLista,aTab[nI])			  
+		Next
+		
+		//Exclui os campos selecionados da lista dos disponíveis
+		If !Empty( aExporta )
+			For nJ := 1 To Len (aExporta)			
+				nPos := aScan( aLista, { |x| x[3] == aExporta[nJ][3] .AND. x[7] == aExporta[nJ][7]} )
+				If nPos <> 0
+					aDel(aLista, nPos)
+					aSize(aLista, LEN(aLista)-1)
+				EndIf
+			Next
+		EndIf
+		
+	EndIf
+	
+EndIf
+
+RestArea(aAreaSX3)
+RestArea(aArea)
+
+Return aLista
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158Camps            
+Gera a lista de campos disponíveis para exportação
+Uso Geral. 
+		    				    
+@param  cTabela     Nome da tabela
+@param  cNomeAp     Nome do apelido
+@param  lApelido    Se o apelido será ou não usado
+
+@return aCampos	    Lista de campos
+
+@author Juliana Iwayama Velho
+@since 26/12/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------  
+Static Function JA158Camps( cTabela, cNomeAp, lApelido )
+Local cNomeTab   := ""
+Local cApelido   := ""
+Local cTabelas   := ""
+Local aCampos    := {}
+Local aInfCampos := {}
+Local aCampos2   := {} 
+Local aArea      := GetArea()
+Local aAreaSX3   := SX3->( GetArea() )
+Local nI         := 0
+
+	
+dbSelectArea( 'SX3' )
+SX3->( dbSetOrder( 1 ) )
+SX3->( dbSeek( cTabela ) )  
+NUZ->( dbSetOrder( 1 ) )
+While !SX3->(Eof()) .And. SX3->X3_ARQUIVO == cTabela
+	If X3USO(SX3->X3_USADO) .AND. (SX3->X3_OBRIGAT==' '.OR.SX3->X3_OBRIGAT=='') .AND. SX3->X3_CAMPO <> Padr('NSZ_COD', Len(SX3->X3_CAMPO))
+		cApelido   := SX3->X3_ARQUIVO
+
+		If !(NUZ->( dbSeek( xFilial('NUZ') + NYB->NYB_CORIG + SX3->X3_CAMPO ) ) ) 
+			AAdd( aCampos2, JA158MtCps(SX3->X3_CAMPO, SX3->X3_CAMPO, cApelido, cApelido, SX3->X3_ARQUIVO,;
+		                               SX3->X3_ARQUIVO, '', '', .F., SX3->X3_TITULO,1 ) )
+			aAdd(aCampos,aCampos2[1][1])
+		EndIf
+		aCampos2 := {}
+	EndIf
+	SX3->(DbSkip())
+End	
+	
+RestArea(aAreaSX3)
+RestArea(aArea   )
+
+//Ordena os campos conforme campo de ordem do dicionário
+aSort(aCampos, , , { |x,y| x[8] < y[8] } )             
+
+
+Return aCampos
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158MtCps            
+Monta o array dos campos da exportação personalizada
+Uso Geral. 
+
+@param cCampoTela	Campo de tela (para substituir no select)
+@param cCampo		Campo disponível 
+@param cApelido1n	Apelido 1º Nível
+@param cApelido2n	Apelido 2º Nível
+@param cTab1n		Tabela 1º Nível
+@param cTab2n		Tabela 2º Nível
+@param cFiltro		Filtro
+@param cOrdem		Ordem do campo nas colunas da exportação
+@param lApelido		Se o título terá ou não apelido 
+@param cTitCampo	Título do campo
+@param nTipo 	  1 - Campos disponiveis para conf
+									2 - Campos já configurados
+				    				    				    		    				    
+@return aCampos	    Array com informações do campo
+
+@author Juliana Iwayama Velho
+@since 17/12/09
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Static Function JA158MtCps(cCampoTela, cCampo, cApelido1n, cApelido2n, cTab1n, cTab2n, cFiltro, cOrdem, lApelido, cTitCampo, nTipo)
+Local cMudaCampo:= ''
+Local cTab      := ''
+Local cNomeTab  := ''
+Local cTitulo   := ''
+Local aInfCampos:= {}
+Local aCampos   := {}
+Local lAgrupa   := .F.
+
+Default cTitCampo := ''
+Default nTipo     := 1
+
+cMudaCampo:= IIf( Empty( cCampoTela ), AllTrim( cCampo ), AllTrim( cCampoTela ) )
+cTab      := Left( cMudaCampo, At( '_', cMudaCampo ) - 1 )
+aInfCampos:= AVSX3(cMudaCampo)
+
+If nTipo == 1
+	// Chama a função do qual receberá a descrição do campo passado como parametro
+	cTitCampo :=  AllTrim( JA158InfX3( cMudaCampo, 'SX3->X3_TITULO' ) )
+EndIf
+
+If Empty( cCampoTela )
+	cApelido :=	cApelido2n
+Else
+	cApelido :=	cApelido1n
+EndIf
+
+cNomeTab  := AllTrim(InfoSX2(cTab, 'X2_NOME')  )
+
+//cTitulo  := ' - ('+cNomeTab + ' / '+cApelido+')'
+cTitulo  :=  '  -  ( ' + AllTrim(cNomeTab) + ' ) '
+
+aAdd( aCampos, { cTitCampo ,cTitulo, cCampo , cTab1n, cTab2n, cApelido1n, cApelido2n,;
+IIf ( Empty(cOrdem), Val(aInfCampos[1]), Val(cOrdem) ), AInfCampos[2], cFiltro, cCampoTela, lAgrupa } )
+
+// Desaloca o contéudo da memoria.
+cMudaCampo := nil
+cTab := nil
+aInfCampos:= nil
+cTitCampo := nil
+
+Return aCampos
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158AtCps            
+Gera o array de campos de uma configuração já existente
+cadastro.
+Uso Geral. 
+		   
+@param  oGrupList   Objeto de lista		    				    
+@return aCampos	    Array de Campos
+
+@author Juliana Iwayama Velho
+@since 04/01/10
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158AtCps( oGrupList, cAssJur, cOrig )
+Local cQuery		:= ""
+Local cAlias		:= GetNextAlias()
+Local aArea		:= GetArea()
+Local aCampos	:= {}
+Local aCampos2	:= {}
+Local cTitulo
+
+Default cOrig := ""
+
+If !Empty (cAssJur)
+	
+	cQuery += "SELECT NUZ_CAMPO, NUZ_DESCPO"+ CRLF
+	cQuery += "  FROM "+RetSqlName("NUZ")+" NUZ"+ CRLF
+	cQuery += " WHERE NUZ_FILIAL = '"+xFilial("NUZ")+"'"+ CRLF
+	//cQuery += "   AND (NUZ_CTAJUR = '"+cAssJur+"' OR NUZ_CTAJUR = '"+cOrig+"')"+ CRLF
+	cQuery += "   AND (NUZ_CTAJUR = '"+cAssJur+"')"+ CRLF
+	cQuery += "   AND NUZ.D_E_L_E_T_ = ' '"+ CRLF
+	
+	cQuery := ChangeQuery(cQuery)
+	
+	dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAlias,.T.,.T.)
+	
+	(cAlias)->( dbGoTop() )
+	
+	While !(cAlias)->( EOF() )
+	
+		cTitulo := IIF(Empty((cAlias)->NUZ_DESCPO),RetTitle((cAlias)->NUZ_CAMPO),(cAlias)->NUZ_DESCPO)
+			
+		AAdd( aCampos2, JA158MtCps( (cAlias)->NUZ_CAMPO, (cAlias)->NUZ_CAMPO, cTitulo, SubStr((cAlias)->NUZ_CAMPO,1,3),;
+	   								SubStr((cAlias)->NUZ_CAMPO,1,3),SubStr((cAlias)->NUZ_CAMPO,1,3), '', '',.F., (cAlias)->NUZ_DESCPO /*JA158InfX3((cAlias)->NUZ_CAMPO, 'SX3->X3_TITULO')*/, 2) )
+										
+		aAdd(aCampos,aCampos2[1][1])
+		
+		aCampos2 := {}		
+		
+		(cAlias)->( dbSkip() )
+		
+	End
+	
+	(cAlias)->( dbcloseArea() )
+		
+EndIf
+
+RestArea(aArea)
+
+//Ordena os campos conforme campo de ordem
+aSort(aCampos, , , { |x,y| x[8] < y[8] } )
+
+Return aCampos
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158NVCFG            
+Salva a lista de campos selecionados para uma configuração de 
+exportação
+Uso Geral. 
+
+@param aCampos     Array de campos selecionados
+@param cCfg		   Configuração
+@param nTipo	   Indica o tipo de operação 
+				   1=Salvar nova configuração / 2= Atualizar já existente				   			
+
+@author Juliana Iwayama Velho
+@since 30/12/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------                 
+Static Function JA158NVCFG(aCampos, oGrupList, nTipo, cAssJur)
+Local nI
+Local aArea    := GetArea()
+Local aAreaNUZ := NUZ->(GetArea())
+Local lOk      := .F.
+Local aExcluir := oGrupList:GetaRemove()
+
+If !Empty( aExcluir )
+
+NUZ->( dbGoTop() )
+NUZ->( dbSetOrder( 1 ) )
+				
+	For nI:= 1 to Len(aExcluir)
+		If  NUZ->( dbSeek( xFilial('NUZ') + cAssJur + aExcluir[nI][3] ) )
+			While !NUZ->( EOF() ) .AND. (NUZ->(NUZ_FILIAL + NUZ_CTAJUR + NUZ_CAMPO)) == (xFilial( 'NUZ' ) + cAssJur + aExcluir[nI][3])
+
+				RecLock('NUZ', .F.)
+				
+				dbDelete()
+				MsUnlock()
+				If Deleted()
+					lOk := .T.
+				Else
+					lOk := .F.
+					JurMsgErro(STR0052)//"Erro ao apagar registro"
+					Exit
+				EndIf
+				
+				NUZ->(DbSkip())
+							
+			End
+		EndIf
+	Next
+
+Endif
+
+If !Empty( cAssJur ) .And. !Empty( aCampos )
+   
+	NUZ->( dbGoTop() )
+	NUZ->( dbSetOrder( 1 ) )
+				
+	For nI:= 1 to Len(aCampos)
+		If NUZ->( DbSeek( xFilial('NUZ') + cAssJur + aCampos[nI][3] ) )
+			While !NUZ->( EOF() ) .AND. NUZ->(NUZ_FILIAL + NUZ_CTAJUR + NUZ_CAMPO) == (xFilial( 'NUZ' ) + cAssJur + aCampos[nI][3])
+				//If Empty(Alltrim(NUZ->NUZ_DESCPO))
+					RecLock('NUZ', .F.)
+					NUZ->NUZ_DESCPO :=  subStr(aCampos[nI][1],1,Len(SX3->X3_TITULO)) //JURX3INFO( aCampos[nI][3], "X3_TITULO" )
+					MsUnlock()
+					If __lSX8
+						ConFirmSX8()
+						lOk := .T.
+					EndIf
+				//Endif
+
+				NUZ->(DbSkip())
+
+			End
+
+		Else
+			RecLock('NUZ', .T.)
+			
+			NUZ->NUZ_FILIAL := xFilial('NUZ')
+			NUZ->NUZ_CAMPO  := aCampos[nI][3]
+			NUZ->NUZ_DESCPO := subStr(aCampos[nI][1],1,Len(SX3->X3_TITULO))//JURX3INFO( aCampos[nI][3], "X3_TITULO" )
+			NUZ->NUZ_CTAJUR := cAssJur
+			
+			MsUnlock()
+			
+			If __lSX8
+				ConFirmSX8()
+				lOk := .T.
+			EndIf
+			
+		Endif
+	Next
+				
+	MSGINFO(STR0053) //"Configuração salva com sucesso"
+Endif
+	
+
+RestArea(aAreaNUZ)
+RestArea(aArea)
+
+Return Nil
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158Orig            
+Gera o array de campos a remover da exportação e inserir na lista de
+campos disponíveis
+Uso Geral. 
+
+@param  oGrupList   Objeto de lista			   	    				    
+@return aRemover    Array de tabelas
+
+@author Juliana Iwayama Velho
+@since 08/01/10
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158Orig( oGrupList)
+Local aArea      := GetArea()
+Local aRemover   := {}
+Local aCampos    := oGrupList:GetCmpSel()
+Local cTabOrigem := ''
+Local cTab       := oGrupList:GetTabela()
+Local nPos       := oGrupList:oCmpSel:nAt
+Local nI
+Local nCampo     := nPos
+Local aRemove    := oGrupList:GetaRemove()
+
+If valtype(aRemove) == 'U'
+	aRemove := {}
+Endif	
+
+If !Empty( aCampos )
+	
+	For nI:=1 to Len(aCampos)
+		
+		If nPos == 0
+			nCampo := nI
+		EndIf
+		
+		cTabOrigem := Left( aCampos[nCampo][3], At( '_', aCampos[nCampo][3] ) - 1 )
+		
+		//Verifica se o nome da tabela vem do campo inicial ou de tela
+		If !(aCampos[nCampo][4] == aCampos[nCampo][5])
+			If !Empty( aCampos[nCampo][11] )
+				cTabOrigem := Left( aCampos[nCampo][11], At( '_', aCampos[nCampo][11] ) - 1 )
+			EndIf
+		EndIf
+		
+		aAdd(aRemove,aCampos[nCampo])
+		
+		If cTab == aCampos[nCampo][7]
+			aAdd(aRemover,aCampos[nCampo])
+		EndIf
+		
+		If nPos != 0
+			nI := Len(aCampos) + 1
+		Endif
+	
+	Next
+	
+EndIf
+
+oGrupList:SetaRemove(aRemove)
+
+RestArea(aArea)
+
+Return aRemover
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158F3CPO            
+Realiza o filtro de tabelas para busca dos campos usado no F3 de campos
+Uso Geral. 
+
+@param  			   	    				    
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158F3CPO(cTipo)
+Local aArea		:= GetArea() 
+Local oModel   	:= FwModelActive()
+Local oModelNYB	:= oModel:GetModel("NYBMASTER")
+Local oModelNYC	:= oModel:GetModel("NYCDETAIL")
+Local oModelNUZ	:= oModel:GetModel("NUZDETAIL")
+Local oModelNYD	:= oModel:GetModel("NYDDETAIL")
+Local nQtdNYC		:= 0
+Local nQtdNUZ		:= 0
+Local nQtdNYD		:= 0
+Local nNYCAnt 	:= 0
+Local nNYC			:= 0
+Local nI			:= 0
+Local lRet			:= .F.
+Local lIni			:= .T.
+Local lVazio		:= .F.
+Local cFiltro		:= ""
+Local cCampos		:= ""
+Local cTmpCps		:= ""
+
+nQtdNYC := oModelNYC:GetQtdLine()
+nQtdNUZ := oModelNUZ:GetQtdLine()
+nQtdNYD := oModelNYC:GetQtdLine()
+nNYCAnt := oModelNYC:GetLine()
+
+If cTipo == '1'
+	
+	//<- Verifica os campos do perfil pai para perfil filho ->
+	If oModelNYB:GetValue("NYB_COD") > '050' .And. !Empty(Alltrim(oModelNYB:GetValue("NYB_CORIG")))
+		cFiltro += JA158QrCpo(oModelNYB:GetValue("NYB_CORIG"),cTipo)	
+	EndIf
+	
+	//<- Adiciona excessão aos campos já preenchidos ->
+	If nQtdNUZ > 0
+		For nI := 1 to nQtdNUZ
+			//lIni:= Iif(lIni,.F.,lIni)		
+			
+			lVazio:= IIf ( EMPTY(oModelNUZ:GetValue("NUZ_CAMPO", nI)),.T., .F.)
+							  		
+		  	If !(oModelNUZ:IsDeleted(nI)) .And. !EMPTY(oModelNUZ:GetValue("NUZ_CAMPO", nI))			  	
+				cTmpCps += ALLTRIM( oModelNUZ:GetValue("NUZ_CAMPO", nI) )+"|"						
+		  	EndIf
+		Next
+				
+		If !EMPTY(cTmpCps)			
+			cTmpCps := LEFT(cTmpCps , RAT('|',cTmpCps)-1 )						 
+			//cTmpCps += ")"			
+			
+			If LEN(cFiltro) > 0		
+				If ( RAT('.AND.',cFiltro) <>  LEN(cFiltro) ).AND.( RAT('.AND.',cFiltro) < LEN(cFiltro) )  
+					cFiltro += ".AND."
+				EndIF
+				
+		 		cFiltro += "!( ALLTRIM(X3_CAMPO) $ '" + cTmpCps + "' )"
+	 		EndIf
+	 	EndIf	 			
+	EndIF
+	
+	If LEN(cFiltro) > 0 .AND. ( !lIni .And. !Empty(AllTrim(cFiltro)) )
+		cFiltro += ")"
+	EndIf
+	
+	// Nome das tabelas 
+	If LEN(cFiltro) > 0
+		cFiltro+= ".AND."
+	EndIf
+		
+	cFiltro+= "(X3_ARQUIVO=='NSZ'.OR.X3_ARQUIVO=='NT4'.OR.X3_ARQUIVO=='NTA'"
+
+	For nNYC := 1 to nQtdNYC
+		If !(oModelNYC:IsDeleted(nNYC)).AND. !EMPTY(oModelNYC:GetValue("NYC_TABELA", nNYC))
+			cFiltro += ".OR.X3_ARQUIVO=='" + oModelNYC:GetValue("NYC_TABELA", nNYC) + "'"			 
+		EndIF
+	Next
+	
+	cFiltro += ").AND.X3USO(X3_USADO) "	
+Else
+
+	If oModelNYB:GetValue("NYB_COD") > '050' .And. !Empty(Alltrim(oModelNYB:GetValue("NYB_CORIG")))
+		cCampos := JA158QrCpo(oModelNYB:GetValue("NYB_CORIG"),cTipo)
+		
+		If !Empty(Alltrim(cCampos))
+			cFiltro		:= "(X3_ARQUIVO=='NSZ'.OR.X3_ARQUIVO=='NT4'.OR.X3_ARQUIVO=='NTA'"
+				
+			For nNYC := 1 to nQtdNYC
+				If !(oModelNYC:IsDeleted(nNYC)) .AND. !Empty(oModelNYC:GetValue("NYC_TABELA", nNYC) )
+					cFiltro += " .Or.X3_ARQUIVO=='" + oModelNYC:GetValue("NYC_TABELA", nNYC) + "'"
+				EndIf
+			Next
+			
+			cFiltro += ").And.X3USO(X3_USADO)"
+			
+			cFiltro += cCampos
+		Else
+			cFiltro := " X3_CAMPO=='' .AND. X3_ARQUIVO==''"
+		EndIf
+	Else
+		cFiltro := " X3_CAMPO=='' .AND. X3_ARQUIVO==''"
+	EndIf
+
+EndIf
+
+//<- Tratativa para o filtro não iniciar com expressão invalida ->
+If AT('.AND.', cFiltro)== 1
+	cFiltro := SubStr(cFiltro,6,LEN(cFiltro)) // ".AND."
+
+ElseIF AT('.OR.', cFiltro) == 1
+	cFiltro := SubStr(cFiltro,5,LEN(cFiltro)) // ".OR."
+EndIf
+
+lRet := JURF3SX3(cFiltro)
+
+RestArea(aArea)
+
+Return lRet
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158F3NYB            
+Retorna os assuntos juridicos "pais"
+Uso Geral. 
+
+@param  			   	    				    
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158F3NYB()
+Local cRet := "@#@#"
+
+If  IsInCallStack("JURA158") .AND. (M->NYB_COD > '050')
+	cRet := "@#NYB->NYB_COD < '051'@#"
+EndIf
+
+Return cRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158F3NYC            
+Retorna as tabelas a serem usadas
+Uso Geral. 
+
+@param  			   	    				    
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158F3NYC()
+Local cFiltro		:= ""
+Local nI					:= 0
+Local aTabelas	:= JURRELASX9('NSZ',.F.)
+Local lIni				:= .T.
+Local aArea    	:= GetArea()
+Local lRet     	:= .F.
+Local oDlg, oBrowse, oMainPanel, oPanelBtn, oBtnOK, oBtnCan
+Local oColumn1, oColumn2, oColumn3, oColumn4
+Local oModel   	:= FwModelActive()
+Local oModelNYB	:= oModel:GetModel("NYBMASTER")
+Local cOrig			:= oModelNYB:GetValue("NYB_CORIG")
+Local cCod				:= oModelNYB:GetValue("NYB_COD")
+Local cAliasQry
+
+If cCod > '050'
+	If !Empty(AllTrim(cOrig))
+	
+		cAliasQry := GetNextAlias()
+		               
+		BeginSql Alias cAliasQry
+				SELECT NYC_TABELA
+				FROM %table:NYC% NYC
+				WHERE NYC.NYC_CTPASJ = %Exp:cOrig%
+				AND NYC.NYC_FILIAL = %xFilial:NYC%
+				AND NYC.%notDel%
+		EndSql	                           			
+		
+		aTabelas := {}
+		
+		dbSelectArea(cAliasQry)
+		(cAliasQry)->(DbgoTop())
+		
+		If !(cAliasQry)->( EOF())
+			While !(cAliasQry)->( EOF())
+				aAdd(aTabelas,(cAliasQry)->NYC_TABELA)
+				(cAliasQry)->( dbSkip() )
+			EndDo
+		Else
+			aAdd(aTabelas,"---")
+		EndIf
+		
+		(cAliasQry)->(dbCloseArea()) 
+	EndIf
+EndIf
+
+For nI := 1 to Len(aTabelas)
+	If !(aTabelas[nI] $ "NSZ|NT2|NT3|NT4|NTA|NTF|NUN|NUV|NWU|NY0|NSU|NSY") //Tabelas Relacionadas no SX9 com a tabela NSZ que não devem aparecer nas guias para configuração de novas pesquisas.
+		If lIni
+			cFiltro += "(X2_CHAVE=='"+aTabelas[nI]+"'"
+			lIni := .F.
+		Else
+			cFiltro += ".Or.X2_CHAVE=='"+aTabelas[nI]+"'"
+		EndIf	
+		
+	EndIf
+Next
+
+cFiltro += ")"
+
+If Select( 'JURSX2' ) == 0
+	dbUseArea( .T.,, 'SX2' + cEmpAnt + '0', 'JURSX2', .T., .F. )
+	dbSetIndex( 'SX2' + cEmpAnt + '0' + IndexExt() )
+EndIf
+
+Define MsDialog oDlg From 178, 0 To 543, 800 Title STR0054 Pixel Of oMainWnd // "Consulta PadrÃ£o - Campos do Sistema"       
+
+@00, 00 MsPanel oMainPanel Size 250, 80
+oMainPanel:Align := CONTROL_ALIGN_ALLCLIENT
+
+@00, 00 MsPanel oPanelBtn Size 250, 15
+oPanelBtn:Align := CONTROL_ALIGN_BOTTOM
+
+Define FWBrowse oBrowse DATA TABLE ALIAS 'JURSX2'  NO LOCATE  NO CONFIG  NO REPORT ;
+DOUBLECLICK { || lRet := .T.,  oDlg:End() } Of oMainPanel
+ADD COLUMN oColumn1  DATA { || JURSX2->X2_CHAVE		}		Title STR0055	Size Len( JURSX2->X2_CHAVE		 ) Of oBrowse // "Tabela"
+ADD COLUMN oColumn2  DATA { || JURSX2->X2_NOME			}	Title STR0056	Size Len( JURSX2->X2_NOME		 ) Of oBrowse // "Descrição"
+ADD COLUMN oColumn3  DATA { || JURSX2->X2_NOMESPA	}	Title STR0057	Size Len( JURSX2->X2_NOMESPA	 ) Of oBrowse // "Desc. Esp"
+ADD COLUMN oColumn4  DATA { || JURSX2->X2_NOMEENG	}	Title STR0058	Size Len( JURSX2->X2_NOMEENG	 ) Of oBrowse // "Desc. Eng"
+If !Empty( cFiltro )
+	oBrowse:SetFilterDefault( cFiltro )
+EndIf
+oBrowse:Activate()
+
+Define SButton oBtnOK  From 02, 02 Type 1 Enable Of oPanelBtn ONSTOP STR0059 ; // "Ok <Ctrl-O>"
+Action ( lRet := .T., oDlg:End() )
+
+Define SButton oBtnCan From 02, 32 Type 2 Enable Of oPanelBtn ONSTOP STR0060; // "Cancelar <Ctrl-X>"
+Action ( lRet := .F., oDlg:End() )
+
+Activate MsDialog oDlg Centered
+
+JURSX2->( dbClearFilter() )
+
+RestArea( aArea )
+
+Return lRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158VLNYC            
+Validação do cadastro de Guias
+Uso Geral. 
+
+@param  			   	    				    
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158VlNYC()
+Local nI					:= 0
+Local aTabelas	:= JURRELASX9('NSZ',.F.)
+Local aArea    	:= GetArea()
+Local lRet     	:= .F.
+Local oModel   	:= FwModelActive()
+Local oModelNYB	:= oModel:GetModel("NYBMASTER")
+Local cOrig			:= oModelNYB:GetValue("NYB_CORIG")
+Local cCod				:= oModelNYB:GetValue("NYB_COD")
+
+For nI := 1 to Len(aTabelas)
+	If !(aTabelas[nI] $ "NSZ|NT2|NT3|NT4|NTA|NTF|NUN|NUV|NWU|NY0|NSU|NSY|NXY") //Tabelas Relacionadas no SX9 com a tabela NSZ que não devem aparecer nas guias para configuração de novas pesquisas.
+		If aTabelas[nI] == M->NYC_TABELA
+			lRet := .T.
+			Exit
+		Else
+			JurMsgErro(STR0061)//"Tabela inválida!"
+		EndIf	
+	Else
+		JurMsgErro(STR0061)//"Tabela inválida!"
+	EndIf
+Next
+
+If lRet .And. cCod > '050'
+	If !Empty(AllTrim(cOrig))
+		NYC->(DBSetOrder(1))
+		If !(NYC->( DBSeek(XFILIAL('NYC')+AllTrim(cOrig)+M->NYC_TABELA) ))	
+			JurMsgErro(STR0061)//"Tabela inválida!"
+			lRet := .F.
+		EndIF
+	EndIf
+EndIf
+
+RestArea( aArea )
+
+Return lRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158VlNYD            
+Validação do cadastro de Exceção de Campos
+Uso Geral. 
+
+@param  			   	    				    
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158VlNYD()
+Local aArea			:= GetArea() 
+Local oModel   	:= FwModelActive()
+Local oModelNYB := oModel:GetModel("NYBMASTER")
+Local oModelNYC := oModel:GetModel("NYCDETAIL")
+Local oModelNYD := oModel:GetModel("NYDDETAIL")
+Local nQtdNYC		:= 0
+Local nNYCAnt 		:= 0
+Local nNYC				:= 0
+Local lRet				:= .F.
+Local cTabela		:= ""
+Local cFiltro		:= ""
+
+cTabela := SUBSTR(M->NYD_CAMPO, 1, 3)
+nQtdNYC := oModelNYC:GetQtdLine()
+nNYCAnt := oModelNYC:GetLine()
+
+If cTabela == 'NSZ' .Or. cTabela == 'NTA' .Or. cTabela == 'NT4'
+	lRet := .T.
+Else
+	For nNYC := 1 to nQtdNYC
+		If !(oModelNYC:IsDeleted(nNYC))
+			If cTabela == oModelNYC:GetValue("NYC_TABELA", nNYC)
+				lRet := .T.
+				Exit
+			EndIf
+		EndIf
+	Next
+EndIf
+
+If lRet .And. oModelNYB:GetValue("NYB_COD") > '050'
+	If !Empty(AllTrim(oModelNYB:GetValue("NYB_CORIG")))
+		cFiltro := JA158QrCpo(oModelNYB:GetValue("NYB_CORIG"),"2")
+		If !(AllTrim(M->NYD_CAMPO) $ cFiltro)
+			lRet := .F.
+		EndIf
+	EndIf
+EndIf
+
+If !lRet
+	JurMsgErro(STR0062 + STR0071)//"Campo inválido " +  "ou inexistente no assunto jurídico de origem"
+EndIf
+
+If lRet .And. oModelNYB:GetValue("NYB_COD") > '050' .And. !ExistChav("NYD", xFilial("NYD") + AllTrim(oModelNYB:GetValue("NYB_COD")) + M->NYD_CAMPO, 1)
+	lRet := .F.
+	JurMsgErro(STR0063)//"Linha duplicada!"
+EndIf
+
+If lRet .And. oModelNYB:GetValue("NYB_COD") <= '050'
+	If !Empty(AllTrim(M->NYD_CAMPO))
+		lRet := .F.
+		JurMsgErro(STR0064)//"Não é possível ter exceções para assuntos jurídicos padrão!"
+	EndIf
+EndIf
+
+RestArea(aArea)
+
+Return lRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158VlNUZ            
+Validação do cadastro de Campos
+Uso Geral. 
+
+@param  			   	    				    
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158VlNUZ()
+Local aArea			:= GetArea() 
+Local oModel   	:= FwModelActive()
+Local oModelNYB := oModel:GetModel("NYBMASTER")
+Local oModelNYC := oModel:GetModel("NYCDETAIL")
+Local nQtdNYC		:= 0
+Local nNYCAnt 	:= 0
+Local nNYC				:= 0
+Local lRet				:= .F.
+Local cTabela		:= ""
+Local cFiltro		:= ""
+
+If IsInCallStack("JURA158")
+
+	cTabela := SUBSTR(M->NUZ_CAMPO, 1, 3)
+	nQtdNYC := oModelNYC:GetQtdLine()
+	nNYCAnt := oModelNYC:GetLine()
+
+	If cTabela == 'NSZ' .Or. cTabela == 'NTA' .Or. cTabela == 'NT4'
+		lRet := .T.
+	Else
+		For nNYC := 1 to nQtdNYC
+			If !(oModelNYC:IsDeleted(nNYC))
+				If cTabela == oModelNYC:GetValue("NYC_TABELA", nNYC)
+					lRet := .T.
+					Exit
+				EndIf
+			EndIf
+		Next
+	EndIf
+
+	If lRet .And. oModelNYB:GetValue("NYB_COD") > '050'
+		If !Empty(AllTrim(oModelNYB:GetValue("NYB_CORIG")))
+			cFiltro := JA158QrCpo(oModelNYB:GetValue("NYB_CORIG"),"1")
+			If M->NUZ_CAMPO $ cFiltro
+				lRet := .F.
+			EndIf
+		EndIf
+	EndIf
+
+	If !lRet
+		JurMsgErro(STR0062 + STR0072)//"Campo inválido " + "ou campo já configurado no assunto jurídico de origem"
+	EndIf
+
+	If lRet 
+		If !ExistChav("NUZ", AllTrim(oModelNYB:GetValue("NYB_COD")) + M->NUZ_CAMPO, 1)
+			lRet := .F.
+			JurMsgErro(STR0063)//"Linha duplicada!"
+		ElseIf oModelNYB:GetValue("NYB_COD") > '050' .And. !ExistChav("NUZ", AllTrim(oModelNYB:GetValue("NYB_CORIG")) + M->NUZ_CAMPO, 1)
+			lRet := .F.
+			JurMsgErro(STR0065)//"Este campo já está configurado em seu assunto de origem. Verifique!"
+		EndIf
+	EndIf
+
+Else
+
+	lRet := .T.
+
+EndIf
+
+RestArea(aArea)
+
+Return lRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158QrCpo            
+Seleciona campos usados pelo assunto pai.
+
+
+Uso Geral. 
+
+@param			cAJ				Codigo do assunto juridico
+				cTipo			1 - Seleciona os campos para não indica-los no F3 de campo
+				cTipo			2 - Seleciona os campos para indica-los no F3 de exceção
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 07/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Static Function JA158QrCpo(cAJ,cTipo)
+Local aArea		:= GetArea()
+Local cQuery	:= ""
+Local cTmpAlias	:= GetNextAlias()
+Local cFiltro	:= ""
+Local cCampos	:= ""
+Local lExtCont:= .F.
+
+	cQuery := " SELECT NUZ.NUZ_CAMPO CAMPO "
+	cQuery += 		" FROM " + RetSqlName("NUZ") + " NUZ "
+	cQuery += " WHERE NUZ.NUZ_CTAJUR = '"+cAJ+"' "
+	cQuery +=    "	AND NUZ.NUZ_FILIAL  = '" + xFilial("NUZ") + "' " + CRLF
+	cQuery +=    "	AND NUZ.D_E_L_E_T_ = ' ' " + CRLF
+	
+	cQuery := ChangeQuery(cQuery)
+	dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cTmpAlias,.T.,.T.)
+		
+	(cTmpAlias)->(DbGoTop())
+	
+	While !(cTmpAlias)->( EOF())		
+		cCampos += ALLTRIM( (cTmpAlias)->CAMPO )+"|"
+		(cTmpAlias)->( dbSkip() )
+		lExtCont := .T.
+	End
+	
+	If lExtCont
+		If cTipo == '1'		
+			cFiltro += "( !ALLTRIM(X3_CAMPO) $ '" + cCampos + "' )"
+		Else		
+			cFiltro += ".AND.( ALLTRIM(X3_CAMPO) $ '" + cCampos + " ')"
+		EndIf
+	
+		(cTmpAlias)->( dbCloseArea())
+		
+		If Len(cFiltro) > 1 .And. RAT('|',cFiltro) > 2 
+			cFiltro:= LEFT(cFiltro , RAT('|',cFiltro)-1 )
+			cFiltro += "')"
+		EndIf
+	EndIF
+		
+RestArea(aArea)
+
+Return cFiltro
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158AjPsq            
+Realiza o ajuste/preenchimento do campo de Código da pesquisa, pois
+antes não existia esse campo
+
+Uso Geral. 
+
+@param			
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 11/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158AjPsq()
+Local aArea			:= GetArea()
+Local cQuery		:= ""
+Local cAlias		:= Nil
+Local nNumero		:= 0
+Local cPesq			:= ""
+Local cRecno		:= ""
+Local cPesqAtu		:= ""
+
+cQuery := " SELECT NVG_DESC DESCR, R_E_C_N_O_ RECNONVG FROM " + RetSqlName("NVG") + " NVG " 
+cQuery +=  	"	WHERE D_E_L_E_T_ = ' ' "
+cQuery += 			" AND NVG_FILIAL = '"+xFilial("NVG")+"'"
+cQuery +=  		"	AND NVG_DESC <> '' "
+cQuery +=  		"	AND NVG_CPESQ = '' "
+cQuery += " 	ORDER BY NVG_DESC "
+
+cAlias := GetNextAlias()
+cQuery := ChangeQuery(cQuery)
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAlias,.T.,.T.)
+(cAlias)->( dbGoTop() )
+
+	If !(cAlias)->(EOF())
+		While !(cAlias)->(EOF())
+			
+			cPesq	:= (cAlias)->DESCR	
+			cRecno	:= (cAlias)->RECNONVG
+			
+			If cPesq <> cPesqAtu
+				cPesqAtu := cPesq
+				nNumero	:= nNumero+1
+			EndIf
+			
+			NVG->( DBGoTo( (cAlias)->RECNONVG ) )
+			RecLock('NVG',.F.)
+			NVG->NVG_CPESQ := strzero( nNumero, 3 ) 
+			NVG->(MsUnLock())
+			
+			(cAlias)->( dbSkip() )
+		End
+
+		//JA158AjRef()
+
+	EndIf
+
+	(cAlias)->(dbCloseArea())
+
+RestArea(aArea)
+
+Return Nil
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158AjRef            
+Realiza o ajuste/preenchimento do campo que faz referência ao
+Código da pesquisa, pois antes não existia esse campo.
+
+Tabelas NVA - NVJ - NVK
+
+Uso Geral. 
+
+@param			
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 11/10/13
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158AjRef()
+Local aArea			:= GetArea()
+Local cQuery			:= ""
+Local cAlias			:= Nil
+Local nLen				:= 0
+Local cSpc				:= ""
+
+cQuery := " SELECT NVA_PESQ DESCR, R_E_C_N_O_ RECNONVA FROM " + RetSqlName("NVA") + " NVA " 
+cQuery +=  	"	WHERE D_E_L_E_T_ = ' ' "
+cQuery += 			"	AND NVA_FILIAL = '"+xFilial("NVA")+"'"+ CRLF
+cQuery +=  		"	AND NVA_PESQ <> '' "
+cQuery +=  		"	AND NVA_CPESQ = '' "
+cQuery += " 	ORDER BY NVA_PESQ "
+
+cAlias := GetNextAlias()
+cQuery := ChangeQuery(cQuery)
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAlias,.T.,.T.)
+(cAlias)->( dbGoTop() )
+
+	If !(cAlias)->(EOF())
+		While !(cAlias)->(EOF())
+
+			nLen		:= TamSX3('NVA_PESQ')[1] - Len((cAlias)->DESCR)
+			cSpc		:= Space ( nLen )		
+
+			cQryCod := " SELECT NVG_CPESQ CPESQ FROM " + RetSqlName("NVG") + " NVG " 
+			cQryCod +=  	"	WHERE D_E_L_E_T_ = ' ' "
+			cQryCod += 		"	AND NVG_FILIAL = '"+xFilial("NVG")+"'"
+			cQryCod +=  		"	AND NVG_DESC = '"+(cAlias)->DESCR+cSpc+"' "
+			cQryCod +=  " GROUP BY NVG_CPESQ "
+			
+			cAliasCod 	:= GetNextAlias()
+			cQryCod 		:= ChangeQuery(cQryCod)
+			dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQryCod),cAliasCod,.T.,.T.)
+			(cAliasCod)->( dbGoTop() )
+			
+			If !(cAliasCod)->(EOF())
+			
+					NVA->( DBGoTo( (cAlias)->RECNONVA ) )
+					RecLock('NVA',.F.)
+					NVA->NVA_CPESQ := (cAliasCod)->CPESQ
+					NVA->(MsUnLock())					
+				
+			EndIf 
+			(cAliasCod)->(dbCloseArea())
+			
+			(cAlias)->( dbSkip() )
+		End
+	EndIf
+
+	(cAlias)->(dbCloseArea())
+
+cQuery := " SELECT NVJ_PESQUI DESCR, R_E_C_N_O_ RECNONVJ FROM " + RetSqlName("NVJ") + " NVJ " 
+cQuery +=  	"	WHERE D_E_L_E_T_ = ' ' "
+cQuery += 			"	AND NVJ_FILIAL = '"+xFilial("NVJ")+"'"+ CRLF
+cQuery +=  		"	AND NVJ_PESQUI <> '' "
+cQuery +=  		"	AND NVJ_CPESQ = '' "
+cQuery += " 	ORDER BY NVJ_PESQUI "
+
+cAlias := GetNextAlias()
+cQuery := ChangeQuery(cQuery)
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAlias,.T.,.T.)
+(cAlias)->( dbGoTop() )
+
+	If !(cAlias)->(EOF())
+		While !(cAlias)->(EOF())
+
+			nLen		:= TamSX3('NVJ_PESQUI')[1] - Len((cAlias)->DESCR)
+			cSpc		:= Space ( nLen )		
+
+			cQryCod := " SELECT NVG_CPESQ CPESQ FROM " + RetSqlName("NVG") + " NVG " 
+			cQryCod +=  	"	WHERE D_E_L_E_T_ = ' ' "
+			cQryCod += 		"	AND NVG_FILIAL = '"+xFilial("NVG")+"'"
+			cQryCod +=  		"	AND NVG_DESC = '"+(cAlias)->DESCR+cSpc+"' "
+			cQryCod +=  " GROUP BY NVG_CPESQ "
+			
+			cAliasCod 	:= GetNextAlias()
+			cQryCod 		:= ChangeQuery(cQryCod)
+			dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQryCod),cAliasCod,.T.,.T.)
+			(cAliasCod)->( dbGoTop() )
+			
+			If !(cAliasCod)->(EOF())
+			
+					NVJ->( DBGoTo( (cAlias)->RECNONVJ ) )
+					RecLock('NVJ',.F.)
+					NVJ->NVJ_CPESQ := (cAliasCod)->CPESQ
+					NVJ->(MsUnLock())					
+				
+			EndIf 
+			(cAliasCod)->(dbCloseArea())
+			
+			(cAlias)->( dbSkip() )
+		End
+	EndIf
+
+	(cAlias)->(dbCloseArea())
+
+cQuery := " SELECT NVK_PESQ DESCR, R_E_C_N_O_ RECNONVK FROM " + RetSqlName("NVK") + " NVK " 
+cQuery +=  	"	WHERE D_E_L_E_T_ = ' ' "
+cQuery += 			"	AND NVK_FILIAL = '"+xFilial("NVK")+"'"+ CRLF
+cQuery +=  		"	AND NVK_PESQ <> '' "
+cQuery +=  		"	AND NVK_CPESQ = '' "
+cQuery += " 	ORDER BY NVK_PESQ "
+
+cAlias := GetNextAlias()
+cQuery := ChangeQuery(cQuery)
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAlias,.T.,.T.)
+(cAlias)->( dbGoTop() )
+
+	If !(cAlias)->(EOF())
+		While !(cAlias)->(EOF())
+
+			nLen		:= TamSX3('NVK_PESQ')[1] - Len((cAlias)->DESCR)
+			cSpc		:= Space ( nLen )		
+			
+			cQryCod := " SELECT NVG_CPESQ CPESQ FROM " + RetSqlName("NVG") + " NVG " 
+			cQryCod +=  	"	WHERE D_E_L_E_T_ = ' ' "
+			cQryCod += 		"	AND NVG_FILIAL = '"+xFilial("NVG")+"'"
+			cQryCod +=  		"	AND NVG_DESC = '"+(cAlias)->DESCR+cSpc+"' "
+			cQryCod +=  " GROUP BY NVG_CPESQ "
+			
+			cAliasCod 	:= GetNextAlias()
+			cQryCod 		:= ChangeQuery(cQryCod)
+			dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQryCod),cAliasCod,.T.,.T.)
+			(cAliasCod)->( dbGoTop() )
+			
+			If !(cAliasCod)->(EOF())
+			
+					NVK->( DBGoTo( (cAlias)->RECNONVK ) )
+					RecLock('NVK',.F.)
+					NVK->NVK_CPESQ := (cAliasCod)->CPESQ
+					NVK->(MsUnLock())					
+				
+			EndIf 
+			(cAliasCod)->(dbCloseArea())
+			
+			(cAlias)->( dbSkip() )
+		End
+	EndIf
+
+	(cAlias)->(dbCloseArea())
+
+RestArea(aArea)
+
+Return Nil
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158NewCPq()
+Função utilizada para devolver o ultimo reigstro do banco
+Uso Geral
+@author Clóvis Eduardo Teixeira
+@since 27/10/09
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158NewCPq()
+Local aArea     := GetArea()
+Local cNextCode := '051'
+Local cAliasQry := GetNextAlias()               
+
+  BeginSql Alias cAliasQry    
+	
+    SELECT MAX(NYB_COD) NYB_MAX
+      FROM %table:NYB% NYB
+     WHERE NYB.NYB_FILIAL = %xFilial:NYB%
+       AND NYB.%notDEL%	                           			
+   		 		
+  EndSql
+  dbSelectArea(cAliasQry)
+
+  if !Empty((cAliasQry)->NYB_MAX) .And. (cAliasQry)->NYB_MAX >= cNextCode 	
+    cNextCode := PadL((Val((cAliasQry)->NYB_MAX) + 1),3,'0')
+  Endif            
+  
+  (cAliasQry)->(dbCloseArea())  
+	RestArea(aArea)
+
+Return cNextCode
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158AAsj()
+Função que ajusta o código de assunto jurídico das tabelas, passando de
+tamanho 2 para 3
+
+Uso Geral
+@author Jorge Luis Branco Martins Junior
+@since 17/10/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158AAsj()
+
+DbSelectArea("NSZ")
+NSZ->(DbGoTop())
+
+If Len(AllTrim(NSZ->NSZ_TIPOAS)) < 3
+	Do While NSZ->(!Eof())
+		If Len(AllTrim(NSZ->NSZ_TIPOAS)) < 3
+			RecLock("NSZ",.F.)
+			NSZ->NSZ_TIPOAS := '0' + NSZ->NSZ_TIPOAS
+			NSZ->(MsUnlock())
+		EndIf
+		NSZ->(DbSkip())
+	End
+EndIF
+
+DbSelectArea("NVJ")
+NVJ->(DbGoTop())
+
+If Len(Alltrim(NVJ->NVJ_CASJUR)) < 3
+	Do While NVJ->(!Eof())
+		If Len(AllTrim(NVJ->NVJ_CASJUR)) < 3
+			RecLock("NVJ",.F.)
+			NVJ->NVJ_CASJUR := '0' + NVJ->NVJ_CASJUR
+			NVJ->(MsUnlock())
+		EndIf
+		NVJ->(DbSkip())
+	End
+EndIf
+
+DbSelectArea("NVL")
+NVL->(DbGoTop())
+
+If Len(Alltrim(NVL->NVL_CTIPOA)) < 3
+	Do While NVL->(!Eof())
+		If Len(AllTrim(NVL->NVL_CTIPOA)) < 3
+			RecLock("NVL",.F.)
+			NVL->NVL_CTIPOA := '0' + NVL->NVL_CTIPOA
+			NVL->(MsUnlock())
+		EndIf
+		NVL->(DbSkip())
+	End
+EndIf
+
+DbSelectArea("NUZ")
+NUZ->(DbGoTop())
+
+If Len(Alltrim(NUZ->NUZ_CTAJUR)) < 3
+	
+	Do While NUZ->(!Eof() )
+		If Len(AllTrim(NUZ->NUZ_CTAJUR)) < 3
+			RecLock("NUZ",.F.)
+			NUZ->NUZ_CTAJUR := '0' + NUZ->NUZ_CTAJUR
+			NUZ->(MsUnlock())
+		EndIf
+		NUZ->(DbSkip())
+	End
+End
+
+Return Nil
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158ANmCp()
+Função que ajusta o as descrições de campos segundo X3 caso
+estejam em branco
+
+Uso Geral
+@author Jorge Luis Branco Martins Junior
+@since 17/10/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158ANmCp()
+
+DbSelectArea("NUZ")
+NUZ->(DbGoTop())
+Do While NUZ->(!Eof())
+	If Empty(AllTrim(NUZ->NUZ_DESCPO))
+		RecLock("NUZ",.F.)
+		 NUZ->NUZ_DESCPO := JURX3INFO( NUZ->NUZ_CAMPO, "X3_TITULO" )
+		NUZ->(MsUnlock())
+	EndIf
+	NUZ->(DbSkip())
+End
+
+Return Nil
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158NYCOK()
+Validação para TUDOOK da tabela NYC - Guias
+
+Uso Geral
+@author Jorge Luis Branco Martins Junior
+@since 30/10/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA158NYCOK(oModel, nOpc)
+Local lRet		:= .T.
+Local oModelNYB	:= oModel:GetModel("NYBMASTER")
+Local oModelNYC	:= oModel:GetModel("NYCDETAIL")
+Local cOrig		:= oModelNYB:GetValue("NYB_CORIG")
+Local cCod		:= oModelNYB:GetValue("NYB_COD")
+Local nQtdNYC	:= oModelNYC:GetQtdLine()
+Local nI		:= 0
+
+Default nOpc	:= 0
+
+If cCod > '050'
+	If !Empty(AllTrim(cOrig))
+		NYC->(DBSetOrder(1))
+		For nI := 1 to nQtdNYC
+			If !(NYC->( DBSeek(XFILIAL('NYC')+AllTrim(cOrig)+oModelNYC:GetValue("NYC_TABELA", nI)) ))	 .And. !Empty(Alltrim(oModelNYC:GetValue("NYC_TABELA", nI)))
+				JurMsgErro(STR0055 + oModelNYC:GetValue("NYC_TABELA", nI) + STR0066)//"Tabela " + " é inválida para esse tipo de origem! Verifique no assunto origem quais tabelas podem ser configuradas" 
+				lRet := .F.
+				Exit
+			EndIf
+		Next
+	EndIf
+EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158NUZOK()
+Validação para TUDOOK da tabela NUZ - Campos
+
+Uso Geral
+@author Jorge Luis Branco Martins Junior
+@since 31/10/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA158NUZOK(oModel, nOpc)
+Local lRet				:= .T.
+Local oModelNYB	:= oModel:GetModel("NYBMASTER")
+Local oModelNYC	:= oModel:GetModel("NYCDETAIL")
+Local oModelNUZ	:= oModel:GetModel("NUZDETAIL")
+Local cCod				:= oModelNYB:GetValue("NYB_COD")
+Local nQtdNYC		:= oModelNYC:GetQtdLine()
+Local nQtdNUZ		:= oModelNUZ:GetQtdLine()
+Local nI					:= 0
+Local cTabelas	:= 'NSZ|NTA|NT4' 
+
+Default nOpc			:= 0
+
+	NUZ->( dbSetOrder( 1 ) )
+
+	For nI := 1 to nQtdNYC
+		If !(oModelNYC:IsDeleted(nI))
+			cTabelas += "|"+oModelNYC:GetValue("NYC_TABELA", nI)
+		EndIf
+	Next
+
+	If cCod > '050'
+		For nI := 1 to nQtdNUZ
+			If !(oModelNUZ:IsDeleted(nI)) .And. !(SubStr(oModelNUZ:GetValue("NUZ_CAMPO", nI),1,3) $ cTabelas) .And. !Empty(Alltrim(oModelNUZ:GetValue("NUZ_CAMPO", nI)))
+				JurMsgErro(STR0067 + oModelNUZ:GetValue("NUZ_CAMPO", nI) + STR0068)// "Campo " + " é inválido. Verifique se a guia referente a este campo está configurada!"
+				lRet := .F.
+				Exit
+			EndIf
+			
+			If !(oModelNUZ:IsDeleted(nI)) .And. (NUZ->( dbSeek( xFilial('NUZ') + oModelNYB:GetValue("NYB_CORIG") + oModelNUZ:GetValue("NUZ_CAMPO", nI) ) ) )
+				JurMsgErro(STR0067 + oModelNUZ:GetValue("NUZ_CAMPO", nI) + STR0069)//"Campo " + " é inválido pois já foi configurado no assunto juridico de origem!"
+				lRet := .F.
+				Exit
+			EndIf
+
+		Next
+	EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158NYDOK()
+Validação para TUDOOK da tabela NYD - Campos restritos
+
+Uso Geral
+@author Jorge Luis Branco Martins Junior
+@since 31/10/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function JA158NYDOK(oModel, nOpc)
+Local lRet				:= .T.
+Local oModelNYB	:= oModel:GetModel("NYBMASTER")
+Local oModelNYC	:= oModel:GetModel("NYCDETAIL")
+Local oModelNYD	:= oModel:GetModel("NYDDETAIL")
+Local cCod				:= oModelNYB:GetValue("NYB_COD")
+Local nQtdNYC		:= oModelNYC:GetQtdLine()
+Local nQtdNYD		:= oModelNYD:GetQtdLine()
+Local nI					:= 0
+Local cTabelas	:= 'NSZ|NTA|NT4' 
+
+Default nOpc			:= 0
+
+	For nI := 1 to nQtdNYC
+		If !(oModelNYC:IsDeleted(nI))
+			cTabelas += "|"+oModelNYC:GetValue("NYC_TABELA", nI)
+		EndIf
+	Next
+
+	If cCod > '050'
+		For nI := 1 to nQtdNYD
+			If !(SubStr(oModelNYD:GetValue("NYD_CAMPO", nI),1,3) $ cTabelas)  .And. !Empty(Alltrim(oModelNYD:GetValue("NYD_CAMPO", nI))) 	
+				JurMsgErro(STR0067 + oModelNYD:GetValue("NYD_CAMPO", nI) + STR0070)//"Campo " + " é inválido. Verifique se a guia referente a este campo está configurada!"
+				lRet := .F.
+				Exit
+			EndIf
+		Next
+	EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158InfX3
+Retorna qualquer informação do campo da tabela SX3, indicado pelo
+parametro, informando o X3_CAMPO e qual informação se deseja
+
+@Param    cCampo Nome do campo que se deseja trazer a informação
+@Param    cCampo Nome do campo do qual deseja que a descrição
+
+@Return   cRet   Retorna a informação do campo indicado
+
+@author Jorge Luis Branco Martins Junior
+@since 11/12/13
+@version 1.0
+
+/*/
+//------------------------------------------------------------------- 
+Function JA158InfX3(cCampo, cInfo)
+Local aAreaSX3 := SX3->( GetArea() )
+Local aArea       := GetArea()                                                                                
+Local lRet   		:= .F.
+Local cRet 		:= ''
+
+If !Empty(cCampo)
+	dbSelectArea('SX3')
+	SX3->( dbSetOrder(2) )
+	lRet := SX3->( dbSeek(cCampo) )
+
+	If lRet  := .T.
+		cRet := allTrim(&cInfo)
+	EndIf
+EndIf	
+
+RestArea(aAreaSX3)
+RestArea(aArea)
+
+Return cRet
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} JA158F3NZN(cConfig)
+Realiza o filtro de tabelas para busca dos campos usado no F3 de campos
+Uso Geral. 
+
+@param  			   	    				    
+@return 
+
+@author Wellington Coelho
+@since 11/02/16
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function JA158F3NZN()
+Local oModel   := FwModelActive()
+Local cFiltro  := ""
+Local cTab     := ""
+Local lRet
+Local cConfig  := oModel:GetValue("NZNDETAIL","NZN_TPCONF")
+
+If EMPTY(cConfig)
+	cConfig := "1"
+EndIf
+
+If cConfig == '1' //Processo
+	cTab := "NSZ"
+ElseIf cConfig == '2' //Envolvido
+	cTab := "NT9"
+ElseIf cConfig == '3' //Follow-up
+	cTab := "NTA" 
+ElseIf cConfig == '4' //Inst�ncia
+	cTab := "NUQ"
+ElseIf cConfig == '5' //Valores
+	cTab := "NSY"
+ElseIf cConfig == '6' //Andamentos
+	cTab := "NT4"
+ElseIf cConfig == '7' //Acordos/Negocia��es
+	cTab := "NYP"
+ElseIf cConfig == '8' //Valores Hist�ricos
+	cTab := "NYZ"
+ElseIf cConfig == '9' //Despesas
+	cTab := "NT3"
+ElseIf cConfig == 'A' //Garantias/Alvar�s
+	cTab := "NT2"
+ElseIf cConfig == 'B' //Aditivos
+	cTab := "NXY"
+Else
+	cTab := "!@#"
+EndIf
+
+
+cFiltro := "(X3_ARQUIVO == '" + cTab + "').AND.X3USO(X3_USADO)"
+
+lRet := JURF3SX3( cFiltro )
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JA158LstNZN
+Lista de op��es do combo do campo NZN_TPCONF
+
+@param cRet  Tipo
+
+@Return Lista de op��es como array ou caractere
+
+@author Jorge Luis Branco Martins Junior
+@since 29/02/2016
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function JA158LstNZN(cRet)
+Local nCont  := 0
+Local aLst   := {}
+Local cLst   := ""
+Default cRet := "C"
+
+aAdd(aLst,STR0082) //"1=Assuntos Jur�dicos"
+aAdd(aLst,STR0083) //"2=Envolvidos"
+aAdd(aLst,STR0084) //"3=Follow-ups"
+aAdd(aLst,STR0085) //"4=Inst�ncias"
+aAdd(aLst,STR0086) //"5=Valores"
+aAdd(aLst,STR0087) //"6=Andamentos"
+aAdd(aLst,STR0088) //"7=Acordos/Negocia��es"
+aAdd(aLst,STR0089) //"8=Valores Hist�ricos"
+aAdd(aLst,STR0090) //"9=Despesas"
+aAdd(aLst,STR0091) //"A=Garantias/Alvar�s"
+aAdd(aLst,STR0092) //"B=Aditivos"
+
+For nCont := 1 To Len(aLst)
+	cLst += aLst[nCont]+";"
+Next
+
+cLst := Substr(cLst,1,Len(cLst)-1)
+
+Return Iif(Upper(cRet)=="C",cLst,aLst)
+
+//-------------------------------------------------------------------                                                   
+/*/{Protheus.doc} J158VLDNZN(cCampo)
+Valida os campos digitados na consulta padr�o
+Uso Geral. 
+
+@param
+@return 
+
+@author Wellington Coelho
+@since 11/02/16
+@version 1.0
+/*/
+//------------------------------------------------------------------- 
+Function J158VLDNZN()
+Local oModel  := FwModelActive()
+Local cCampo  := oModel:GetValue("NZNDETAIL","NZN_CAMPO")
+Local lRet    := .F.
+
+If (SubStr(cCampo,1,3) $ "NSZ|NT9|NTA|NUQ|NSY|NT4|NYP|NYZ|NT3|NT2|NXY")
+	
+	DbSelectArea(SubStr(cCampo,1,3)) 
+
+	lRet := FieldPos(Alltrim(cCampo)) > 0
+	
+	If !lRet
+		ApMsgInfo(STR0079)//Campo n�o encontrado no dicionario de dados
+	EndIf
+	
+Else 
+	ApMsgInfo(STR0080+CRLF+;
+	"NSZ - "+ AllTrim(SubStr(STR0082,3,Len(STR0082)))+Chr(10)+;
+	"NT9 - "+ AllTrim(SubStr(STR0083,3,Len(STR0082)))+Chr(10)+;
+	"NTA - "+ AllTrim(SubStr(STR0084,3,Len(STR0082)))+Chr(10)+;
+	"NUQ - "+ AllTrim(SubStr(STR0085,3,Len(STR0082)))+Chr(10)+;
+	"NSY - "+ AllTrim(SubStr(STR0086,3,Len(STR0082)))+Chr(10)+;
+	"NT4 - "+ AllTrim(SubStr(STR0087,3,Len(STR0082)))+Chr(10)+;
+	"NYP - "+ AllTrim(SubStr(STR0088,3,Len(STR0082)))+Chr(10)+;
+	"NYZ - "+ AllTrim(SubStr(STR0089,3,Len(STR0082)))+Chr(10)+;
+	"NT3 - "+ AllTrim(SubStr(STR0090,3,Len(STR0082)))+Chr(10)+;
+	"NT2 - "+ AllTrim(SubStr(STR0091,3,Len(STR0082)))+Chr(10)+;
+	"NXY - "+ AllTrim(SubStr(STR0092,3,Len(STR0082)))+CRLF)
+	//S�o permitidos campos das tabelas: NSZ|NT9|NTA|NUQ|NSY|NT4|NYP|NYZ|NT3|NT2|NXY
+EndIf
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} J158FTPREL()
+Filtro da consulta padr�o NQYNYB, para exibir apenas configura��es de 
+relat�rio que sejam do assunto posicionado
+
+Uso Geral. 
+
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 09/05/16
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function J158FTPREL()
+Local aArea     := GetArea()
+Local cCodCon   := J158FltNQY()
+Local cRet      := "@#@#"
+
+cRet := "@#NQY->NQY_COD $ '"+cCodCon+"' @#"
+
+RestArea(aArea)
+
+Return cRet
+//-------------------------------------------------------------------
+/*/{Protheus.doc} J158VLDREL()
+Valid do campo de configura��o do relat�rio na aba de relat�rios, 
+para permitir apenas configura��es de relat�rio que sejam do 
+assunto posicionado
+
+Uso Geral. 
+
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 09/05/16
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function J158VLDREL()
+Local aArea     := GetArea()
+Local cCodCon   := J158FltNQY()
+Local lRet      := .F.
+
+lRet := M->NZN_CFGREL $ cCodCon
+
+RestArea(aArea)
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} J158FltNQY()
+Filtro para exibir apenas configura��es de relat�rio que sejam do 
+assunto posicionado
+ 
+Uso Geral. 
+
+@return 
+
+@author Jorge Luis Branco Martins Junior
+@since 09/05/16
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function J158FltNQY()
+Local cQuery    := ""
+Local cAliasQry := Nil
+Local cCodCon   := ""
+
+cQuery := " SELECT NQY.NQY_COD CODCON FROM " + RetSqlName("NQY") + " NQY " 
+cQuery +=   " INNER JOIN " + RetSqlName("NQR") + " NQR ON( "
+cQuery +=     " NQR.NQR_FILIAL = '"+xFilial("NQR")+"' AND "
+cQuery +=     " NQY.D_E_L_E_T_ = NQR.D_E_L_E_T_ AND "
+cQuery +=     " NQY.NQY_CRPT = NQR.NQR_COD AND "
+cQuery +=     " NQR.NQR_EXTENS = '3' ) "
+cQuery +=   " INNER JOIN " + RetSqlName("NVL") + " NVL ON( "
+cQuery +=     " NVL.NVL_FILIAL = '"+xFilial("NVL")+"' AND "
+cQuery +=     " NQY.D_E_L_E_T_ = NVL.D_E_L_E_T_ AND "
+cQuery +=     " NVL.NVL_CODCON = NQY_COD AND "
+cQuery +=     " NVL.NVL_CTIPOA = '"+M->NYB_COD+"' ) "
+cQuery +=   " WHERE NQY.D_E_L_E_T_ = ' ' "
+cQuery +=     " AND NQY.NQY_FILIAL = '"+xFilial("NQY")+"'"
+
+cAliasQry := GetNextAlias()
+cQuery    := ChangeQuery(cQuery)
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cQuery),cAliasQry,.T.,.T.)
+(cAliasQry)->( dbGoTop() )
+
+	If !(cAliasQry)->(EOF())
+		While !(cAliasQry)->(EOF())
+			cCodCon += (cAliasQry)->CODCON + "|"
+			(cAliasQry)->( dbSkip() )
+		EndDo
+
+	EndIf
+
+	(cAliasQry)->(dbCloseArea())
+
+Return cCodCon

@@ -1,0 +1,816 @@
+#INCLUDE "Protheus.ch"
+#INCLUDE "updloj91.ch"
+
+#DEFINE X3_USADO_EMUSO 			"€€€€€€€€€€€€€€ "
+#DEFINE X3_USADO_NAOUSADO 		"€€€€€€€€€€€€€€€" 
+#DEFINE X3_USADO_OBRIGATO 		"€€€€€€€€€€€€€€ฐ"   
+#DEFINE X3_NAOOBRIGAT 			"ม€" 
+#DEFINE X3_RESER 				"þภ"  
+#DEFINE X3_RESEROBRIG 			"€"  
+#DEFINE X3_RESER_NUMERICO 		"๘ว" 
+#DEFINE X3_RES					"€€"
+#DEFINE X3_OBRIGAT				"€"
+
+Static cRotina		   		:= STR0037			////"UpdLoj91"
+Static nTamDiv		  		:= 125
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณUpdLoj91  บAutor  ณVendas Clientes       บ Data ณ  17/01/12    บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para ajuste de SX3                                      บฑฑ
+ฑฑบ          ณ                                                               บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณSIGALOJA / SIGAFRT                                             บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+User Function UpdLoj91()
+
+Local lRet				:= .T.
+Local lSIX				:= .F.
+Local aAjUnico			:= {}
+Local aArq  			:= {}
+
+Private oMainWnd
+
+//Desligar refresh no lock do TOP
+#IFDEF TOP
+	TCInternal(5,STR0038)               ////'*OFF'
+#ENDIF
+Set Deleted On
+//Interface para viabilizar o emprego da barra de progressao e da funcao Aviso
+DEFINE WINDOW oMainWnd FROM 000,000 TO 001,001 TITLE OemToAnsi(STR0001)  //"Ajustes de dicionแrio"
+ACTIVATE WINDOW oMainWnd ICONIZED ON INIT (lRet := PergProc(),oMainWnd:End())
+If 	!lRet
+	Return Nil
+Endif
+Processa({|| ProcAtua(@aArq,@aAjUnico,@lSIX)},cRotina,STR0002,.F.)  //"Processando ajustes..."
+
+Return Nil
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณPergProc   บAutor  ณVendas Clientes       บ Data ณ  10/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณ                                                               บฑฑ
+ฑฑบ          ณ                                                               บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+Static Function PergProc()
+
+Local lRet				:= .T.
+Local cMens				:= ""
+
+cMens := STR0003 + CRLF //"Atencao !"
+cMens += STR0004 + CRLF //"Esta rotina irแ atualizar os dicionแrios de dados para a utiliza็ใo de "
+cMens += STR0005 + CRLF  //"novas funcionalidades do SIGALOJA/FRT."
+cMens += STR0006 + CRLF  //"Importante : "
+cMens += STR0007 //"1. Nใo devem existir usuแrios utilizando o sistema durante a "
+cMens += STR0008 + CRLF  //"atualiza็ใo!"
+cMens += STR0009 + CRLF  //"2. Indices customizados que estejam em conflito com ํndices que "
+cMens += STR0010 + CRLF  //"serใo criados, se possuirem nickname serใo deslocados, caso "
+cMens += STR0011  //"contrแrio serใo sobreescritos."
+If Aviso(STR0012,cMens,{STR0013,STR0014},3) # 1 //"Ajustes de dicionแrio-SIGALOJA/FRT"###"Confirmar"###"Cancelar"
+	Return !lRet
+Endif
+
+Return lRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณProcAtua   บAutor  ณVendas Clientes       บ Data ณ 10/02/11    บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para processar as atualizacoes                          บฑฑ
+ฑฑบ          ณ                                                               บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+Static Function ProcAtua(aArq,aAjUnico,lSIX)
+
+Local lRet				:= .T.
+Local aEmp				:= ConectaSM0()
+Local ni				:= 0
+Local nx				:= 0
+Local cLOG				:= ""
+Local cLOGArq			:= ""
+Local cTipoArq    		:= STR0015 //"Arquivos Texto (*.TXT) |*.txt|"
+Local oTela	
+Local oMemo
+Local oFont
+Local nEtapas			:= 7
+Local aCampos			:= {}
+Local aCamposBrw		:= {}
+Local cAlias			:= "TRB"
+Local cArqTrab			:= ""
+Local cArqTrab02		:= ""
+Local nOpca				:= 0
+Local lInverte			:= .F.
+Local cMarca			:= ""
+Local aAreaSM0			:= {}
+Local oDlg
+Local oEtq01
+
+Default aArq			:= {}
+Default aAjUnico        := {}
+Default lSIX            := .T.
+
+If Len(aEmp) == 0
+	Return Nil
+Endif
+//ฺฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฟ
+//ณTela de selecao de empresas  ณ
+//ภฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤู
+aAreaSM0 := SM0->(GetArea())
+aEmp := Array(0)
+SM0->(DbGoTop())
+RpcSetType(3)
+RpcSetEnv(SM0->M0_CODIGO,SM0->M0_CODFIL)
+RpcClearEnv()	
+OpenSm0Excl()
+FechaArqT(cAlias)
+cMarca := "2e"
+//Estrutura do arquivo
+aAdd(aCampos,{STR0039,"C",2,0})				         ////"SEL"
+aAdd(aCampos,{STR0040,"C",Len(SM0->M0_CODIGO),0}) 		////"CODIGO"
+aAdd(aCampos,{STR0041,"C",Len(SM0->M0_CODFIL),0})		////"FILIAL"
+aAdd(aCampos,{STR0042,"C",Len(SM0->M0_NOME),0})			///"NOME"
+//Campos para o browse
+aAdd(aCamposBrw,{STR0039,,"",""})
+aAdd(aCamposBrw,{STR0040,,STR0040,"@!"})
+aAdd(aCamposBrw,{STR0041,,STR0041,"@!"})
+aAdd(aCamposBrw,{STR0042,,STR0043,"@!"})				////"Empresa"
+//Montando e indexando o arquivo temporario
+cArqTrab := CriaTrab(aCampos,.T.)
+DbUseArea(.T.,,cArqTrab,cAlias,Nil,.F.)
+cArqTrab := CriaTrab(Nil,.F.)
+IndRegua(cAlias,cArqTrab,STR0044,,.F.,"",STR0045) 	///"Processando"     ///"CODIGO+FILIAL"
+While !SM0->(Eof())
+	If aScan(aEmp,{|x| x == SM0->M0_CODIGO}) == 0
+		RecLock(cAlias,.T.)
+		(cAlias)->SEL 		:= Space(Len((cAlias)->SEL))
+		(cAlias)->CODIGO 	:= SM0->M0_CODIGO
+		(cAlias)->FILIAL 	:= SM0->M0_CODFIL
+		(cAlias)->NOME 		:= SM0->M0_NOME
+		aAdd(aEmp,SM0->M0_CODIGO)
+		MsUnlock(cAlias) 
+	Endif
+	SM0->(DbSkip())
+End   
+aEmp := Array(0)
+(cAlias)->(DGoTop())       
+RestArea(aAreaSM0)
+//ฺฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฟ
+//ณMontando a tela para selecao de empresas.  ณ
+//ภฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤู
+oDlg := tDialog():New(200,200,500,600,STR0033,,,,,CLR_WHITE,CLR_WHITE,,,.T.)
+oEtq01 := tSay():New(003,003,{||STR0034},oDlg,,,,,,.T.,CLR_BLACK,CLR_WHITE,200,20)
+oMarca := MsSelect():New(cAlias,STR0039,,aCamposBrw,@lInverte,@cMarca,{13,03,135,198})    ///"SEL"
+oMarca:oBrowse:lCanAllmark := .T.
+oMarca:oBrowse:lHasMark = .T.
+oMarca:bAval := {||	InverteSel(cAlias,1,cMarca),oMarca:oBrowse:Refresh(.T.)}
+oMarca:oBrowse:bAllMark := {|| InverteSel(cAlias,2,cMarca),oMarca:oBrowse:Refresh(.T.)}
+oMarca:oBrowse:Align := CONTROL_ALIGN_NONE
+Define SButton From 138,003 Type 1 Enable Of oDlg Action (nOpca := 1, oDlg:End())
+Define SButton From 138,033 Type 2 Enable Of oDlg Action (nOpca := 2, oDlg:End())
+oDlg:Activate(,,,.T.,Nil)
+If nOpca # 1
+	MsgAlert(STR0035)
+	FechaArqT(cAlias)
+	Return Nil
+Endif
+(cAlias)->(DbGoTop())
+While !(cAlias)->(Eof())
+	If IsMark(STR0039,cMarca)   //"SEL"
+		aCampos := Array(0)
+		For ni := 2 to FCount()
+			aAdd(aCampos,(cAlias)->(FieldGet(ni)))
+		Next ni         
+		aAdd(aCampos,.F.)
+		aAdd(aEmp,aCampos)
+	Endif
+	(cAlias)->(DbSkip())
+End               
+FechaArqT(cAlias)
+If Len(aEmp) == 0
+	MsgAlert(STR0035)
+	Return Nil
+Endif
+//ฺฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฟ
+//ณProcessamento dos ajustes  ณ
+//ภฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤู
+ProcRegua(1)
+IncProc(STR0016) //"Processando ajustes (iniciando)"
+//Avaliar os ambientes
+For ni := 1 to Len(aEmp)
+	RpcSetType(3)
+	RpcSetEnv(aEmp[ni][1],aEmp[ni][2])
+	RpcClearEnv()
+	OpenSm0Excl()	
+Next ni
+If cPaisLoc <>"BRA"
+	MsgAlert(STR0017,cRotina)  //"Esta rotina destina-se somente para a localidade Brasil."
+	Return Nil
+Endif
+//Processar as empresas e filiais
+For ni := 1 to Len(aEmp)
+	RpcSetType(3)
+	RpcSetEnv(aEmp[ni][1],aEmp[ni][2])
+	ProcRegua(nEtapas)                                        
+
+	IncProc(STR0018)  //"Ajustando o SX3"
+	cLOG += ProcAjSX3(@aArq)
+
+	//Atualizar as estruturas consolidadas
+	If Len(aArq) # 0
+		__SetX31Mode(.F.)
+		For nx := 1 To Len(aArq)
+			IncProc(STR0019 + aArq[nx] + "]")  //"Atualizando estruturas ["
+			If Select(aArq[nx]) > 0
+				DbSelectArea(aArq[nx])
+				DbCloseArea()
+			EndIf
+			X31UpdTable(aArq[nx])
+			If __GetX31Error()
+				Alert(__GetX31Trace())
+				Aviso(STR0020,STR0021 + aArq[nx] + STR0022,{STR0023},2) //"Aten็ใo!"###"Ocorreu um erro desconhecido durante a atualiza็ใo da tabela "###". Verifique a integridade do dicionario e da tabela."###"Continuar"
+				cLOG += STR0024 + aArq[nx] + CRLF  //"Ocorreu um erro durante a atualizacao da estrutura da tabela : "
+			EndIf
+			//Caso o arquivo tenha sofrido alteracoes em sua chave unica, executar os procedimentos abaixo para atualizar o indice UNQ
+			If aScan(aAjUnico,{|x| AllTrim(x) == AllTrim(aArq[nx])}) # 0
+   				TcRefresh(aArq[nx])
+                DbSelectArea(aArq[nx])
+                (aArq[nx])->(DbSetOrder(1))
+                (aArq[nx])->(DbCloseArea())
+                DbSelectArea(aArq[nx])
+			Endif
+		Next nx
+	Endif	
+	aArq := {}
+	IncProc(STR0025)  //"Ajustando o SIX"
+	
+	//Recriando indices das tabelas atualizadas
+	If Len(aArq) # 0 .AND. lSIX
+		__SetX31Mode(.F.)
+		For nx := 1 To Len(aArq)
+			IncProc(STR0019 + aArq[nx] + "]")  //"Atualizando estruturas ["
+			If Select(aArq[nx]) > 0
+				DbSelectArea(aArq[nx])
+				(aArq[nx])->(DbCloseArea())
+			Endif
+			X31UpdTable(aArq[nx])
+			If __GetX31Error()
+				Alert(__GetX31Trace())
+				Aviso(STR0020,STR0021 + aArq[nx] + STR0022,{STR0023},2) //"Aten็ใo!"###"Ocorreu um erro desconhecido durante a atualiza็ใo da tabela "###". Verifique a integridade do dicionario e da tabela."###"Continuar"
+				cLOG += STR0024 + aArq[nx] + CRLF  //"Ocorreu um erro durante a atualizacao da estrutura da tabela : "
+			EndIf			
+		Next nX	
+	Endif
+	RpcClearEnv()
+	OpenSm0Excl()	
+Next ni
+RpcSetEnv(aEmp[1][1],aEmp[1][2],,,,,{"SL1"})
+cLOG := STR0026 + CRLF + IIf(Empty(cLOG),Replicate("-",nTamDiv) + CRLF + STR0027,cLOG) //"LOG DA ATUALIZAวรO :"###"NENHUM AJUSTE EFETUADO"
+DEFINE FONT oFont NAME "Mono AS" SIZE 5,12
+DEFINE MSDIALOG oTela TITLE STR0028 FROM 3,0 to 500,658 PIXEL //"Ajustes concluํdos"
+@05,05 GET oMemo VAR cLOG MEMO SIZE 320,230 OF oTela PIXEL
+oMemo:bRClicked := {|| AllwaysTrue()}
+oMemo:oFont := oFont
+DEFINE SBUTTON  FROM 237,300 TYPE 1 ACTION oTela:End() ENABLE OF oTela PIXEL
+DEFINE SBUTTON  FROM 237,265 TYPE 13 ACTION (cArqLOG := cGetFile(cTipoArq,""),IIf(Empty(cArqLOG),.T.,MemoWrite(cArqLOG,cLOG))) ENABLE OF oTela PIXEL
+ACTIVATE MSDIALOG oTela CENTER
+
+Return lRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณProcAjSX3  บAutor  ณVendas Clientes       บ Data ณ  10/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para processar as atualizacoes no SX3                   บฑฑ
+ฑฑบ          ณ                                                               บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+Static Function ProcAjSX3(aArq)
+
+Local cRet				:= ""
+Local aSX3				:= {}
+Local aEstru			:= {}
+Local ni				:= 0
+Local nx				:= 0
+Local cAlias			:= ""
+Local cSeq				:= ""
+Local aHelpPor 			:= {}
+Local aHelpEng 			:= {}
+Local aHelpSpa			:= {}
+Local aLstAC			:= {"aVld","aCmb","aIni"}	//Lista de arrays de controle
+Local nTamFil			:= IIf(FindFunction("FWSIZEFILIAL"),FWSizeFilial(),2)
+Local aVld				:= {}
+Local aCmb				:= {}
+Local aIni				:= {}
+Local aTam				:= {}
+
+
+Default aArq :={}
+						
+aEstru := { "X3_ARQUIVO","X3_ORDEM","X3_CAMPO","X3_TIPO","X3_TAMANHO","X3_DECIMAL","X3_TITULO","X3_TITSPA","X3_TITENG","X3_DESCRIC","X3_DESCSPA","X3_DESCENG",;
+			"X3_PICTURE","X3_VALID","X3_USADO","X3_RELACAO","X3_F3","X3_NIVEL","X3_RESERV","X3_CHECK","X3_TRIGGER","X3_PROPRI","X3_BROWSE","X3_VISUAL","X3_CONTEXT","X3_OBRIGAT",;
+			"X3_VLDUSER","X3_CBOX","X3_CBOXSPA","X3_CBOXENG","X3_PICTVAR","X3_WHEN","X3_INIBRW" ,"X3_GRPSXG" ,"X3_FOLDER","X3_PYME","X3_CHKSQL"}
+
+//Tamanho padrao do campo e do grupo de campos
+aAdd(aTam,TamSX3("E1_PREFIXO")[1])			//01
+aAdd(aTam,RetTamCmp("015","E1_NUM"))		//02
+aAdd(aTam,TamSX3("E1_PARCELA")[1])			//03
+aAdd(aTam,TamSX3("E1_TIPO")[1])			//04
+aAdd(aTam,RetTamCmp("001","A1_COD"))		//05
+aAdd(aTam,RetTamCmp("002","A1_LOJA"))		//06
+aAdd(aTam,RetTamCmp("030","B1_COD"))		//07
+aAdd(aTam,TamSX3("C5_NUM")[1])				//08
+aAdd(aTam,TamSX3("C6_ITEM")[1])			//09
+aAdd(aTam,RetTamCmp("018","D1_COD"))		//10
+aAdd(aTam,TamSX3("D1_SERIE")[1])			//11
+aAdd(aTam,TamSX3("D1_ITEM")[1])			//12
+aAdd(aTam,TamSX3("A1_NOME")[1])			//13
+
+//ฺฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฟ
+//ณHB1 - Produtos PDA                                ณ
+//ภฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤู
+//          X3_ARQUIVO	,X3_ORDEM	,X3_CAMPO		,X3_TIPO,X3_TAMANHO	,X3_DECIMAL	,X3_TITULO		,X3_TITSPA		,X3_TITENG		,X3_DESCRIC					,X3_DESCSPA					,X3_DESCENG					,X3_PICTURE			,X3_VALID						,X3_USADO			,X3_RELACAO						,X3_F3	,X3_NIVEL	,X3_RESERV		,X3_CHECK	,X3_TRIGGER	,X3_PROPRI	,X3_BROWSE	,X3_VISUAL	,X3_CONTEXT	,X3_OBRIGAT	  ,X3_VLDUSER	,X3_CBOX						,X3_CBOXSPA						,X3_CBOXENG						,X3_PICTVAR	,X3_WHEN ,X3_INIBRW	,X3_GRPSXG	,X3_FOLDER	,X3_PYME,X3_CHKSQL
+aAdd(aSX3,{"HB1"		,"28"		,"HB1_PRVLST"	,"N"	,012	    ,02			,STR0046		,STR0046		,STR0046		,STR0047		   			,STR0047		   			,STR0047	  				,"@E 999,999,999.99",""								,X3_USADO_EMUSO   	,""	 							,""		,1			,X3_RESER		,""			,""			,"S"		,"N"		,"A"		,"R"		,X3_NAOOBRIGAT,""			,""								,""								,""								,""			,""		 ,""		,""			,""			,"S"	,""}) //"Prc.Lista"###"Prc.Lista"###"Prc.Lista"###"Preco Lista"###"Preco Lista"###"Preco Lista"
+
+//ฺฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฟ
+//ณProcessamento dos campos no SX3   ณ
+//ภฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤู
+ProcRegua(Len(aSX3))
+DbSelectArea("SX3")
+SX3->(DbSetOrder(2))
+For ni := 1 To Len(aSX3)
+	IncProc()
+	If !Empty(aSX3[ni][1])
+		If !SX3->(DbSeek(PadR(aSX3[ni][3],Len(SX3->X3_CAMPO))))
+			cRet += STR0029 + aSX3[ni][3] + CRLF //"- Inclusใo do campo : "
+			cAliasAtu	:= ""
+			If !aSX3[ni,1] $ cAlias .AND. aScan(aArq,{|x| AllTrim(x) == AllTrim(aSX3[ni,1])}) == 0
+				cAlias += aSX3[ni,1] + "/"
+				aAdd(aArq,aSX3[ni,1])
+			Endif
+			cSeq := ProxSX3(aSX3[ni][1],aSX3[ni][3])	//Sequencia da ordem
+			RecLock("SX3",.T.)
+			For nx := 1 To Len(aSX3[ni])
+				If nx == 2	//Ordem
+					FieldPut(FieldPos(aEstru[nx]),cSeq)
+				Elseif SX3->(FieldPos(aEstru[nx])) > 0
+					FieldPut(FieldPos(aEstru[nx]),aSX3[ni,nx])
+				Endif
+			Next nx
+			DbCommit()
+			MsUnLock()
+		Else
+			//Verificar os campos
+			For nx := 1 To Len(aSX3[ni])
+				If aEstru[nx] == SX3->(FieldName(nx)) .AND. AllTrim(SX3->(FieldName(nx))) # "X3_ORDEM" .AND. ;
+					PadR(StrTran(AllToChar(SX3->(FieldGet(nx)))," ",""),250) # PadR(StrTran(AllToChar(aSX3[ni][nx])," ",""),250)
+
+					cRet += STR0036 + aSX3[ni][3] + " [" + AllTrim(SX3->(FieldName(nx))) + "] " + ;
+						"DE : " + IIf(Empty(AllToChar(SX3->(FieldGet(nx)))),"VAZIO",AllTrim(AllToChar(SX3->(FieldGet(nx))))) + ;
+						" PARA : " + IIf(Empty(AllToChar(aSX3[ni][nx])),"VAZIO",AllTrim(AllToChar(aSX3[ni][nx]))) + CRLF
+					RecLock("SX3",.F.)
+					FieldPut(FieldPos(aEstru[nx]),aSX3[ni][nx])
+					DbCommit()
+					MsUnLock()
+					If !aSX3[ni,1] $ cAlias .AND. aScan(aArq,{|x| AllTrim(x) == AllTrim(aSX3[ni,1])}) == 0
+						cAlias += aSX3[ni,1] + "/"
+						aAdd(aArq,aSX3[ni,1])
+					Endif
+				Endif
+			Next nx
+		Endif
+	Endif
+Next ni
+If !Empty(cRet)
+	cRet := Replicate("-",nTamDiv) + CRLF + STR0030 + CRLF + cRet  //"AJUSTES NO SX3 : "
+Endif
+
+Return cRet
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณConectaSM0 บAutor  ณVendas Clientes       บ Data ณ  10/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para conectar em modo exclusivo o SIGAMAT.EMP           บฑฑ
+ฑฑบ          ณ                                                               บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+Static Function ConectaSM0()
+
+Local aRet			:= {}
+Local cArq			:= "SIGAMAT.EMP"
+Local cArqInd		:= "SIGAMAT.IND"
+Local nCont			:= 0
+Local lOk			:= .F.
+Local lFWLoadSM0	:= FindFunction("FWLoadSM0")
+Local lFWCodFilSM0 	:= FindFunction("FWCodFil")
+	
+Static nTentativas	:= 10
+Static nIntervalo	:= 100
+
+While nCont <= nTentativas                                  	
+	DbUseArea(.T.,/*DbSetDriver()*/,cArq,"SM0",.F.,.F.)
+	If Select("SM0") # 0
+		SM0->(DbSetIndex(cArqInd))
+		SM0->(DbGoTop())
+		lOk := .T.
+		Exit
+	Endif
+	nCont++
+	Sleep(nIntervalo)
+End
+If !lOk
+	MsgAlert(STR0031 + CRLF + STR0032,cRotina) //"O arquivo de empresas nใo pode ser aberta em modo exclusivo!"###"Processo de atualiza็ใo cancelado!"
+	Break
+Endif
+If lFWLoadSM0
+	aRet := FWLoadSM0()
+Else
+	While !SM0->(Eof())
+		aAdd(aRet,{SM0->M0_CODIGO,IIf(lFWCodFilSM0,FWCodFil(),SM0->M0_CODFIL),"","","",SM0->M0_NOME,SM0->M0_FILIAL})
+		SM0->(DbSkip())
+	End
+Endif
+SM0->(DbGoTop())
+
+Return aRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑฺฤฤฤฤฤฤฤฤฤฤยฤฤฤฤฤฤฤฤฤฤยฤฤฤฤฤฤฤยฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤยฤฤฤฤฤฤยฤฤฤฤฤฤฤฤฤฤฟฑฑ
+ฑฑณFun…o    ณProxSX3   ณ Autor ณVendas Clientes        ณ Data ณ 10/02/11 ณฑฑ
+ฑฑรฤฤฤฤฤฤฤฤฤฤลฤฤฤฤฤฤฤฤฤฤมฤฤฤฤฤฤฤมฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤมฤฤฤฤฤฤมฤฤฤฤฤฤฤฤฤฤดฑฑ
+ฑฑณDescri…o ณ Retorna a pr๓xima ordem disponivel no SX3 para o ALIAS     ณฑฑ
+ฑฑรฤฤฤฤฤฤฤฤฤฤลฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤดฑฑ
+ฑฑณ Uso      ณ                                                            ณฑฑ
+ฑฑภฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤฤูฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+Static Function ProxSX3(cAlias,cCpo)
+
+Local aArea 		:= GetArea()
+Local aAreaSX3 		:= SX3->(GetArea())
+Local nOrdem		:= 0
+Local nPosOrdem		:= 0
+
+Static aOrdem		:= {}
+
+Default cCpo		:= ""
+Default cAlias		:= ""
+
+If !Empty(cCpo)
+	SX3->(DbSetOrder(2))
+	If SX3->(DbSeek(cCpo))
+		nOrdem := Val(RetAsc(SX3->X3_ORDEM,3,.F.))
+	Endif
+Endif
+If Empty(cCpo) .OR. nOrdem == 0
+	If (nPosOrdem := aScan(aOrdem, {|aLinha| aLinha[1] == cAlias})) == 0
+		SX3->(DbSetOrder(1))
+		SX3->(DbSeek(cAlias))
+		While !SX3->(Eof()) .AND. SX3->X3_ARQUIVO == cAlias
+			nOrdem++
+			SX3->(DbSkip())
+		End
+		nOrdem++
+		aAdd(aOrdem,{cAlias,nOrdem})
+	Else
+    	aOrdem[nPosOrdem][2]++
+		nOrdem := aOrdem[nPosOrdem][2]
+    Endif
+Endif
+RestArea(aAreaSX3)
+RestArea(aArea)
+
+Return RetAsc(Str(nOrdem),2,.T.)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณFormataHelpบAutor  ณVendas Clientes       บ Data ณ  10/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para formatar uma string em uma array respeitando       บฑฑ
+ฑฑบ          ณum tamanho maximo para visualizacao de help de campo           บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+Static Function FormataHelp(cTexto,nLimite)
+
+Local aRet			:= {}
+Local ni			:= 0
+Local nTam			:= 0
+Local nCont			:= 1
+Local nPos			:= 0
+Local cVogais		:= "AEIOUมษอำฺยสฮิÛภศฬาูรีฤหฯึÜ"
+Local cConsoa		:= "BCDFGHJKLMNPQRSTVXWYZวั"
+Local cPontua		:= "(){}[]:.,;"
+Local cNum			:= "0123456789"
+Local cEspaco		:= " " + Chr(13) + Chr(10)
+Local lPontua 		:= .F.
+Local lUltVog		:= .F.
+Local lEncVoc		:= .F.
+Local lEncCon		:= .F.
+Local lTritongo 	:= .F.
+Local lEspaco		:= .F.
+Local lConEsp		:= .F.
+Local lPalDuas		:= .F.
+Local lPalTres		:= .F.
+
+Default cTexto 	:= ""
+Default nLimite	:= 35
+
+If Empty(cTexto)
+	Return aRet
+Endif
+cTexto	:= AllTrim(cTexto)
+nTam 	:= Len(cTexto)
+aRet	:= Array(1)
+nPos	:= Len(aRet)
+If nTam > nLimite
+	aRet[nPos] := ""
+	For ni := 1 to nTam 
+		If ni > 1
+			lPontua := Upper(Substr(cTexto,ni,1)) $ (cPontua + cNum)
+			lUltVog	:= Upper(Right(aRet[nPos],1)) $ cVogais
+			lEncVoc	:= Upper(Substr(cTexto,ni,1)) $ cVogais .AND. lUltVog
+			lEncCon	:= Upper(Substr(cTexto,ni,1)) $ cConsoa .AND. Upper(Substr(cTexto,ni + 1,1)) $ cConsoa
+			If lEncCon
+				If Upper(Substr(cTexto,ni + 2,1)) $ "LR"
+					lTritongo := .T.
+				Else
+					lTritongo := .F.
+				Endif
+			Else
+				lTritongo := .F.
+			Endif
+			lEspaco	:= Upper(Substr(cTexto,ni,1)) $ cEspaco
+			lConEsp	:= Upper(Substr(cTexto,ni,1)) $ cConsoa .AND. Upper(Substr(cTexto,ni + 1,1)) $ cEspaco 
+			//Palavra duas letras, que nao deve ser quebrada
+			If ni > 2
+				lPalDuas := Upper(Substr(cTexto,ni - 2,1)) $ cEspaco .AND. Upper(Substr(cTexto,ni,1)) $ (cConsoa + cVogais) .AND. ;
+					Upper(Substr(cTexto,ni + 2,1)) $ (cEspaco + cPontua)
+			Else
+				lPalDuas := .F.
+			Endif			
+			//Palavra tres letras, que nao deve ser quebrada
+			If !lPalDuas .AND. ni > 2
+				lPalTres := Upper(Substr(cTexto,ni - 2,1)) $ cEspaco .AND. Upper(Substr(cTexto,ni,1)) $ (cConsoa + cVogais) .AND. ;
+					Upper(Substr(cTexto,ni + 1,1)) $ (cConsoa + cVogais) .AND. Upper(Substr(cTexto,ni + 2,1)) $ (cEspaco + cPontua)
+			Else
+				lPalTres := .F.
+			Endif
+			If nCont > nLimite .AND. ((!lPontua .AND. lUltVog .AND. !lEncVoc .AND. (!lEncCon .OR. lTritongo) .AND. !lConEsp .AND. !lPalDuas .AND. !lPalTres) .OR. (lEspaco))
+				nCont := 0
+				//Se nao for o ultimo caracter
+				If ni < nTam
+					//Se o caracter processado for uma consoante ou vogal e nao for um tritongo inserir o separador
+					If Upper(Substr(cTexto,ni,1)) $ (cVogais + cConsoa)
+						If lTritongo
+							aRet[nPos] += Substr(cTexto,ni,1) + "-"
+						Else
+							aRet[nPos] += "-"
+						Endif
+					Endif
+				Endif
+				aAdd(aRet,"")
+				nPos := Len(aRet)
+			Else
+				//Negar o tritongo, pois nao havera necessidade de quebra e a letra precisa ser adicionada
+				lTritongo := .F.
+			Endif
+		Endif
+		If !lTritongo
+			aRet[nPos] += Substr(cTexto,ni,1)
+		Endif
+		nCont++
+	Next ni
+	For ni := 1 to Len(aRet)
+		aRet[ni] := LTrim(aRet[ni])
+	Next ni	
+Else
+	aRet[nPos] := cTexto
+Endif
+
+Return aRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณRetElem	 บAutor  ณVendas Clientes       บ Data ณ  10/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para retornar um declarado elemento de uma array        บฑฑ
+ฑฑบ          ณmediante uma chave de pesquisa passada.                        บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+
+
+Static Function RetElem(aArray,cChave,nElem)
+
+Local nPos			:= 0
+Local ni			:= 0
+Local uRet			:= ""
+
+Default nElem		:= 1
+Default aArray		:= {}
+Default cChave		:= ""
+
+If ValType(aArray) # "A" .OR. Len(aArray) == 0 .OR. Empty(cChave)
+	Return uRet
+Endif
+If (nPos := aScan(aArray,{|x| AllTrim(x[1]) == AllTrim(cChave)})) > 0
+	//Verificar se o segundo elemento eh uma array
+	If ValType(aArray[nPos][2]) # "A"
+		uRet := aArray[nPos][2]
+	Else
+		If Len(aArray[nPos][2]) >= nElem
+			uRet := aArray[nPos][2][nElem]
+		Endif
+	Endif
+Endif
+
+Return uRet
+*/
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณRetTamCmp  บAutor  ณVendas Clientes       บ Data ณ  10/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para retornar o tamanho padrao de um determinado campo  บฑฑ
+ฑฑบ          ณpesquisando o seu tamanho na tabela de grupo de campos.        บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+Static Function RetTamCmp(cGrupo,cCampo,nTamPad)
+
+Local aAreaSXG		:= SXG->(GetArea())
+Local nTam			:= 0
+
+Default nTamPad	:= TamSX3(cCampo)[1]
+Default cGrupo	:= ""
+Default cCampo	:= ""
+
+If Empty(cGrupo) .OR. Empty(cCampo) .OR. Empty(nTamPad)
+	Return nTam
+Endif
+DbSelectArea("SXG")
+SXG->(DbSetOrder(1))
+If SXG->(DbSeek(cGrupo))
+	If SXG->XG_SIZE < nTamPad
+		nTam := nTamPad
+	Else
+		nTam := SXG->XG_SIZE
+	Endif
+Else
+	nTam := nTamPad
+Endif
+RestArea(aAreaSXG)
+
+Return nTam
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณRetProxInd บAutor  ณVendas Clientes       บ Data ณ  10/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para retornar o proximo indice (ordem) disponivel em    บฑฑ
+ฑฑบ          ณuma determinada tabela.                                        บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+
+
+Static Function RetProxInd(cAlias)
+
+Local aArea			:= SIX->(GetArea())
+Local cOrdem		:= "1"
+Local aOrdEx		:= {}	//Array contendo as ordens existentes
+Local nTam			:= 0
+
+Default cAlias := ""
+
+If Empty(cAlias)
+	Return cOrdem
+Endif
+DbSelectArea("SIX")
+SIX->(DbSetOrder(1))
+SIX->(DbSeek(cAlias))
+nTam := Len(SIX->ORDEM)
+While !SIX->(Eof()) .AND. AllTrim(SIX->INDICE) == AllTrim(cAlias)
+	aAdd(aOrdEx,SIX->ORDEM)
+	SIX->(DbSkip())
+End
+If Len(aOrdEx) # 0
+	aSort(aOrdEx,,,{|x,y| x < y}) //Ordem crescente
+	cOrdem := Soma1(aTail(aOrdEx),nTam)
+Endif
+RestArea(aArea)
+
+Return cOrdem
+*/
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+ฑฑษออออออออออัอออออออออออหอออออออัออออออออออออออออออออออหออออออัอออออออออออออปฑฑ
+ฑฑบPrograma  ณInverteSel บAutor  ณVendas Clientes       บ Data ณ  14/02/11   บฑฑ
+ฑฑฬออออออออออุอออออออออออสอออออออฯออออออออออออออออออออออสออออออฯอออออออออออออนฑฑ
+ฑฑบDesc.     ณRotina para inversao de selecao.                               บฑฑ
+ฑฑบ          ณ                                                               บฑฑ
+ฑฑฬออออออออออุอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออนฑฑ
+ฑฑบUso       ณ                                                               บฑฑ
+ฑฑศออออออออออฯอออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออผฑฑ
+ฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑฑ
+฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿฿
+*/
+
+Static Function InverteSel(cAlias,nOpc,cMarca)
+
+Local nPosREG			:= (cAlias)->(Recno())
+
+Default cAlias	:= ""
+Default nOpc	:= 0
+Default cMarca	:= ""
+
+Do Case
+	Case nOpc == 1
+		RecLock(cAlias,.F.) 
+		If !IsMark(STR0039,cMarca)        //"SEL"
+			(cAlias)->SEL := cMarca	
+		Else
+			(cAlias)->SEL := Space(Len((cAlias)->SEL))
+		Endif
+		MsUnlock(cAlias)
+	Otherwise
+		(cAlias)->(DbGoTop())
+		While !(cAlias)->(Eof())
+			RecLock(cAlias,.F.)
+			If !IsMark(STR0039,cMarca)    ///"SEL"
+				(cAlias)->SEL := cMarca
+			Else 
+				(cAlias)->SEL := Space(Len((cAlias)->SEL))
+			Endif          
+			MsUnlock(cAlias)
+			(cAlias)->(DbSkip())
+		End
+		(cAlias)->(DbGoTo(nPosREG))
+EndCase
+
+Return Nil

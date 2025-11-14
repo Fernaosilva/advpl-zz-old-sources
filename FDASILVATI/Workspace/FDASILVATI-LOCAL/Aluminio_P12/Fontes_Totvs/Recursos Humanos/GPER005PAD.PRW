@@ -1,0 +1,1 @@
+// Fonte Reservado para Localização Costa Rica - Reporte de No Aplicados

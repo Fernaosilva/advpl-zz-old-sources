@@ -1,0 +1,2300 @@
+#INCLUDE "CTBS010.ch"
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "APWIZARD.CH"
+#INCLUDE "ECD.CH"
+#INCLUDE "RWMAKE.CH"
+
+//Compatibilização de fontes 03/07/2017
+
+Static _aSocOsten := { NIL }
+Static _nRecCS2 := NIL
+
+
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ CTBS010    ³ Autor ³Microsiga	        ³ Data ³10/02/2010³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³Wizard contendo as informacoes necessarias para escrituração³±±
+±±³          ³                                                     		  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Retorno   ³Nenhum                                                      ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³ 											                  ³±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function CTBS010( cEmp, cModEsc, bIncTree )
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Perguntas utilizadas no Wizard³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Local aPerEsc
+Local aPerEsc2
+Local aPergSped1
+Local aPergSped2
+Local aPergSped3
+Local aPergSped4
+Local aPergSped5
+
+Local aArea
+Local aHeader	:= {}
+Local aTexto  	:= {}
+Local aFils		:= {}
+
+Local lFim    	:= .F.
+Local lAdmin  	:= .F. 
+Local cMatriz	:= Space(CtbTamFil("033",2))
+
+Local oOk
+Local oNo
+Local oBold		:= Nil
+Local oFil 		:= Nil
+Local lFWCodFil   	:= FindFunction( "FWCodFil" )
+Local lGestao		:= Iif( lFWCodFil, ( "E" $ FWSM0Layout() .And. "U" $ FWSM0Layout() ), .F. )	// Indica se usa Gestao Corporativa
+Local aTrimestre := {"",""}
+Local bRecibo 	:= {||aRespSped2[1]==1 .Or. ( aRespSped2[1]==2.And.!Empty(aRespSped2[3]) ) }
+Local bDataSld  := {|| ( aRespSped3[4]==2 .Or. ( !Empty(aRespSped3[5]).And.!Empty(aRespSped3[6]) ) ) }
+Local bPasso3FCO := {||Eval(bDataSld) .And. C010DlgTrim(aRespSped3,aTrimestre) }
+Local bEcdFatoCtb := {|| EcdFatoCtb(aRespSped5) }
+Local aParLeiaute, aRespLeiaute
+Local aCposLayt2, nX, cCpoLayt2
+Local aCposLayt3
+Local cCpoLayt3
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Respostas referente as perguntas utilizadas no Wizard³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Private aResEsc	
+
+Private aRespSped 
+Private aResExpor   
+
+Private aRespSped1 
+Private aRespSped2 
+Private aRespSped3 
+Private aRespSped4 
+Private aRespSped5
+Private lMoedfun:= .F. 
+
+Private oWzrdEcd   := Nil
+Private lLeiaute2  := .F.
+Private cEcdCodVis := ""
+Private lLeiaute3  := .F.
+Private lCodSCP := .F.
+Private lLeiaute4  := .F.
+Private lLeiaute5  := .F.
+
+Default bIncTree := {||.T.}
+Default cEmp		:= ""
+If ! (cModEsc $ "ECD|FCO")
+	Return
+EndIf
+If Empty( cEmp )
+	Return .F.
+Endif
+If cModEsc =="FCO" .And. CS0->(FieldPos("CS0_ECDREV")) == 0
+	ALERT(STR0072)  //"Campo Tipo Livro (CS0_ECDREV) nao encontrado. Verifique!"
+	Return
+EndIf
+
+If cModEsc =="ECD" 
+	aParLeiaute := {} 
+	aRespLeiaute := {2}
+	aAdd(aParLeiaute ,{3,STR0118,5,{STR0119,STR0120,STR0155,STR0209,STR0210},90,"",.T.,.T.}) //"Informe o leiaute da ECD ?"##"Leiaute 1"##"Leiaute 2"##"Leiaute 3"##"Leiaute 4"
+	If ParamBox( aParLeiaute,"", @aRespLeiaute)
+	    If aRespLeiaute[1] == 2
+		    lLeiaute2  := .T.
+	    ElseIf aRespLeiaute[1] == 3
+		    lLeiaute2  := .T.
+		    lLeiaute3  := .T.
+	    ElseIf aRespLeiaute[1] == 4
+		    lLeiaute2  := .T.
+		    lLeiaute3  := .T.
+		    lLeiaute4  := .T.
+		ElseIf aRespLeiaute[1] == 5
+			lLeiaute2  := .T.
+			lLeiaute3  := .T.
+			lLeiaute4  := .T.	  
+			lLeiaute5  := .T.    
+	   	EndIf	    
+    Else
+		ALERT(STR0123)  //"Deve ser selecionado um leiaute para ECD. Verifique!")
+		Return
+    EndIf                                                           
+    
+	aPerEsc 	:= ParamEsc(cModEsc, aRespLeiaute[1])
+	aPerEsc2 	:= ParamEsc(cModEsc, aRespLeiaute[1])
+	aPergSped1 	:= ParamSped('1',cModEsc)[1]
+	aPergSped2 	:= ParamSped('2',cModEsc)[1]
+	aPergSped3 	:= ParamSped('3',cModEsc)[1]
+	aPergSped4 	:= ParamSped('4',cModEsc)[1]
+	aPergSped5 	:= ParamSped('5',cModEsc)[1]
+	
+	aArea    	:= GetArea()
+	
+	oOk 		:= LoadBitmap( GetResources(), "LBOK")
+	oNo			:= LoadBitmap( GetResources(), "LBNO")
+	
+	aResEsc		:= Array(Len(aPerEsc))
+	
+	aRespSped	:= ParamSped('1',cModEsc)[2] 
+	aResExpor	:= Array(4)   
+	
+	aRespSped1	:= ParamSped('1',cModEsc)[2] 
+	aRespSped2	:= ParamSped('2',cModEsc)[2] 
+	aRespSped3	:= ParamSped('3',cModEsc)[2] 
+	aRespSped4	:= ParamSped('4',cModEsc)[2] 
+	aRespSped5	:= ParamSped('5',cModEsc)[2] 
+	
+ElseIf cModEsc =="FCO"
+	aPerEsc 	:= ParamEsc(cModEsc)
+	aPerEsc2 	:= ParamEsc(cModEsc)
+	aPergSped1	:= ParamSped('1',cModEsc)[1]
+	aPergSped2	:= ParamSped('2',cModEsc)[1]
+	aPergSped3	:= ParamSped('3',cModEsc)[1]
+	aPergSped4	:= ParamSped('4',cModEsc)[1]
+	aPergSped5	:= ParamSped('5',cModEsc)[1]
+	
+	aArea    	:= GetArea()
+	
+	oOk 		:= LoadBitmap( GetResources(), "LBOK")
+	oNo			:= LoadBitmap( GetResources(), "LBNO")
+	
+	aResEsc		:= Array(Len(aPerEsc))
+	
+	aRespSped	:= ParamSped('1',cModEsc)[2] 
+	aResExpor	:= Array(4)   
+	
+	aRespSped1	:= ParamSped('1',cModEsc)[2] 
+	aRespSped2	:= ParamSped('2',cModEsc)[2] 
+	aRespSped3	:= ParamSped('3',cModEsc)[2] 
+	aRespSped4	:= ParamSped('4',cModEsc)[2] 
+	aRespSped5	:= ParamSped('5',cModEsc)[2] 
+
+EndIf
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Monta o aheader do ListBox das Filiais³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aHeader := ARRAY(5)
+
+aHeader[1]	:= ""  		
+aHeader[2] 	:= IIF(lGestao,STR0071,STR0001) //"Filial" ##"Empresa/Unidade/Filial"
+aHeader[3] 	:= STR0002 //"Razão Social"
+aHeader[4]	:= STR0003 //"CNPJ"
+aHeader[5]	:= ""
+
+aFils := GetEmpEcd( cEmp )
+
+DEFINE FONT oBold NAME "Arial" SIZE 0, -13 BOLD
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Montagem da Interface                                                  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+// P1
+DEFINE WIZARD oWzrdEcd ;
+	TITLE STR0004 + cEmp; //"Assistente de Importação de Dados de Escrituração Contábil - Empresa: "
+	HEADER STR0005;		 //"Atenção"
+	MESSAGE "" ;
+	TEXT STR0006 + CRLF + STR0007 ; //"Essa rotina tem como objetivo ajudá-lo na Escrituração Contábil Digital - ECD"###"Siga atentamente os passos, pois iremos efetuar a importação dos seus dados contábeis."
+	NEXT {|| .T.} ;
+	FINISH {||.T.}
+       
+
+// P2
+If cModEsc == "ECD"
+	aResEsc[1] := 1 
+	If lLeiaute5 //Deixando como padrão a ultima versão selecionada no painel anterior
+		aResEsc[2] := 5
+	ElseIf lLeiaute4
+		aResEsc[2] := 4
+	ElseIf lLeiaute3
+		aResEsc[2] := 3
+	ElseIf lLeiaute2
+		aResEsc[2] := 2
+	EndIf
+ElseIf cModEsc == "FCO"
+	aResEsc[1] := 2
+EndIf
+
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0008; //"Escolha qual o tipo de escrituração que irá efetuar."
+	MESSAGE "";
+	BACK {|| .T.} ;
+	NEXT {|| ValidaParam(aPerEsc,aResEsc)} ;
+	PANEL                                                                                           
+
+	ParamBox( aPerEsc,"", @aResEsc,,,,,,oWzrdEcd:GetPanel(2))
+
+// P3
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0009; //"Informe os dados da empresa escolhida para escrituração."
+	MESSAGE "";
+	BACK {|| .T.} ;
+	Next {|| ValidaParam(aPergSped1,aRespSped1,,{||If(cModEsc=="ECD",ECDL3_SCP(),.T.)}) } ;
+	PANEL
+	
+	ParamBox(aPergSped1,"", @aRespSped1,,,,,,oWzrdEcd:GetPanel(3)) 
+
+// P4
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0010; //"Quais são as filiais que essa empresa centralizadora?"
+	MESSAGE ""	;
+	BACK {|| .T.} ;
+	Next {|| ValidaEmpEcd(aFils,,aRespSped1,cMatriz) .And. PreVldSCP(aFils,cMatriz)} ;	
+	PANEL
+
+	oFil := TWBrowse():New( 0.5, 0.5 , 280, 100,Nil,aHeader, Nil, oWzrdEcd:GetPanel(4), Nil, Nil, Nil,Nil,;
+					      {|| aFils := EmpTrocEcd( oFil:nAt, aFils, .T., cModEsc ), oFil:Refresh() })      
+
+	oFil:SetArray( aFils )
+
+	oFil:bHeaderClick := { |o , nCol | CtbsInvtFl( o , nCol , aFils , .T. , cModEsc ) }
+
+	oFil:bLine := {|| {;
+					If( aFils[oFil:nAt,1] , oOk , oNo ),;
+						aFils[oFil:nAt,3],;
+						aFils[oFil:nAt,4],;
+						aFils[oFil:nAt,5];
+					}}
+   
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³Campo utilizado para preenchimento da matriz	³
+	//³caso a escrituração seja com centralização	³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ						
+	@ 110,005 SAY STR0067 SIZE 070,010  PIXEL OF oWzrdEcd:GetPanel(4)
+	@ 110,025 MSGET cMatriz SIZE 015,005 PIXEL OF oWzrdEcd:GetPanel(4) F3 "SM0_01" 
+	 
+						
+// P5
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0011; //"Informe neste passo, quais as incrições de sua empresa."
+	MESSAGE ""	;
+	BACK {|| .T.} ;
+	Next {|| ValidaParam(aPergSped2, aRespSped2,,{||If(cModEsc=="ECD",.T.,Eval(bRecibo))}) .And. PosVldSCP(cModEsc,aFils,cMatriz) } ;
+	PANEL
+                     
+
+	ParamBox(aPergSped2,"", @aRespSped2,,,,,,oWzrdEcd:GetPanel(5)) 
+
+// P6
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0012; //"Informe neste passo, quais os dados principais para a escrituração. PASSO 1/3"
+	MESSAGE ""	;
+	BACK {|| .T.} ;
+	Next {|| ValidaParam(aPergSped3,aRespSped3,,{||If(cModEsc=="ECD",.T.,Eval(bPasso3FCO))}) } ;
+	PANEL
+
+	ParamBox(aPergSped3,"", @aRespSped3,,,,,,oWzrdEcd:GetPanel(6)) 
+
+// P7
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0013; //"Informe neste passo, quais os dados principais para a escrituração. PASSO 2/3"
+	MESSAGE ""	;
+	BACK {|| .T.} ;
+	Next {|| ValidaParam(aPergSped4,aRespSped4)};
+	PANEL
+
+	ParamBox(aPergSped4,"", @aRespSped4,,,,,,oWzrdEcd:GetPanel(7)) 
+	
+
+// P8
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0014; //"Informe neste passo, quais os dados principais para a escrituração. PASSO 3/3"
+	MESSAGE ""	;
+	BACK {|| .T.} ;
+	Next {|| ValidaParam(aPergSped5,aRespSped5) .And. If(cModEsc=="ECD", (CTBSVLDEM(aRespSped5,3) .And. CTBSVLDEM(aRespSped5,4)), .T.)};
+	PANEL
+
+	ParamBox(aPergSped5,"", @aRespSped5,,,,,,oWzrdEcd:GetPanel(8)) 
+
+// P9
+CREATE PANEL oWzrdEcd  ;
+	HEADER STR0015; //"Etapa de Configuração Finalizada!"
+	MESSAGE ""	;
+	BACK {|| .T.} ;
+	FINISH {|| EcdProcessa( cEmp, aFils, aRespSped1, aRespSped2, aRespSped3, aRespSped4, aRespSped5,cMatriz, cModEsc, aTrimestre, bIncTree, bEcdFatoCtb)  };
+	PANEL
+
+	@ 050,010 SAY STR0016 SIZE 270,020 FONT oBold PIXEL OF oWzrdEcd:GetPanel(9) //"Clique no botão finalizar para fechar o wizard e iniciarmos a exportação dos dados para ECD."
+
+ACTIVATE WIZARD oWzrdEcd CENTERED
+
+RestArea( aArea )
+
+Return lFim 
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ParamEsc  ºAutor  ³Microsiga			 º Data ³  28/01/10   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Efetua o preenchimento do array do CheckBox e retorna o     º±±
+±±º          ³mesmo para ser apresentado no Wizard atraves da função 	  º±± 
+±±º          ³parambox      											  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function ParamEsc(cModEsc, nOpcIni)
+Local aArea    	:= GetArea()
+Local aParamEsc := {}
+
+Default nOpcIni := 1
+aAdd(aParamEsc ,{3,STR0017,1,{STR0018,"FCONT"},90,"",.T.,.F.}) //"Qual o Tipo de Escrituração ?"###"Sped Contábil"
+// aAdd(aParamEsc,{4,"",,"E-LALUR",30,,.F.})
+// aAdd(aParamEsc,{4,"",,"FCONT",30,,.F.})
+If cModEsc == "ECD" 
+	aAdd(aParamEsc ,{3,STR0118,5,{STR0119,STR0120,STR0155,STR0209,STR0210},90,"",.T.,.F.}) //"Informe o leiaute da ECD ?"##"Leiaute 1"##"Leiaute 2"##"Leiaute 3"##"Leiaute 4##"Leiaute 5"
+EndIf
+
+If .F.
+	aAdd(aParamEsc,{2,STR0019		,Space(1),{STR0065,STR0066},50,"",.T.}) //"Exporta Cadastros "
+	aAdd(aParamEsc,{2,STR0020		,Space(1),{STR0065,STR0066},50,"",.T.}) //"Exporta Movimentações "
+	aAdd(aParamEsc,{2,STR0021		,Space(1),{STR0065,STR0066},50,"",.T.}) //"Exporta Saldos "
+	aAdd(aParamEsc,{2,STR0022		,Space(1),{STR0065,STR0066},50,"",.T.}) //"Exporta Demonstrativos "
+Endif
+
+RestArea( aArea ) 
+
+Return aParamEsc  
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ParamSped    ºAutor  ³Microsiga		 	º Data ³28/01/10  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Define as perguntas e respostas especificas do Sped         º±±
+±±º          ³														      º±±
+±±º          ³Exemplo:												      º±±
+±±º          ³aRet[1]-> retorna as perguntas						      º±±
+±±º          ³aRet[2]-> retorna as respostas 						      º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/ 
+Static Function ParamSped( cPasso, cModEsc )
+
+Local aArea    	:= GetArea()
+Local aRet		 := {}
+Local aPerguntas := {}
+Local aRespostas := {}
+
+Local aTipoDeLiv := {STR0023,STR0024,STR0025,STR0026,STR0156} //"G-Geral"###"R-Diário Resumido"###"A-Diário Auxiliar"###"B-Balancete Diário"###"S-Escrituração SCP Mantida pelo Sócio Ostensivo"
+Local aSitEspeci 	:= {STR0028,STR0029,STR0030,STR0031,STR0032,STR0033,STR0124 } 	//"Z-Normal"###"0-Abertura"###"1-Cisão"###"2-Fusão"###"3-Incorporação"###"4-Extinção"## "5-Transformação"## "5-Transformação"
+Local aOutrInscr := {STR0034,STR0035,STR0036,STR0037,STR0038,STR0039} //"00-Não ha"###"01-Bco Cent. do Brasil / BACEN"###"02-Super. de Seg. Privados / SUSEP"###"03-Comis. de Val. Mobiliários / CVM"###"04-Agência Nacional de Transportes Terrestres (ANTT)"###"UF-Secretarias de Estado"
+Local aTpEscrit 	:= {STR0073 , STR0074}             						// "0-Original"##"1-Retificadora"
+Local aQualifPJ 	:= {"00-(SUSEP)" , "10-(RFB)","20-(COSIF)"}
+Local aSimNao 		:= {STR0075,STR0076}  									//"1-Sim"##"2-Não"
+Local nTamConta 	:= TAMSX3("CT1_CONTA")[1]
+Local nTamCusto 	:= TAMSX3("CTT_CUSTO")[1]
+Local aPerApur 		:= {STR0077, STR0078, STR0079, STR0080, STR0081} 		//"A00-Anual" , "T01-Primeiro trimestre" , "T02-Segundo trimestre" , "T03-Terceiro trimestre" , "T04-Quarto trimestre"
+Local aPerApuFCO	:= {STR0082 , STR0083 }  								//"A-Anual"##"T-Trimestral"
+Local aFormTrib		:= {STR0084, STR0085, STR0086, STR0087}  				//"1-Real"##"2-Real Arbitrado"##"3-Real Presumido(Trimestral)"##"4-Real Presumido Arbitrado(Trimestral)" 
+Local aIndIniPer   	:= {STR0125,STR0126,STR0127,STR0128+If(cModEsc=="ECD","ECD","FCONT")}  //"0-Inicio no primeiro dia do ano"##"1-Abertura"##"2-Resultante Cisao/Fusao ou remanescente..."##"3-Inicio Obrigatoriedade Entrega "
+Local aEcdFinEscr 	:= {}     //"Indicador de finalidade da escrituração:"##"0-Original"##"1-Substituta com NIRE"##"2-Substituta sem NIRE"##"3-Substituta com troca de NIRE"
+Local aEcdIndNire := {STR0133,STR0134}  //"0-Empresa não possui NIRE"##"1-Empresa possui NIRE"
+Local aIndGdePorte := {}
+Local aEcdTipoSCP := {}
+Local aTabEntid := { 	STR0157,;  //"1-PJ em Geral (L100A + L300A da ECF)"
+							STR0158,;  //"2-PJ em Geral–Lucro Presumido (P100 + P150 da ECF)"
+							STR0159,;  //"3-Financeiras (L100B + L300B da ECF)"
+							STR0160,;  //"4-Seguradoras (L100C + L300C da ECF)"
+							STR0161,;  //"5-Imunes e Isentas em Geral (U100A + U150A da ECF)"
+							STR0162,;  //"6-Financeiras-Imunes e Isentas (U100B + U150B da ECF)"
+							STR0163,;  //"7-Seguradoras-Imunes e Isentas (U100C + U150C da ECF)"
+							STR0164,;  //"8-Entidades Fechadas de Previdencia Complementar (U100D + U150D da ECF)"
+							STR0165 }  //"9-Partidos Politicos (U100E + U150E da ECF)"    	
+		
+Default cModEsc := "ECD"
+
+If lLeiaute5
+	aEcdFinEscr 	:= {STR0222,STR0223} 
+	aAdd(aTabEntid,STR0211)
+Else
+	aEcdFinEscr 	:= {STR0129,STR0130,STR0131,STR0132}     //"Indicador de finalidade da escrituração:"##"0-Original"##"1-Substituta com NIRE"##"2-Substituta sem NIRE"##"3-Substituta com troca de NIRE"
+EndIf
+
+IF cPasso == '1'
+	//passo 1
+	aAdd(aPerguntas,{3,STR0040	,1,{STR0042,STR0041},90,"",.T.}) //"Tipo Escrituração"###"Com Centralização"###"Sem Centralização"
+	aAdd(aPerguntas,{3,STR0043	,1,aSitEspeci,65,"",.T.}) //Situação Especial
+    If cModEsc == "FCO"
+		aAdd(aPerguntas,{3,STR0135	,1,aIndIniPer,120,"",.T.}) //"Indicador Inicio de Periodo"
+    	aRespostas := {0,0,1}
+ 	ElseIf  cModEsc == "ECD" .And. lLeiaute2 
+ 		aAdd(aPerguntas,{3,STR0135	,1,aIndIniPer,120,"",.T.}) //"Indicador Inicio de Periodo"
+ 		aAdd(aPerguntas,{3,STR0136	,2,aEcdIndNire,120,"",.T.}) //"Indicador de existência de NIRE"
+ 		aAdd(aPerguntas,{3,STR0137	,1,aEcdFinEscr,120,"",.F.}) //"Indicador de finalidade da escrituração"
+		aAdd(aPerguntas,{1,STR0138	,Space(40),"","","",,110,.F.})  	//"Hash da Escrituração Substituida"
+		aAdd(aPerguntas,{1,STR0139	,Space(11),"","","","BloqField()",110,.F.})  	//"NIRE da Escrituração Substituida
+    	aRespostas := {0,0,1,0,0,Space(40),Space(11)}
+    	If lLeiaute3
+    		aIndGdePorte 	:= {STR0166,STR0167} //"0 – Empresa não é entidade sujeita a auditoria independente."##"1 – Empresa é entidade sujeita a auditoria independente."
+			aEcdTipoSCP 	:= {STR0168,STR0169,STR0170} //"0 – ECD de empresa não participante de SCP como sócio ostensivo."##"1 – ECD de empresa participante de SCP como sócio ostensivo."##"2 – ECD da SCP."
+	 		aAdd(aPerguntas,{3,STR0171	,1,aIndGdePorte,190,"",.T.}) //"Indicador Empr.Grande Porte"
+ 			aAdd(aPerguntas,{3,STR0172	,2,aEcdTipoSCP,190,"",.T.}) //"Tipo da ECD (SCP)"
+			aAdd(aPerguntas,{3,STR0173	,1,aTabEntid,190,"",.T.}) //"Plano Contas Referencial"
+			aAdd(aRespostas, 1 )
+    		aAdd(aRespostas, 1 )
+    		aAdd(aRespostas, 1 )
+    		If lLeiaute4
+    			aAdd(aPerguntas,{3,STR0212,1,{STR0065,STR0066},190,"",.T.}) //"Moeda funcional diferente da nacional?"
+    			aAdd(aRespostas, 2 )
+    		EndIf
+    		If lLeiaute5
+    			aAdd(aPerguntas,{3,STR0220,1,{STR0065,STR0066},190,"",.T.,"BloqField()"}) //"Escriturações Contábeis Consolidadas?"
+    			aAdd(aRespostas, 2 )
+    		EndIf
+    	EndIf
+    Else
+    	aRespostas := {0,0}
+    EndIf
+
+ElseIf cPasso == '2'
+	// Passo 2
+	If cModEsc == "ECD"
+		aAdd(aPerguntas,{3,STR0044  		,1,aOutrInscr,100,"",.T.}) //"Outras Inscrições"
+		aAdd(aPerguntas,{1,STR0045  		,Space(02),"","","12",,05,.F.}) //"Unidade Federativa"
+		aAdd(aPerguntas,{1,STR0046  		,Space(60),"","","",,60,.F.}) //"Inscrição"
+
+		aRespostas := {0,Space(02),Space(60)}
+		
+		If lLeiaute3
+			aAdd(aPerguntas,{1,STR0174		,Space(14),"","","","lCodSCP",160,.F.})  	//"Codigo da SCP"
+			aAdd(aRespostas, Space(14) )
+		EndIf
+
+	ElseIf cModEsc == "FCO"
+		aAdd(aPerguntas,{3,STR0088  		,1,aTpEscrit,100,"",.T.})   		//"Escrituração"
+		aAdd(aPerguntas,{3,STR0089			,2,aQualifPJ,100,"",.T.})  		//"Qualificação Pessoa Jurídica:"
+		aAdd(aPerguntas,{1,STR0090			,Space(41),"","","",,110,.F.})  	//"Número do Recibo Anterior"
+
+		aRespostas := {0,2,Space(41)}
+	EndIf
+ElseIf cPasso == '3'
+	If cModEsc == "ECD"
+		aAdd(aPerguntas,{3,STR0047		,Space(1),aTipoDeLiv,165,"",.T.}) 			//"Indicação da Escrituracao"
+		aAdd(aPerguntas,{1,STR0048		,Space(5),"@E 99999","","",,,.T.})		//"Numero de Ordem do Livro"
+		aAdd(aPerguntas,{1,STR0049		,Space(80),"","","",,60,.T.}) 			//"Natureza do Livro "
+
+		aRespostas := {0,Space(5),Space(80)}
+		
+	ElseIf cModEsc == "FCO"
+		
+		aAdd(aPerguntas,{1,STR0091		,Space(nTamConta),"","","CT1",,50,.F.})	//"Conta de apuração"
+		aAdd(aPerguntas,{3,STR0092		,0,aPerApuFCO,120,"",.T.})   				//"Periodo de Apuração"
+		aAdd(aPerguntas,{3,STR0093		,0,aFormTrib ,120,"",.T.})  				//"Forma de Tributação"
+		aAdd(aPerguntas,{3,STR0094		,2,aSimNao,100,"",.T.})  					//"Ignora Sl. Ant. Rec/Des ?"
+		aAdd(aPerguntas,{1,STR0095		,Space(40),"","","",,40,.F.})  			//"Grupos Receitas/Despesas"
+		aAdd(aPerguntas,{1,STR0096		,CTOD(""),"","","",,60,.F.})   			//"Data Sld. Ant. Receitas/Desp."
+		aAdd(aPerguntas,{3,STR0097		,1,aSimNao,100,"",.T.})  					//"Processar dados de movimentações?"
+		aAdd(aPerguntas,{3,STR0098		,2,aSimNao,100,"",.T.})  					//"Processa C.Custo?"
+		aAdd(aPerguntas,{1,STR0099		,Space(nTamCusto),"","","CTT",,50,.F.}) 	//"Centro Custo de apuração"
+
+		aRespostas := {Space(nTamConta),1,1,2,Space(40),CTOD(""),1,2,Space(nTamCusto)}
+
+	EndIf
+ElseIf cPasso == '4'
+	If cModEsc == "ECD"
+		aAdd(aPerguntas,{1,STR0051	,CTOD(""),"","","",,60,.T.}) //"Periodo Inicial Lcto"
+		aAdd(aPerguntas,{1,STR0052	,CTOD(""),"","","",,60,.T.}) //"Periodo Final Lcto"
+		aAdd(aPerguntas,{1,STR0053	,CTOD(""),"","","",,60,.F.}) //"Apuração do Exercicio(L/P)"
+		aAdd(aPerguntas,{1,STR0050	,Space(CTG->(TamSx3("CTG_CALEND")[1])),"@!","ExistCpo('CTG',aRespSped4[4])","CTG",,03,.T.}) 
+		aAdd(aPerguntas,{1,STR0054	,Space(CTO->(TamSx3("CTO_MOEDA")[1])),"@!","ExistCpo('CTO',aRespSped4[5])","CTO",,05,.T.}) //"Moeda"
+		aAdd(aPerguntas,{1,STR0055	,Space(1), "@!","ExistCpo('SX5','SL'+ aRespSped4[6])","SLD",,05,.T.}) //"Tipo de Saldo"
+		aAdd(aPerguntas,{1,STR0056	,Space(CT1->(TamSx3("CT1_CONTA")[1])),"@!","","CT1",,50,.F.}) //"Conta De"
+		aAdd(aPerguntas,{1,STR0057  ,Space(CT1->(TamSx3("CT1_CONTA")[1])),"@!","","CT1",,50,.F.})  //"Conta Ate"
+		aAdd(aPerguntas,{1,STR0173  ,Space(CS0->(TamSx3("CS0_CODPLA")[1])),"@!","","CVN1",,50,.F.})//"Plan. Conta Ref."
+		aAdd(aPerguntas,{1,STR0184 ,Space(CS0->(TamSx3("CS0_VERPLA")[1])),"@!",""," ",,50,.F.})//"Versão"
+		
+		aRespostas := {CTOD(""),CTOD(""),CTOD(""),Space(CTG->(TamSx3("CTG_CALEND")[1])),Space(CTO->(TamSx3("CTO_MOEDA")[1])),Space(1),Space(CT1->(TamSx3("CT1_CONTA")[1])),Space(CT1->(TamSx3("CT1_CONTA")[1]))}
+		aAdd(aRespostas,Space(CS0->(TamSx3("CS0_CODPLA")[1])))//"Plan. Conta Ref."
+		aAdd(aRespostas,Space(CS0->(TamSx3("CS0_VERPLA")[1])))//"Versão"
+		
+	ElseIf cModEsc == "FCO"
+	
+		aAdd(aPerguntas,{1,STR0051	,CTOD("01/01/"+Str(Year(dDataBase),4)),"","","",,60,.T.}) //"Periodo Inicial Lcto"
+		aAdd(aPerguntas,{1,STR0052	,CTOD("31/12/"+Str(Year(dDataBase),4)),"","","",,60,.T.}) //"Periodo Final Lcto"
+		aAdd(aPerguntas,{1,STR0053	,CTOD("31/12/"+Str(Year(dDataBase),4)),"","","",,60,.F.}) //"Apuração do Exercicio(L/P)"
+		aAdd(aPerguntas,{1,STR0050	,Space(CTG->(TamSx3("CTG_CALEND")[1])),"@!","ExistCpo('CTG',aRespSped4[4],1)","CTG",,03,.T.}) 
+		aAdd(aPerguntas,{1,STR0054	,Space(CTO->(TamSx3("CTO_MOEDA")[1])),"@!","ExistCpo('CTO',aRespSped4[5],1)","CTO",,05,.T.}) //"Moeda"
+		aAdd(aPerguntas,{1,STR0055	,"1","@!","","SLD",,05,.T.}) //"Tipo de Saldo"
+		aAdd(aPerguntas,{1,STR0056	,Space(nTamConta),"@!","","CT1",,50,.F.}) //"Conta De"
+		aAdd(aPerguntas,{1,STR0057 	,Repl("Z",nTamConta),"@!","","CT1",,50,.F.})  //"Conta Ate"
+		aAdd(aPerguntas,{1,STR0173  ,Space(CS0->(TamSx3("CS0_CODPLA")[1])),"@!","","CVN1",,50,.F.})//"Plan. Conta Ref."
+		aAdd(aPerguntas,{1,STR0184 ,Space(CS0->(TamSx3("CS0_VERPLA")[1])),"@!",""," ",,50,.F.})//"Versão"
+		
+		aRespostas := {CTOD("01/01/"+Str(Year(dDataBase),4)),CTOD("31/12/"+Str(Year(dDataBase),4)),CTOD("31/12/"+Str(Year(dDataBase),4)),Space(CTG->(TamSx3("CTG_CALEND")[1])),Space(CTO->(TamSx3("CTO_MOEDA")[1])),"1",Space(nTamConta),Repl("Z",nTamConta)}
+		aAdd(aRespostas,Space(CS0->(TamSx3("CS0_CODPLA")[1])))//"Plan. Conta Ref."
+		aAdd(aRespostas,Space(CS0->(TamSx3("CS0_VERPLA")[1])))//"Versão"
+
+	EndIf
+
+ElseIf cPasso == '5'
+	If cModEsc == "ECD"
+		// Passo 3
+		aAdd(aPerguntas,{1,STR0058			,CTOD(""),"","","",,60,.F.}) //"Periodo Inicial Demons"
+		aAdd(aPerguntas,{1,STR0069			,CTOD(""),"","","",,60,.F.}) //"Periodo Final Demons"
+		aAdd(aPerguntas,{1,STR0059			,Space(CTN->(TamSx3("CTN_CODIGO")[1]))+" ","@!",,"CTN",,,.F.}) //"Cod. Conf. Bal. Patrim"
+		aAdd(aPerguntas,{1,STR0068			,Space(CTN->(TamSx3("CTN_CODIGO")[1]))+" ","@!",,"CTN",,,.F.})
+		aAdd(aPerguntas,{1,STR0060 			,Space(500) ,"@!",,"DIR","BloqField()",100,.F.}) //"Outras Demonstracoes"
+		aAdd(aPerguntas,{3,STR0070			,1	,{"1-Não","2-Sim"},65,"",.T.}) // "Processa C. Custo ?"
+	
+		If lLeiaute2
+	 		aAdd(aPerguntas,{3,STR0140			,2	,{"DLPA","DMPL"},65,"",.T.})   //"J210:Indicador do tipo de demonstração"
+			aAdd(aPerguntas,{1,STR0141			,Space(CTN->(TamSx3("CTN_CODIGO")[1]))+" ","@!",,"CTN",,,.F.}) //"J210: Cod.Conf.Dem. "
+			aAdd(aPerguntas,{1,STR0142			,Space(CTN->(TamSx3("CTN_CODIGO")[1]))+" ","@!",,"CTN","BloqField()",,.F.})  //"J310: Cod.Conf.DFC"
+			aAdd(aPerguntas,{1,STR0143			,Space(CTN->(TamSx3("CTN_CODIGO")[1]))+" ","@!",,"CTN","BloqField()",,.F.})  //"J410: Cod.Conf.DVA"
+	 		aAdd(aPerguntas,{3,STR0144			,1	,{STR0065,STR0066}	,65,"",.T.})   //"J200:Historico Fato Contabil - Cadastrar"##"1-Sim"##"2-Nao"
+	 		aAdd(aPerguntas,{3,STR0145			,1	,{STR0065,STR0066}	,65,"",.T.})   //"J215:Detalhar Fato Contabil - Detalhar"##"1-Sim"##"2-Nao"
+	 		
+	 		If lLeiaute5
+				aAdd(aPerguntas,{1,STR0213 			,Space(500) ,"@!",,"DIR",,100,.F.}) //Dem. Abrang. do Período
+				aAdd(aPerguntas,{1,STR0214 			,Space(500) ,"@!",,"DIR",,100,.F.}) //Dem. Fluxos de Caixa
+				aAdd(aPerguntas,{1,STR0215 			,Space(500) ,"@!",,"DIR",,100,.F.}) //Dem. do Valor Adicionado
+				aAdd(aPerguntas,{1,STR0216 			,Space(500) ,"@!",,"DIR",,100,.F.}) //Notas Explicativas
+				aAdd(aPerguntas,{1,STR0217			,Space(500) ,"@!",,"DIR",,100,.F.}) //Relatório da Administração
+				aAdd(aPerguntas,{1,STR0218 			,Space(500) ,"@!",,"DIR",,100,.F.}) //Parecer dos Auditores
+				aAdd(aPerguntas,{1,STR0219 			,Space(500) ,"@!",,"DIR",,100,.F.}) //Outros
+				aAdd(aPerguntas,{1,STR0221 			,Space(500) ,"@!",,"DIR",,100,.F.}) //Termo de Substituição da ECD
+			EndIf
+			If lLeiaute5
+				aRespostas := {CTOD(""),CTOD(""),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(500),1,2,Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(CTN->(TamSx3("CTN_CODIGO")[1])),1,1,Space(500),Space(500),Space(500),Space(500),Space(500),Space(500),Space(500),Space(500)}
+			Else
+	 			aRespostas := {CTOD(""),CTOD(""),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(500),1,2,Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(CTN->(TamSx3("CTN_CODIGO")[1])),1,1}
+	 		EndIf
+		Else
+	 		aRespostas := {CTOD(""),CTOD(""),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(CTN->(TamSx3("CTN_CODIGO")[1])),Space(500),1}
+		EndIf
+		
+	ElseIf cModEsc == "FCO"
+
+		aAdd(aPerguntas,{1,STR0100+"( X  ) ?"	,Space(1),"@!","","SLD",,05,.F.}) 	//""Tipo de Saldo Corresp. Lanc."
+		aAdd(aPerguntas,{1,STR0100+"( F  ) ?"	,Space(1),"@!","","SLD",,05,.F.}) 	//"Tipo de Saldo Corresp. Lanc."
+		aAdd(aPerguntas,{1,STR0100+"( TR ) ?"	,Space(1),"@!","","SLD",,05,.F.}) 	//"Tipo de Saldo Corresp. Lanc."
+		aAdd(aPerguntas,{1,STR0100+"( TF ) ?"	,Space(1),"@!","","SLD",,05,.F.}) 	//"Tipo de Saldo Corresp. Lanc."
+		aAdd(aPerguntas,{1,STR0100+"( TS ) ?"	,Space(1),"@!","","SLD",,05,.F.}) 	//"Tipo de Saldo Corresp. Lanc."
+		aAdd(aPerguntas,{1,STR0100+"( EF ) ?"	,Space(1),"@!","","SLD",,05,.F.}) 	//"Tipo de Saldo Corresp. Lanc."
+		aAdd(aPerguntas,{1,STR0100+"( IF ) ?"	,Space(1),"@!","","SLD",,05,.F.})	 	//"Tipo de Saldo Corresp. Lanc."
+		aAdd(aPerguntas,{1,STR0100+"( IS ) ?"	,Space(1),"@!","","SLD",,05,.F.}) 	//"Tipo de Saldo Corresp. Lanc."
+
+		aRespostas := {Space(1),Space(1),Space(1),Space(1),Space(1),Space(1),Space(1),Space(1)}
+
+	EndIf
+	
+Endif
+
+aAdd(aRet,aPerguntas)
+aAdd(aRet,aRespostas)
+
+RestArea( aArea )
+Return aRet 
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ValidaParam  ºAutor  ³Microsiga			º Data ³04/02/10  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Valida as respostas das perguntas genéricas	              º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ 			                                                  º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function ValidaParam(aPergGener,aResGener,lPos,bValid)
+
+Local aArea    	:= GetArea()
+Local aMsgAlert := {}
+Local cMsgAlert := ""
+Local nX 		:= 0
+Local lRet		:= .T.
+
+Default lPos	:= .F.
+Default bValid := {||.T.}
+
+For nX := 1 To Len(aResGener)
+	If Empty(aResGener[nX]).And. Iif(aPergGener[nX][1]==1,aPergGener[nX][9],aPergGener[nX][7])
+		Aadd(aMsgAlert,aPergGener[nX][2])
+		lRet := .F.
+	EndIf
+Next
+
+If !Empty(aMsgAlert)
+	cMsgAlert:=STR0061+CRLF+CRLF //"Campos obrigatórios não preenchidos: "
+	For nX := 1 To Len(aMsgAlert)
+		cMsgAlert += aMsgAlert[nX]+CRLF
+	Next
+	lRet:= .F.
+EndIf
+
+If lRet
+	lRet := Eval(bValid)
+	If !lRet
+		cMsgAlert := If(Empty(cMsgAlert), StrTran(STR0061,":","."), cMsgAlert)
+	EndIf
+EndIf
+
+If !lRet
+	MsgAlert(cMsgAlert)
+Elseif lRet .And. lPos
+	Return lRet
+Else
+	lRet := .T.
+EndIf
+
+RestArea( aArea )
+Return lRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ValidaChckBoxºAutor  ³Microsiga			º Data ³03/02/10  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Valida se o checkbox foi preenchido			              º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ 			                                                  º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function ValidaChckBox(aRespChK)
+Local lRet := .F.
+Local nX   := 0				
+
+For nX := 1 To Len(aRespChK)
+	If aRespChK[nX]
+		lRet := .T.
+		Exit
+	EndIf
+Next
+
+If !lRet	           
+	Help("",1,"VldChckBox", STR0062,STR0063,1,0)  //"Nenhum item foi selecionado para escrituração."###"Verifique se clicou em um dos itens"
+EndIf
+
+Return lRet 
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³EcdProcessaºAutor  ³Microsiga          º Data ³  02/26/10   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³                                                            º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Static Function EcdProcessa( cEmp, aFils, aRespSped1, aRespSped2, aRespSped3, aRespSped4, aRespSped5, cMatriz, cModEsc, aTrimestre, bIncTree, bEcdFatoCtb)
+
+Local bProcess	:= {|oSelf|  }
+Local oProcess	:= Nil
+Local aEntRef 	:= {"00","10","20"}
+Local lContinua := .T.
+
+Default cMatriz := ""
+Default aTrimestre := {"",""}
+Default bIncTree   := {||.T.}
+Default bEcdFatoCtb  := {||.T.}
+
+aParamEcd := Array( ECD_NUMCOLS )
+
+aParamEcd[ ECD_CODEMP		] := cEmp
+aParamEcd[ ECD_AFILS		] := aFils
+aParamEcd[ ECD_TIPOESC		] := aRespSped1[1]
+aParamEcd[ ECD_SIT_ESP		] := aRespSped1[2]
+
+aParamEcd[ ECD_DATA_INI		] := aRespSped4[1]
+aParamEcd[ ECD_DATA_FIM		] := aRespSped4[2]
+aParamEcd[ ECD_DATA_LP		] := aRespSped4[3]
+aParamEcd[ ECD_CALENDARIO	] := aRespSped4[4]
+aParamEcd[ ECD_MOEDA		] := aRespSped4[5]
+aParamEcd[ ECD_TIPO_SALDO	] := aRespSped4[6]
+aParamEcd[ ECD_CONTA_INI	] := aRespSped4[7]
+aParamEcd[ ECD_CONTA_FIM	] := aRespSped4[8]
+aParamEcd[ ECD_COD_PLA	] := aRespSped4[9]
+aParamEcd[ ECD_VER_PLA	] := aRespSped4[10]
+
+If lLeiaute4 .and. aRespSped1[11]==1
+	DbSelectArea( "CS0" )	
+
+	If ColumnPos( 'CS0_MOEFUN' )  == 0
+		MsgAlert( "Ambiente não preparado para trabalhar com moeda funcional favor atualizar dicionarios.") //"Ambiente não preparado para trabalhar com moeda funcional favor atualizar dicionarios." 
+		lMoedfun :=.F.
+	Else
+		dbSelectArea("CTG")
+		dbSetOrder(2)
+		MsSeek(xFilial("CTG")+aParamEcd[ECD_CALENDARIO])
+		lMoedfun:=.T.
+		aParamEcd[ ECD_MOE_FUN	]:=CtbEcdMFTaxas( CTG->CTG_EXERC,aRespSped4[5])
+	EndIf
+Endif  
+
+
+If cModEsc == "ECD"
+
+	If lLeiaute2
+
+		If aRespSped1[3] > 0
+			aParamEcd[ ECD_INDSITPER    ] := Alltrim(Str(aRespSped1[3]-1))
+		EndIf
+		
+		aParamEcd[ ECD_EXISTNIRE		] := aRespSped1[4]
+		aParamEcd[ ECD_FIN_ESC			] := aRespSped1[5]
+		aParamEcd[ ECD_HASH_ESC_SUBST	] := aRespSped1[6]
+		aParamEcd[ ECD_NIRE_ESC_SUBST	] := aRespSped1[7]
+    EndIf
+
+    If lLeiaute3
+		aParamEcd[ ECD_GDE_PORTE			] := aRespSped1[8]
+		aParamEcd[ ECD_SCP_IND			] := aRespSped1[9]
+		aParamEcd[ ECD_PLANOREF			] := aRespSped1[10]
+		aParamEcd[ ECD_COD_SCP			] := If( aRespSped1[9] == 3, aRespSped2[4], "")
+    Endif
+    
+    If lLeiaute5
+    	aParamEcd[ ECD_OUT_CEC			] := aRespSped1[12] //Conglomerado Econômico bloco "K" sempre irá gravar N até a liberação do mesmo
+    EndIf
+    
+	aParamEcd[ ECD_OUT_INSC		] := aRespSped2[1]
+	aParamEcd[ ECD_OUT_UF		] := aRespSped2[2]
+	aParamEcd[ ECD_INSCRICAO	] := aRespSped2[3]
+
+	If aRespSped3[1] <= 4
+		aParamEcd[ ECD_IND_ESC		] := aRespSped3[1]
+	ElseIf aRespSped3[1] == 5
+		aParamEcd[ ECD_IND_ESC		] := 6 //ECD da SCP
+	EndIf
+	
+	aParamEcd[ ECD_NUM_ORDEM	] := aRespSped3[2]
+	aParamEcd[ ECD_NATUREZA		] := aRespSped3[3]
+
+	aParamEcd[ ECD_DATA_DEMINI	] := aRespSped5[1]
+	aParamEcd[ ECD_DATA_DEMFIM	] := aRespSped5[2]
+	aParamEcd[ ECD_COD_BALPAT	] := aRespSped5[3]
+	aParamEcd[ ECD_COD_DRE		] := aRespSped5[4]
+	aParamEcd[ ECD_OUT_DEM		] := aRespSped5[5]
+	If lLeiaute5
+		aParamEcd[ ECD_OUT_RAP		] := aRespSped5[13]	//Tipo DOC J800 001 Demonstração do Resultado Abrangente do Período
+		aParamEcd[ ECD_OUT_DFC		] := aRespSped5[14]	//Tipo DOC J800 002 Demonstração dos Fluxos de Caixa
+		aParamEcd[ ECD_OUT_DVA		] := aRespSped5[15]	//Tipo DOC J800 003 Demonstração do Valor Adicionado
+		aParamEcd[ ECD_OUT_NTE		] := aRespSped5[16]	//Tipo DOC J800 010 Notas Explicativas
+		aParamEcd[ ECD_OUT_RADM		] := aRespSped5[17]	//Tipo DOC J800 011 Relatório da Administração
+		aParamEcd[ ECD_OUT_PRAU		] := aRespSped5[18]	//Tipo DOC J800 012 Parecer dos Auditores
+		aParamEcd[ ECD_OUT_OTR		] := aRespSped5[19]	//Tipo DOC J800 099 Outros
+		aParamEcd[ ECD_OUT_TVFS		] := aRespSped5[20]	//Tipo DOC J801 000	Termo de Verificação para Fins de Substituição ECD
+	EndIf
+	aParamEcd[ ECD_PROC_CUSTO	] := If(aRespSped5[6] == 1,.F.,.T.)
+	If lLeiaute2
+		aParamEcd[ ECD_SEL_DLPA_DMPL ] 	:= aRespSped5[7]
+		aParamEcd[ ECD_COD_DLPA ] 		:= If(aRespSped5[7]==1,aRespSped5[8],"")
+		aParamEcd[ ECD_COD_DMPL ] 		:= If(aRespSped5[7]==2,aRespSped5[8],"")
+		aParamEcd[ ECD_COD_DFC ] 		:= aRespSped5[9]
+		aParamEcd[ ECD_COD_DVA ] 		:= aRespSped5[10]
+		aParamEcd[ ECD_CAD_FATO_CTB ] 	:= aRespSped5[11]
+		aParamEcd[ ECD_DET_FATO_CTB ] 	:= aRespSped5[12]
+	EndIf
+	aParamEcd[ ECD_PROC_CAD		] := .T.
+	aParamEcd[ ECD_PROC_MOV		] := .T.
+	aParamEcd[ ECD_PROC_SALDO	] := .T.
+	aParamEcd[ ECD_PROC_DEM		] := .T.
+
+ElseIf cModEsc == "FCO"
+
+	aParamEcd[ ECD_ESCR_ORI_RET	] := aRespSped2[1]
+	aParamEcd[ ECD_QUALI_PJ		] := aRespSped2[2]
+	aParamEcd[ ECD_REC_ANTERIOR	] := aRespSped2[3]
+	aParamEcd[ ECD_IND_ESC		] := 5   //FCONT
+	
+	aParamEcd[ ECD_CTA_APURACAO ] := aRespSped3[1]
+	aParamEcd[ ECD_PER_APURACAO	] := aRespSped3[2]
+	aParamEcd[ ECD_FORMA_TRIBUT	] := aRespSped3[3]
+	
+	aParamEcd[ ECD_SLD_REC_DESP ] := aRespSped3[4]
+	aParamEcd[ ECD_GRU_REC_DESP ] := aRespSped3[5]
+	aParamEcd[ ECD_DAT_REC_DESP ] := aRespSped3[6]
+	aParamEcd[ ECD_PROC_CUSTO   ] := If(aRespSped3[8] == 2,.F.,.T.)
+	aParamEcd[ ECD_APURCCUSTO   ] := aRespSped3[9]
+	//
+	aParamEcd[ ECD_APCTAREF     ] := C010Ref( aRespSped3[1], aRespSped3[9], aEntRef[ aParamEcd[ECD_QUALI_PJ] ], aParamEcd[ ECD_COD_PLA ] ,aParamEcd[ ECD_VER_PLA ])
+
+	aParamEcd[ ECD_PROC_MOV     ] := If(aRespSped3[7] == 2,.F.,.T.)
+	aParamEcd[ ECD_PROC_CAD		] := .T.
+	aParamEcd[ ECD_PROC_SALDO	] := aParamEcd[ ECD_PROC_MOV ]
+	aParamEcd[ ECD_PROC_DEM		] := .F.
+
+	aParamEcd[ ECD_TIP_X_LANC	] := aRespSped5[1]
+	aParamEcd[ ECD_TIP_F_LANC	] := aRespSped5[2]
+	aParamEcd[ ECD_TIP_TR_LANC	] := aRespSped5[3]
+	aParamEcd[ ECD_TIP_TF_LANC	] := aRespSped5[4]
+	aParamEcd[ ECD_TIP_TS_LANC	] := aRespSped5[5]
+	aParamEcd[ ECD_TIP_EF_LANC	] := aRespSped5[6]
+	aParamEcd[ ECD_TIP_IF_LANC	] := aRespSped5[7]
+	aParamEcd[ ECD_TIP_IS_LANC	] := aRespSped5[8]
+	aParamEcd[ ECD_ALUCROARBIT  ] := aTrimestre[1]
+	aParamEcd[ ECD_ARRAPURTRIM  ] := aTrimestre[2]
+	If aRespSped1[3] > 0
+		aParamEcd[ ECD_INDSITPER    ] := Alltrim(Str(aRespSped1[3]-1))
+	EndIf
+	
+EndIf
+
+If aParamEcd[ECD_SIT_ESP] <> 1  //Z=NORMAL EH OPCAO 1
+	dbSelectArea("CTG")
+	dbSetOrder(2)
+	lContinua := MsSeek(xFilial("CTG")+aParamEcd[ECD_CALENDARIO]+DTOS(aParamEcd[ ECD_DATA_INI]))
+	If !lContinua
+		If Aviso(STR0005, STR0154 , {STR0075,STR0076}) == 1  //"Atencao"##"Situacao Especial requer calendario contemplando periodo inicial ou final de acordo com evento. Continuar Processamento ?"##"Sim"##"Nao"
+    	   lContinua := .T.
+		EndIf
+	Else
+		dAuxFim := CTG->CTG_DTFIM
+		While CTG->(! Eof() .And. CTG_FILIAL == xFilial("CTG") .And. CTG_CALEND == aParamEcd[ECD_CALENDARIO])
+			dAuxFim := CTG->CTG_DTFIM
+			CTG->( dbSkip() )
+		EndDo
+		If dAuxFim <> aParamEcd[ECD_DATA_FIM]
+			lContinua := .F.
+			If Aviso(STR0005, STR0154 , {STR0075,STR0076}) == 1  //"Atencao"##"Situacao Especial requer calendario contemplando periodo inicial ou final de acordo com evento. Continuar Processamento ?"##"Sim"##"Nao"
+    		   lContinua := .T.
+			EndIf
+		EndIf		
+	EndIf
+EndIf
+
+If lContinua
+	oProcess:= MsNewProcess():New( {|lEnd| EcdExport( lEnd, oProcess, aParamEcd, cMatriz, cModEsc, bIncTree, bEcdFatoCtb ),EcdGetMsg()} )
+	oProcess:Activate()
+EndIf
+
+Return .T.
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³CTBSVLDEM ºAutor  ³Alvaro Camillo Neto º Data ³  23/03/10   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Valida o livro para verificar se ele tem uma visao         º±±
+±±º          ³ cadastrada                                                  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                        º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function CTBSVLDEM(aRespLivro,nPerg)
+Local lRet := .T.
+Local cLivro 		:= ""
+Local aSetOfBook 	:= {}   
+Local aArea := GetArea()
+Default aRespLivro 	:= {}
+Default nPerg 		:= 1
+cLivro := aRespLivro[nPerg]
+
+dbSelectArea("CTN")
+CTN->(dbSetOrder(1))
+
+If !Empty(cLivro)	
+	If !(CTN->(dbSeek(xFilial("CTN") + cLivro )))
+		Help("ECDDem",1,"HELP",STR0114,STR0115,1,0)   //"Demonstrativo"##"Livro não cadastrado"
+		lRet := .F.
+	EndIf
+	
+	aSetOfBook := CtbSetOf( cLivro )
+	If lRet .And. !Empty(aSetOfBook) .And. Empty(aSetOfBook[5]) 
+		Help("ECDDem",1,"HELP",STR0114,STR0116,1,0)   //"Demonstrativo"##"Livro sem visão gerencial"
+		lRet := .F.
+	EndIf
+	
+EndIf
+
+RestArea(aArea)
+Return lRet 
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³CtbTamFil ºAutor  ³Elton C.			 º Data ³  23/03/10   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Retorna o tamanho do campo 							      º±±
+±±º          ³                                                   		  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function CtbTamFil(cGrupo,nTamPad)
+Local nSize := 0
+
+DbSelectArea("SXG")
+DbSetOrder(1)
+
+IF DbSeek(cGrupo)
+	nSize := SXG->XG_SIZE
+Else
+	nSize := nTamPad
+Endif
+
+Return nSize
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³C010DlgTrim ºAutor  ³Microsiga         º Data ³  28/10/11   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Dialog com Informacoes a ser digitada quando o tipo de      º±±
+±±º          ³apuracao eh trimestral                                      º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Static Function C010DlgTrim(aRespSped3,aTrimestre)
+Local lRetorno := .T., nOpca := 0
+Local oDlg
+Local oGroupLucr, oGroupApur
+Local nRadio1T, nRadio2T, nRadio3T, nRadio4T 
+Local oRadio1T, oRadio2T, oRadio3T, oRadio4T
+Local nCombo1T, nCombo2T, nCombo3T, nCombo4T
+Local oCombo1T, oCombo2T, oCombo3T, oCombo4T
+Local aTitGroup := {STR0101, STR0102} 			   					//"Lucro Arbitrado"##"Apuração do Trimestre"
+Local aTitLucro := {"1-T", "2-T", "3-T", "4-T" }
+Local aSayLucro := {STR0103, STR0104} 								//"Sem Lucro Arbitrado"##"Com Lucro Arbitrado"
+Local aSayApur  := {STR0105, STR0106, STR0107, STR0108 }			//"1o. Trimestre (1-T)"##"2o. Trimestre (2-T)"##"3o. Trimestre (3-T)"##"4o. Trimestre (4-T)"
+Local aLisOpc   := {STR0109, STR0110, STR0111, STR0112, STR0113} 	//"0-Fora do Periodo da Escrituracao"##"1-Real"##"2-Arbitrado"##"3-Presumido"##"4-Inativo (Somente Trimestral)"
+			
+
+If ( aRespSped3[2] == 1 .And. aRespSped3[3] == 2 ) .OR. ; //Forma de Apuracao Anual e Forma de Tributacao = Real Arbitrada
+   ( aRespSped3[2] == 2 )
+	//cria Dialog
+	DEFINE MSDIALOG oDlg FROM  20,05 TO 480,620 TITLE STR0117 PIXEL  //"Forma de Apuração Trimestral"
+		nRadio1T := nRadio2T := nRadio3T := nRadio4T := 1
+		nCombo1T := nCombo2T := nCombo3T := nCombo4T := 2
+				
+	If aRespSped3[2] == 1 .And. aRespSped3[3] == 2 //Forma de Apuracao Anual e Forma de Tributacao = Real Arbitrada
+		oGroupLucr := TGroup():New( 15, 10, 080, 300, aTitGroup[1], oDlg, CLR_HBLUE, , .T.)
+
+		@ 30, 100 SAY aTitLucro[1] PIXEL OF oDlg          //1-T
+		@ 30, 140 SAY aTitLucro[2] PIXEL OF oDlg          //2-T
+		@ 30, 180 SAY aTitLucro[3] PIXEL OF oDlg          //3-T
+		@ 30, 220 SAY aTitLucro[4] PIXEL OF oDlg          //4-T
+
+		@ 40, 15 SAY aSayLucro[1] PIXEL OF oDlg          //Sem Lucro Arbitrado
+		@ 50, 15 SAY aSayLucro[2] PIXEL OF oDlg          //Com Lucro Arbitrado
+	
+		@ 40, 103 RADIO oRadio1T VAR nRadio1T ITEMS "", "" SIZE 7,5 PIXEL OF oDlg
+		@ 40, 143 RADIO oRadio2T VAR nRadio2T ITEMS "", "" SIZE 7,5 PIXEL OF oDlg
+		@ 40, 183 RADIO oRadio3T VAR nRadio3T ITEMS "", "" SIZE 7,5 PIXEL OF oDlg
+		@ 40, 223 RADIO oRadio4T VAR nRadio4T ITEMS "", "" SIZE 7,5 PIXEL OF oDlg
+
+	ElseIf aRespSped3[2] == 2  //Forma de Apuracao Trimestral
+		oGroupApur := TGroup():New( 15, 10, 190, 300, aTitGroup[2], oDlg, CLR_HBLUE, , .T.)
+		
+		@ 035, 15 SAY aSayApur[1] PIXEL OF oDlg          //1O. TRIMESTRE
+		@ 055, 15 SAY aSayApur[2] PIXEL OF oDlg          //2O. TRIMESTRE
+		@ 075, 15 SAY aSayApur[3] PIXEL OF oDlg          //30. TRIMESTRE
+		@ 095, 15 SAY aSayApur[4] PIXEL OF oDlg          //40. TRIMESTRE
+		@ 035, 85 COMBOBOX oCombo1T VAR nCombo1T PROMPTS aLisOpc SIZE 200, 20 PIXEL OF oDlg
+		@ 055, 85 COMBOBOX oCombo2T VAR nCombo2T PROMPTS aLisOpc SIZE 200, 20 PIXEL OF oDlg
+		@ 075, 85 COMBOBOX oCombo3T VAR nCombo3T PROMPTS aLisOpc SIZE 200, 20 PIXEL OF oDlg
+		@ 095, 85 COMBOBOX oCombo4T VAR nCombo4T PROMPTS aLisOpc SIZE 200, 20 PIXEL OF oDlg
+
+	EndIf
+	
+	DEFINE SBUTTON FROM 205,240 TYPE 1 ENABLE OF oDlg ACTION (nOpca := 1, oDlg:End())
+	DEFINE SBUTTON FROM 205,270 TYPE 2 ENABLE OF oDlg ACTION (nOpca := 0, oDlg:End())
+
+	ACTIVATE MSDIALOG oDlg CENTERED ON INIT (nOpca := 0, .T.)	// Zero nOpca caso 
+                                                               //	para saida com ESC
+	lRetorno := If(nOpca==0, .F., .T.)
+
+	If lRetorno
+        //inicializa
+		aTrimestre[1] := ""
+		aTrimestre[2] := ""
+		If aRespSped3[2] == 1 .And. aRespSped3[3] == 2 //Forma de Apuracao Anual e Forma de Tributacao = Real Arbitrada
+		    //atribui lucro arbitrario
+			aTrimestre[1] += If(nRadio1T==1,"0", "1")
+			aTrimestre[1] += If(nRadio2T==1,"0", "1")
+			aTrimestre[1] += If(nRadio3T==1,"0", "1")
+			aTrimestre[1] += If(nRadio4T==1,"0", "1")
+		ElseIf aRespSped3[2] == 2  //Forma de Apuracao Trimestral
+			//atribui apuracao trimestre
+			nCombo1T := If( ValType(nCombo1T)=="N",nCombo1T,Val(Substr(nCombo1T,1,1))+1 ) 
+			nCombo2T := If( ValType(nCombo2T)=="N",nCombo2T,Val(Substr(nCombo2T,1,1))+1 ) 
+			nCombo3T := If( ValType(nCombo3T)=="N",nCombo3T,Val(Substr(nCombo3T,1,1))+1 ) 
+			nCombo4T := If( ValType(nCombo4T)=="N",nCombo4T,Val(Substr(nCombo4T,1,1))+1 ) 
+			aTrimestre[2] += Substr(aLisOpc[nCombo1T],1,1)
+			aTrimestre[2] += Substr(aLisOpc[nCombo2T],1,1)
+			aTrimestre[2] += Substr(aLisOpc[nCombo3T],1,1)
+			aTrimestre[2] += Substr(aLisOpc[nCombo4T],1,1)
+		EndIf
+
+	EndIf	
+EndIf
+
+Return lRetorno
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³C010Ref   ºAutor  ³Microsiga           º Data ³  28/10/11   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Busca a conta referencial                                   º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Static Function C010Ref(ContaApu,CCustoApu,cEntRef, cCodPla,cVerPla)
+Local aArea		:= GetArea()
+Local cCtaRef  := Space(30)
+DEFAULT cEntRef := '  '
+Default cCodPla := " "
+Default cVerPla := " "
+
+IF !Empty( cEntRef ) .And. !Empty( ContaApu )
+	
+	DbSelectArea( 'CVD' )
+	If Empty(cCodPla)
+		CVD->( DbSetOrder(3) )
+		
+		IF MsSeek( xFilial("CVD") + PadR(cEntRef,Len(CVD->CVD_ENTREF)) + PadR(ContaApu,Len(CVD->CVD_CONTA)) + PadR(CCustoApu,Len(CVD->CVD_CUSTO)) )
+			cCtaRef := CVD->CVD_CTAREF
+		Endif
+	Else
+		CVD->( DbSetOrder(4) )//CVD_FILIAL+CVD_ENTREF+CVD_CODPLA+CVD_CONTA+CVD_CUSTO+CVD_VERSAO :TODO: Corrigir indice  
+		
+		IF CVD->( MsSeek( xFilial("CVD") + PadR(cEntRef,Len(CVD->CVD_ENTREF)) +cCodPla+ PadR(ContaApu,Len(CVD->CVD_CONTA)) + PadR(CCustoApu,Len(CVD->CVD_CUSTO)) + cVerPla ) )
+			cCtaRef := CVD->CVD_CTAREF
+		Endif	
+	Endif
+Endif
+
+RestArea( aArea )
+
+Return(cCtaRef)
+
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³EcdFatoCtbºAutor  ³Microsiga           º Data ³  30/09/13   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Inclui Registros J200/J215 Ref. DLPA/DMPL incluido no       º±±
+±±º          ³registro J210                                               º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+
+Static Function EcdFatoCtb(aRespSped5)
+Local cMessage := ""
+Local aWizFtContab
+Local aWizFtCtb   := {}
+Local aPanelWiz	:= {}
+Local bFinalWiz := {|| }
+Local oBold
+Local cTxtFim := STR0146 //"Clique no botão finalizar para fechar o wizard e iniciar a inclusão dos dados."
+
+Private cCadastro := ""
+
+DEFINE FONT oBold NAME "Arial" SIZE 0, -13 BOLD
+
+
+If !Empty(aRespSped5[8]) .And. aRespSped5[11] == 1
+
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Array aWizCalen - Estrutura:                        ³
+	//³ Posicao 1 - Titulo                                  ³
+	//³         2 - Mensagem Explicativa                    ³
+	//³         3 - bNext                                   ³
+	//³         4 - bFinish                                 ³
+	//³         5 - lPanel                                  ³
+	//³         6 - lNoFist                                 ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	cCadastro := STR0147  //"Cadastro Fatos Contabeis"
+	aWizFtContab := {}
+	aAdd(aWizFtContab, cCadastro)
+	aAdd(aWizFtContab, STR0148)  //"J200/J215 - Cadastro/Detalhe Fato Contabil"
+	aAdd(aWizFtContab, {||TSay():New( 50, 05, MontaBlock("{|| '"+cTxtFim+"' }"), aPanelWiz[1] , ,oBold,,,,.T.),.T.})
+	aAdd(aWizFtContab, {||.T.})
+	aAdd(aWizFtContab, .T.)
+	aAdd(aWizFtContab, .F.)
+
+	
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Paineis                                             ³
+	//³ Array aWizPanel - Estrutura:                        |
+	//³ Para cada linha dete array multidimensional         ³
+	//³ Posicao 1 - Titulo do painel                        ³
+	//³         2 - Mensagem Explicativa                    ³
+	//³         3 - bNext                                   ³
+	//³         4 - bFinish                                 ³
+	//³         5 - lPanel                                  ³
+	//³         6 - bBack                                   ³
+	//³         7 - bExecute                                ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	aWizFtCtb   := {}
+	aPanelWiz	:= {}
+	
+	cMessage 	:= STR0149 //"Neste passo voce devera incluir os cadastros dos fatos contabeis necessarios para registro J200 da ECD."
+	
+	aAdd(aWizFtCtb, {cCadastro, cMessage, {||.T.}, {||.T.}, .T., {||.T.}, {||.T.} })  
+	
+
+	CtbWizard(aWizFtContab, aWizFtCtb, aPanelWiz, /*lCenter*/, bFinalWiz/*bValid*/, /*bInit*/, /*bWhen*/)
+		
+	dbSelectArea("CSN")
+	SET FILTER TO CSN_FILIAL+CSN_CODREV = xFilial("CSN")+CS0->CS0_CODREV
+	Set Key VK_F12 To EcdImpFtCt()
+	AxCadastro("CSN",cCadastro)
+	Set Key VK_F12 To 
+	SET FILTER TO 
+	
+EndIf
+
+If !Empty(aRespSped5[8]) .And. aRespSped5[12] == 1
+	
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Array aWizCalen - Estrutura:                        ³
+	//³ Posicao 1 - Titulo                                  ³
+	//³         2 - Mensagem Explicativa                    ³
+	//³         3 - bNext                                   ³
+	//³         4 - bFinish                                 ³
+	//³         5 - lPanel                                  ³
+	//³         6 - lNoFist                                 ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	cCadastro := STR0150 //"Detalhe Fato Contabil"	
+	aWizFtContab := {}
+	aAdd(aWizFtContab, cCadastro)
+	aAdd(aWizFtContab, STR0152)  //"J215-Detalhe Fato Contabil"
+	aAdd(aWizFtContab, {||TSay():New( 50, 05, MontaBlock("{|| '"+cTxtFim+"' }"), aPanelWiz[1] , ,oBold,,,,.T.),.T.})
+	aAdd(aWizFtContab, {||.T.})
+	aAdd(aWizFtContab, .T.)
+	aAdd(aWizFtContab, .F.)
+
+
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Paineis                                             ³
+	//³ Array aWizPanel - Estrutura:                        |
+	//³ Para cada linha dete array multidimensional         ³
+	//³ Posicao 1 - Titulo do painel                        ³
+	//³         2 - Mensagem Explicativa                    ³
+	//³         3 - bNext                                   ³
+	//³         4 - bFinish                                 ³
+	//³         5 - lPanel                                  ³
+	//³         6 - bBack                                   ³
+	//³         7 - bExecute                                ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	aWizFtCtb   := {}
+	aPanelWiz	:= {}
+	cMessage 	:= STR0151 //"Neste passo voce devera incluir os detalhes dos fatos contabeis necessarios para registro J215 da ECD."
+	
+	aAdd(aWizFtCtb, {STR0152, cMessage, {||.T.}, {||.T.}, .T., {||.T.}, {||.T.} })  //"J215-Detalhe Fato Contabil"
+	
+	CtbWizard(aWizFtContab, aWizFtCtb, aPanelWiz, /*lCenter*/, bFinalWiz/*bValid*/, /*bInit*/, /*bWhen*/)
+		
+	dbSelectArea("CSO")
+	SET FILTER TO CSO_FILIAL+CSO_CODREV = xFilial("CSN")+CS0->CS0_CODREV
+	Set Key VK_F12 To EcdImpDtFt()
+	AxCadastro("CSO",cCadastro)
+	Set Key VK_F12 To
+	SET FILTER TO 	
+	
+EndIf
+
+Return NIL
+
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³CTS010FAT ºAutor  ³Microsiga           º Data ³  03/10/13   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Pesquisa na tabela de fatos contabeis o historico digitado  º±±
+±±º          ³em detalhe dos fatos contabeis                              º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+
+Function CTS010FAT()
+Local lRet := .F.
+lRet := CSN->(DBSEEK(XFILIAL("CSN")+CS0->CS0_CODREV+"J200"+M->CSO_CODFAT))
+If lRet
+	M->CSO_DESFAT := CSN->CSN_DESFAT
+Else
+	Help( " ",1,"REGNOIS")
+	M->CSO_DESFAT := Space(Len(CSN->CSN_DESFAT))
+EndIf
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³EcdImpFtCtºAutor  ³Microsiga           º Data ³  03/10/13   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Copia de revisao anterior o cadastro de fato contabil       º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+
+Static Function EcdImpFtCt()
+Local aPergFt 	:= {}
+Local aRespFt	:= {Space(Len(CS0->CS0_CODREV))}
+Local cFilter
+Local nRecno
+Local aCpoGrv
+Local nX
+Local nRecCS0 	:= CS0->( Recno() )
+Local cRevAux 	:= CS0->CS0_CODREV
+Local cCdFatAux := ""
+Local oBrw    	:= GetMBrowse()
+
+aAdd( aPergFt,{1,STR0153,Space(Len(CS0->(CS0_CODREV))),"@!",,"",,,.F.} )   //"Codigo da Revisao"
+
+If 	ParamBox(aPergFt,"", @aRespFt)
+	If !Empty(aRespFt[1])
+
+		dbSelectArea("CSN")
+		cFilter := CSN->( DBFilter() )
+		SET FILTER TO
+
+		dbSetOrder(1)
+		If dbSeek( xFilial("CSN")+aRespFt[1] )
+
+			While CSN->( ! Eof() .And. CSN->CSN_FILIAL+CSN->CSN_CODREV == xFilial("CSN")+aRespFt[1] )
+
+				nRecno := CSN->( Recno() )
+				
+				aCpoGrv := {}
+				For nX := 1 TO FCOUNT()
+					aAdd(aCpoGrv, FieldGet(nX))
+					If FieldName(nX) == "CSN_CODFAT"
+						cCdFatAux := FieldGet(nX)
+					EndIf
+				Next
+				
+				If CSN->( ! dbSeek(xFilial("CSN")+cRevAux+"J200"+cCdFatAux ) )
+					RecLock("CSN", .T.)
+					For nX := 1 TO FCOUNT()
+						FieldPut(nX, aCpoGrv[nX])
+					Next
+					CSN->CSN_CODREV := cRevAux 
+					MsUnLock()
+				EndIf
+				
+				dbSelectArea("CSN")
+				dbGoto(nRecno)
+				dbSkip()
+				
+			EndDo
+
+			CS0->( dbGoto(nRecCS0) )
+			dbSelectArea("CSN")
+			SET FILTER TO &cFilter
+			dbGoTop()   //refresh
+			ECdGetDMPL()
+			dbGoTop()   //refresh
+			
+			oBrw:Refresh(.T.)	
+			  
+		EndIf
+	EndIf
+EndIf
+
+Return .T.
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³EcdImpDtFtºAutor  ³Microsiga           º Data ³  03/10/13   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³Copia de revisao anterior os detalhes do fato contabil      º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+
+Static Function EcdImpDtFt
+Local aPergDetFt 	:= {}
+Local aRespDetFt	:= {Space(Len(CS0->CS0_CODREV))}
+Local cFilter
+Local nRecno
+Local aCpoGrv
+Local nX
+Local nRecCS0 		:= CS0->( Recno() )
+Local cRevAux 		:= CS0->CS0_CODREV
+Local cCdFatAux 	:= ""
+Local cCdAglAux		:= ""
+Local lInclDetFt	:= .T.
+Local oBrw    		:= GetMBrowse()
+
+aAdd(aPergDetFt,{1,STR0153,Space(Len(CS0->(CS0_CODREV))),"@!",,"",,,.F.})   //"Codigo da Revisao"
+
+If 	ParamBox(aPergDetFt,"", @aRespDetFt)
+	If !Empty(aRespDetFt[1])
+		dbSelectArea("CSO")
+		cFilter := CSO->( DBFilter() )
+		SET FILTER TO
+		dbSetOrder(1)
+		If dbSeek( xFilial("CSO")+aRespDetFt[1] )
+
+			While CSO->( ! Eof() .And. CSO->CSO_FILIAL+CSO->CSO_CODREV == xFilial("CSO")+aRespDetFt[1] )
+
+				nRecno := CSO->( Recno() )
+				
+				aCpoGrv := {}
+				For nX := 1 TO FCOUNT()
+					aAdd(aCpoGrv, FieldGet(nX))
+					If FieldName(nX) == "CSO_CODFAT"
+						cCdFatAux := FieldGet(nX)
+					ElseIf FieldName(nX) == "CSO_CODAGL"
+						cCdAglAux := FieldGet(nX)
+					EndIf
+				Next
+				
+				lInclDetFt := .T.
+				
+				If CSO->( dbSeek( xFilial("CSO")+cRevAux+cCdAglAux ) ) //se nao existe pode incluir direto
+					//laco para percorrer a conta gerencial
+					While CSO->( ! Eof() .And. CSO_FILIAL+CSO_CODREV+CSO_CODAGL == xFilial("CSO")+cRevAux+cCdAglAux )
+						//Verifica se ja existe o mesmo fato contabil na conta gerencial - caso exista nao inclui
+						If CSO->CSO_CODFAT == cCdFatAux
+							lInclDetFt := .F.
+							Exit
+						EndIf
+						CSO->( dbSkip() )
+					EndDo
+				EndIf
+				
+				If lInclDetFt
+					RecLock("CSO", .T.)
+					For nX := 1 TO FCOUNT()
+						FieldPut(nX, aCpoGrv[nX])
+					Next
+					CSO->CSO_CODREV := cRevAux 
+					MsUnLock()
+				EndIf
+				
+				dbSelectArea("CSO")
+				dbGoto(nRecno)
+				dbSkip()
+				
+			EndDo
+	
+			CS0->( dbGoto(nRecCS0) )
+
+			dbSelectArea("CSO")
+			SET FILTER TO &cFilter
+			dbGoTop()   //refresh
+			ECdGetDMPL()
+			
+		   	oBrw:Refresh(.T.)	
+			dbGoTop()   //refresh
+
+		EndIf
+	EndIf
+EndIf
+
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ECDL3_SCPtºAutor  ³Microsiga           º Data ³  02/04/15   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Verifica se Cadastro de auditores não preenchido para      º±±
+±±º          ³ empresa sujeita a auditoria.                               º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Static Function ECDL3_SCP()
+Local lRet := .T.
+
+If lLeiaute3
+
+	//validacao antes de prosseguir
+	If aRespSped1[8] == 2
+
+		dbSelectArea("CVR")
+		dbSetOrder	(1)
+	
+		lRet := dbSeek( xFilial() )
+	
+		If !lRet
+			Alert( STR0175 )//"Cadastro de auditores não preenchido para empresa sujeita a auditoria. Verifique!"
+		EndIf
+
+	EndIf
+	
+EndIf
+
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ECDL3_SCPtºAutor  ³Microsiga           º Data ³  02/04/15   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ Pre-validacao quando ecd da SCP                            º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Function PreVldSCP(aEmp,cMatriz)
+Local lRet 			:= .T.
+Local cCGCSel		:= ""
+Local cEmprFilial 	:= ""
+Local cRazaoSoc 	:= ""
+Local cCNPJSocio 	:= ""
+Local cCodSocOst 	:= ""
+Local nX			:= 0 
+
+If lLeiaute3
+
+	//PRE validacao SCP (nao permite digitar codigo da scp se resposta for 1 ou 2)
+	If aRespSped1[9] == 1 .OR. aRespSped1[9] == 2
+		lRet := .T.
+	Else
+		If lRet .And. aRespSped1[9] == 3
+			//Valida se codigo da SCP (CGC) eh  diferente da filial/matriz selecionada
+			If aRespSped1[1] == 2 // Com Centralização  	
+				
+				For nX := 1 to Len(aEmp)
+					If aEmp[nX][1] .And. Alltrim(aEmp[nX][3]) == Alltrim(cMatriz)
+						cCGCSel := Alltrim(aEmp[nX][5])
+						cEmprFilial := Alltrim(aEmp[nX][3])
+						cRazaoSoc := Alltrim(aEmp[nX][4])
+					EndIf
+				Next nX
+				 
+			ElseIf aRespSped1[1] == 1  //sem centralizacao
+			
+				For nX := 1 to Len(aEmp)
+					If aEmp[nX][1]
+						cCGCSel := Alltrim(aEmp[nX][5])
+						cEmprFilial := Alltrim(aEmp[nX][3])
+						cRazaoSoc := Alltrim(aEmp[nX][4])
+						Exit
+					EndIf 
+				Next nX
+			
+			EndIf
+		EndIf
+			
+		nSCPSel := Aviso("S C P ", 	STR0179+cCgcSel+CRLF+;  //"CNPJ: "
+										STR0180+cEmprFilial+CRLF+;  //"Empresa/Filial: "
+										"[ "+cRazaoSoc+" ]"+CRLF+;
+										STR0181,;  //"O CNPJ acima descrito é da SCP ou Socio Ostensivo ?"
+										{"[     S C P     ]", STR0182})  //"Socio Ostensivo"
+
+		If nSCPSel == 1  //se pressionar SCP - PRECISA INFORMAR A FILIAL DO SOCIO OSTENSIVO PARA PEGAR DADOS PARA REGISTRO 0000
+
+			lCodSCP := .F.  //nao precisa digitar codigo da SCP
+			aRespSped2[4] := cCGCSel //atribuir CNPJ selecionado no campo CODIGO DA SCP
+			
+			//SOLICITA O CODIGO DA FILIAL PARA O SOCIO OSTENSIVO UTILIZA PARAMBOX
+			SelSocio(@cCodSocOst) 
+
+			For nX := 1 to Len(aEmp)
+
+				If Alltrim(aEmp[nX][3]) == Alltrim(cCodSocOst) 
+
+					cCNPJSocio := AllTrim( aEmp[nX][5] )
+					
+					//valida se cnpj do socio ostensivo é igual ao cnpj selecionado
+					lRet := ( cCGCSel != cCNPJSocio )
+				
+					If !lRet
+						
+						Alert( STR0178 ) //"CGC da filial/Matriz selecionada deve ser diferente do codigo da SCP"
+						Exit
+												
+					EndIf
+
+					//inserir no array _aSocOsteno cnpj do socio ostensivo pois ele eh quem vai gerar os registros 0000 / I030
+					_aSocOsten[1] := aClone( aEmp[nX] )
+					Exit
+				
+				EndIf
+				 
+			Next nX
+			
+		ElseIf nSCPSel == 0 .Or.  nSCPSel == 2
+			
+			//se presssionar ESC ou Socio Ostensivo
+			lCodSCP := .T.  //precisa digitar codigo da SCP
+
+		EndIf
+						
+	EndIf
+	
+EndIf
+
+Return(lRet)
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ECDL3_SCPtºAutor  ³Microsiga           º Data ³  02/04/15   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     ³ validacao da SCP QUANDO ECD DA SCP                         º±±
+±±º          ³                                                            º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ AP                                                         º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+Function PosVldSCP(cModEsc,aEmp,cMatriz)
+Local lRet := .T.
+Local nX
+Local cCGCSel := ""
+
+If cModEsc=="ECD" .And. lLeiaute3
+
+	If aRespSped1[9] == 3 .And. Empty(aRespSped2[4])
+		Alert( STR0176 ) //"Codigo da SCP obrigatorio!"
+		lRet := .F.
+	EndIf
+	
+	If lRet .And. aRespSped1[9] == 3
+		lRet := ECDVldSCP( Alltrim( aRespSped2[4] ) )
+		If !lRet
+			Alert( "Codigo da SCP  invalido. Verifique!" ) //"Codigo da SCP  invalido. Verifique!"
+		EndIf
+	EndIf
+	
+	If lRet .And. lCodSCP .And. aRespSped1[9] == 3  //valida se eh diferente somente se for digitada 
+		//Valida se codigo da SCP (CGC) eh  diferente da filial/matriz selecionada
+		If aRespSped1[1] == 2 // Com Centralização  	
+			For nX := 1 to Len(aEmp)
+				If aEmp[nX][1] .And. Alltrim(aEmp[nX][3]) == Alltrim(cMatriz)
+					cCGCSel := Alltrim(aEmp[nX][5])
+				EndIf
+			Next nX
+			 
+		ElseIf aRespSped1[1] == 1  //sem centralizacao
+		
+			For nX := 1 to Len(aEmp)
+				If aEmp[nX][1]
+					cCGCSel := Alltrim(aEmp[nX][5])
+				EndIf 
+			Next nX
+		
+		EndIf
+		
+		lRet := ( cCGCSel != Alltrim(aRespSped2[4]) )
+	
+		If !lRet
+			Alert( STR0178 ) //"CGC da filial/Matriz selecionada deve ser diferente do codigo da SCP"
+		EndIf
+		
+	EndIf
+	
+EndIf
+
+Return(lRet)
+
+//-------------------------------------------------------------------
+/*{Protheus.doc}CTBS010
+ECD Leiaute 3.0 - LIVRO S - SCP - UTILIZADO NO XML
+@author Paulo Carnelossi - Totvs
+@since  15/05/2014
+@version 11.8
+*/
+//-------------------------------------------------------------------
+
+Static Function SelSocio(cCodSocio) 
+
+Local lRet := .F.
+Local aParametro := {}
+Local aResposta := {Space(CtbTamFil("033",2))}
+
+aAdd(aParametro,{1,STR0182,aResposta[1],"","","SM0_01","",060,.T.})  //"Socio Ostensivo "  	
+
+If ParamBox( aParametro,STR0183, @aResposta)  //"SCP-SOCIO OSTENSIVO"
+	cCodSocio := aResposta[1]
+	lRet := .T.
+EndIf
+
+Return(lRet)	 
+
+//-------------------------------------------------------------------
+/*{Protheus.doc}CTBS010
+ECD Leiaute 3.0 - LIVRO S - SCP - RETORNA ARRAY COM SOCIO OSTENSIVO
+@author Paulo Carnelossi - Totvs
+@since  15/05/2014
+@version 11.8
+*/
+//-------------------------------------------------------------------
+
+Function ECDSocOst()
+//variavel static que tem os dados do socio ostensivo
+Return _aSocOsten
+
+//-------------------------------------------------------------------
+/*{Protheus.doc}CTBS010
+ECD Leiaute 3.0 - LIVRO S - SCP 
+@author Paulo Carnelossi - Totvs
+@since  15/05/2014
+@version 11.8
+*/
+//-------------------------------------------------------------------
+
+Function ECDlCodSCP(cModEsc)
+Local lRet := .F.
+
+Default cModEsc := "ECD"
+
+If (cModEsc == "ECD") .AND. (CS0->CS0_TIPLIV != 'Z') .AND. (CS0->CS0_LEIAUT >= "3.00")
+	If aRespSped1[9] == 3 .And. _aSocOsten[1] != NIL 
+		lRet := .T.
+	EndIf
+EndIf
+
+Return(lRet)
+
+//-------------------------------------------------------------------
+/*{Protheus.doc}CTBS010
+ECD Leiaute 3.0 - LIVRO S - SCP - validacao quando ecd da SCP
+@author Paulo Carnelossi - Totvs
+@since  15/05/2014
+@version 11.8
+*/
+//-------------------------------------------------------------------
+
+Function ECDPosSCP()
+Local cCodRev := CS0->CS0_CODREV //CSO ja esta posicionado
+Local cEmprCS2 := CS2->CS2_CODEMP  //CS2 ja esta posicionado
+Local cFilCS2 := CS2->CS2_CODFIL
+Local nCountCS2 := 0
+
+If CS0->CS0_TIPECD == '2'
+	//PRIMEIRO SALVA REGISTRO PARA POSICIONAR DEPOIS DE EXPORTADO REGISTRO 0000
+	If _nRecCS2 == NIL
+		_nRecCS2 := CS2->( Recno() )
+	EndIf
+	//JA ESTA POSICIONADO NO INDICE 1
+	CS2->( dbSeek(xFilial("CS2")+cCodRev) )
+	//PRIMEIRO VERIFICAR QUANTOS CS2 EXISTEM
+	While CS2->( !Eof() .And. CS2->CS2_FILIAL+CS2_CODREV == xFilial("CS2")+cCodRev )
+		nCountCS2++
+		CS2->( dbSkip() )
+	EndDo
+	
+	//se for 1 reposicion no registro salvo
+	If nCountCS2 == 1
+		ECDPosCS2()
+		
+	ElseIf nCountCS2 == 2
+		//se for 2 posiciona no registro do socio ostensivo (diferente do registro salvo)
+		//JA ESTA POSICIONADO NO INDICE 1
+		CS2->( dbSeek(xFilial("CS2")+cCodRev) )
+		
+		While CS2->( !Eof() .And. CS2->CS2_FILIAL+CS2_CODREV == xFilial("CS2")+cCodRev )
+			If CS2->( Recno() ) != _nRecCS2
+				Exit  //deixa posicionado no CS2 do socio ostensivo
+			EndIF
+			CS2->( dbSkip() )
+		EndDo
+	
+	Else
+		//se for maior que 2 posiciona no primeiro registro cujo cgc é diferente do codigo da  SCP
+		//JA ESTA POSICIONADO NO INDICE 1
+		CS2->( dbSeek(xFilial("CS2")+cCodRev) )
+		
+		While CS2->( !Eof() .And. CS2->CS2_FILIAL+CS2_CODREV == xFilial("CS2")+cCodRev )
+			If CS2->CS2_CNPJ != CS2->CS2_CODSCP  //primeiro que for diferente 
+				Exit  //deixa posicionado no CS2 do socio ostensivo
+			EndIF
+			CS2->( dbSkip() )
+		EndDo
+	
+	EndIf
+EndIf
+
+Return
+
+
+//-------------------------------------------------------------------
+/*{Protheus.doc}CTBS010
+ECD Leiaute 3.0 - LIVRO S - SCP - UTILIZADO NO XML
+@author Paulo Carnelossi - Totvs
+@since  15/05/2014
+@version 11.8
+*/
+//-------------------------------------------------------------------
+Function ECDPosCS2()
+
+If CS0->CS0_TIPECD == '2'
+	If _nRecCS2 != NIL .And. _nRecCS2 > 0	
+		//POSICIONAR DEPOIS DE EXPORTADO REGISTRO 0000/I030
+		CS2->( dbGoto(_nRecCS2) )
+	EndIf
+	_nRecCS2 := Nil
+EndIf
+	
+Return
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} CtbEcdMFTaxas
+Tela para digitacao da moeda nacional, leiaute e taxas de jan a dez 
+
+@author Paulo Carnelossi
+   
+@version P12
+@since   25/02/2015
+@return  Nil	 
+/*/
+//-------------------------------------------------------------------
+Function CtbEcdMFTaxas( cAnoCal,;
+							cMoedFun,;
+							cCodLay,;
+							cMoedNac,;
+							nTaxJan,;
+							nTaxFev,;
+							nTaxMar,;
+							nTaxAbr,;
+							nTaxMai,;
+							nTaxJun,;
+							nTaxJul,;
+							nTaxAgo,;
+							nTaxSet,;
+							nTaxOut,;
+							nTaxNov,;
+							nTaxDez,;
+							nTaxFch,;
+							nTaxMed	)
+
+Local oDlg
+
+Local  cLbMoedFun := /*/STR0189/*/"Moeda Funcional"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+Local  cLbCodLay  := /*/STR0190/*/"Codigo Leiaute"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+Local  cLbMoedNac := /*/STR0191/*/"Moeda Nacional"
+Local  cLbTaxJan := /*/STR0192/*/"Taxa Janeiro"
+Local  cLbTaxFev := /*/STR0193/*/"Taxa Fevereiro"
+Local  cLbTaxMar := /*/STR0194/*/"Taxa Marco"
+Local  cLbTaxAbr := /*/STR0195/*/"Taxa Abril"
+Local  cLbTaxMai := /*/str0196/*/"Taxa Maio"
+Local  cLbTaxJun := /*/str0197/*/"Taxa Junho"
+Local  cLbTaxJul := /*/str0198/*/"Taxa Julho"
+Local  cLbTaxAgo := /*/str0199/*/"Taxa Agosto"
+Local  cLbTaxSet := /*/str0200/*/"Taxa Setembro"
+Local  cLbTaxOut := /*/str0201/*/"Taxa Outrubro"
+Local  cLbTaxNov := /*/str0202/*/"Taxa Novembro"
+Local  cLbTaxDez := /*/str0203/*/"Taxa Dezembro"
+Local  cLbTaxFch := /*/str0204/*/"Taxa Fechamento"
+Local  cLbTaxMed := /*/str0205/*/"Taxa Media"
+
+Local nLinha 		:= 045
+Local nIncrLin 		:= 000
+Local nEntreLinhas 	:= 15
+Local nColunm1 		:= 010
+Local nColunm2 		:= 180
+Local nSizeSay  	:= 080
+Local nSizeGet 		:= 045
+Local aButtons
+Local aFuncional  	:= {}
+Local nOpcA         := 0
+Local bCambio
+Local bMediaFec
+Local bValid 
+
+DEFAULT cAnoCal := "2015"
+DEFAULT cMoedFun := "01"
+DEFAULT cCodLay  := "   "
+DEFAULT cMoedNac := "02"
+DEFAULT nTaxJan := 0.0000
+DEFAULT nTaxFev := 0.0000
+DEFAULT nTaxMar := 0.0000
+DEFAULT nTaxAbr := 0.0000
+DEFAULT nTaxMai := 0.0000
+DEFAULT nTaxJun := 0.0000
+DEFAULT nTaxJul := 0.0000
+DEFAULT nTaxAgo := 0.0000
+DEFAULT nTaxSet := 0.0000
+DEFAULT nTaxOut := 0.0000
+DEFAULT nTaxNov := 0.0000
+DEFAULT nTaxDez := 0.0000
+DEFAULT nTaxFch := 0.0000
+DEFAULT nTaxMed := 0.0000	
+
+Private aSize		:= MsAdvSize(.T./*lEnchBar*/,.T./*lPadrao*/, 360/*nMinY*/)
+Private aInfo	  	:= {aSize[1],aSize[2],aSize[3],aSize[4],3,3} // Coluna Inicial, Linha Inicial
+Private aObjects   	:= {}
+Private aPosObj	   	:= {}
+Private cCadastro 	:= /*/STR0206/*/"Moeda Funcional - Digitação de Taxas e informações como moeda Nacional/leiaute"
+
+aAdd(aObjects,{80,80,.T.,.F.})// Definicoes para a Enchoice
+
+aPosObj := MsObjSize(aInfo,aObjects) // Mantem proporcao - Calcula Horizontal
+
+aButtons	:= { 	{"UPDWARNING",{|| Eval(bCambio),Eval(bMediaFec) },/*/STR0207/*/"Recuperar Taxa de Cambio" ,/*/STR0208/*/"Resgatar Cambio"} }
+
+bCambio := { || ResgCambio(	@cAnoCal,;
+							@cMoedNac,;
+							@nTaxJan,;
+							@nTaxFev,;
+							@nTaxMar,;
+							@nTaxAbr,;
+							@nTaxMai,;
+							@nTaxJun,;
+							@nTaxJul,;
+							@nTaxAgo,;
+							@nTaxSet,;
+							@nTaxOut,;
+							@nTaxNov,;
+							@nTaxDez,;
+							@nTaxFch,;
+							@nTaxMed) }
+
+bMediaFec := { || MediaFec(	nTaxJan,;
+							nTaxFev,;
+							nTaxMar,;
+							nTaxAbr,;
+							nTaxMai,;
+							nTaxJun,;
+							nTaxJul,;
+							nTaxAgo,;
+							nTaxSet,;
+							nTaxOut,;
+							nTaxNov,;
+							nTaxDez,;
+							@nTaxFch,;
+							@nTaxMed) }
+
+							
+							
+bValid := {||Eval(bMediaFec)}		
+
+					
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Definiçãod dos Objetos³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+oDlg := MSDIALOG():New(aSize[7],aSize[2],aSize[6]+50,aSize[5]+100,cCadastro,,,,,,,,,.T.)
+
+@ nLinha+nIncrLin,nColunm1 			SAY cLbMoedFun SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET cMoedFun Picture "@!" Valid Eval(bValid) WHEN (.F.)  SIZE nSizeGet, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbMoedNac SIZE nSizeSay, 10 OF oDlg PIXEL  //F3 "CTO"
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET cMoedNac Picture "@!" F3 "CTO" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10  //OF oDlg PIXEL 
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbCodLay SIZE nSizeSay, 10 OF oDlg PIXEL  //F3 "CSV" 
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET cCodLay  Picture "@!" F3 "CSV" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 //OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbTaxJan SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET nTaxJan Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbTaxFev SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET nTaxFev Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbTaxMar SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET nTaxMar Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbTaxAbr SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET nTaxAbr Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbTaxMai SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET nTaxMai Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbTaxJun SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET nTaxJun Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbTaxJul SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET nTaxJul Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbTaxAgo SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET nTaxAgo Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbTaxSet SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET nTaxSet Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbTaxOut SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET nTaxOut Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbTaxNov SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET nTaxNov Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbTaxDez SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET nTaxDez Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.T.) SIZE nSizeGet, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2 			SAY cLbTaxFch SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm2+nSizeSay GET nTaxFch Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.F.) SIZE nSizeGet, 10 OF oDlg PIXEL
+nIncrLin += nEntreLinhas
+@ nLinha+nIncrLin,nColunm1 			SAY cLbTaxMed SIZE nSizeSay, 10 OF oDlg PIXEL
+@ nLinha+nIncrLin,nColunm1+nSizeSay GET nTaxMed Picture "@E 99,999.9999" Valid Eval(bValid) WHEN (.F.) SIZE nSizeGet, 10 OF oDlg PIXEL 
+
+oDlg:bInit 		:= EnchoiceBar(oDlg,{||if(!VldCsvMoe(cCodLay,cMoedNac),nOpcA :=0,(nOpcA :=1,oDlg:End()))},{|| oDlg:End()},,aButtons)
+oDlg:lCentered	:= .T.
+oDlg:Activate()
+ 
+
+If nOpca == 1
+	aFuncional := {}
+	aAdd(aFuncional,cMoedNac)
+	aAdd(aFuncional,cMoedFun)
+	aAdd(aFuncional,cCodLay)
+	aAdd(aFuncional,cAnoCal)
+	aAdd(aFuncional,cValToChar(nTaxJan))
+	aAdd(aFuncional,cValToChar(nTaxFev))
+	aAdd(aFuncional,cValToChar(nTaxMar))
+	aAdd(aFuncional,cValToChar(nTaxAbr))
+	aAdd(aFuncional,cValToChar(nTaxMai))
+	aAdd(aFuncional,cValToChar(nTaxJun))
+	aAdd(aFuncional,cValToChar(nTaxJul))
+	aAdd(aFuncional,cValToChar(nTaxAgo))
+	aAdd(aFuncional,cValToChar(nTaxSet))
+	aAdd(aFuncional,cValToChar(nTaxOut))
+	aAdd(aFuncional,cValToChar(nTaxNov))
+	aAdd(aFuncional,cValToChar(nTaxDez))
+	aAdd(aFuncional,cValToChar(nTaxFch))
+	aAdd(aFuncional,cValToChar(nTaxMed))
+Else
+	MsgAlert( "Parametros não preenchidos o processo sera feito sem o tratamento para moeda funcional!")
+	lMoedfun:=.f.	
+EndIf
+
+Return(aFuncional)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ResgCambio
+Le a tabela CTP-Cambio e atribui as variaveis de taxa jan-dez 
+
+@author Paulo Carnelossi
+   
+@version P12
+@since   25/02/2015
+@return  Nil	 
+/*/
+//-------------------------------------------------------------------
+Static Function ResgCambio(	cAnoCal,;
+							cMoedNac,;
+							nTaxJan,;
+							nTaxFev,;
+							nTaxMar,;
+							nTaxAbr,;
+							nTaxMai,;
+							nTaxJun,;
+							nTaxJul,;
+							nTaxAgo,;
+							nTaxSet,;
+							nTaxOut,;
+							nTaxNov,;
+							nTaxDez,;
+							nTaxFch,;
+							nTaxMed) 
+
+Local cQuery := ""
+
+cQuery := " SELECT CTP_DATA, 1/CTP_TAXA TAXA "
+cQuery += " FROM "+RetSqlName("CTP") + " CTP "
+cQuery += " WHERE "
+cQuery += "     CTP.CTP_FILIAL = '"+xFilial("CTP")+"' "
+cQuery += " AND CTP.CTP_MOEDA = '"+cMoedNac+"' "
+cQuery += " AND SUBSTRING(CTP.CTP_DATA,1,4)='"+cAnoCal+"' "
+cQuery += " AND CTP.D_E_L_E_T_ = ' ' "	
+cQuery += " AND CTP.CTP_DATA IN (   SELECT MAX(CTP_DATA) "
+cQuery += "                             FROM "+RetSqlName("CTP") + " CTP1 "
+cQuery += "                             WHERE "
+cQuery += "                                  CTP1.CTP_FILIAL = '"+xFilial("CTP")+"' " 
+cQuery += "                              AND CTP1.CTP_MOEDA = '"+cMoedNac+"' "
+cQuery += "                              AND SUBSTRING(CTP1.CTP_DATA,1,4)='"+cAnoCal+"' "
+cQuery += "                              AND CTP1.D_E_L_E_T_ = ' ' "
+cQuery += "                              GROUP BY SUBSTRING(CTP1.CTP_DATA,1,6)  ) "
+cQuery += " ORDER BY CTP_DATA"
+
+cQuery:= ChangeQuery(cQuery)							
+
+dbUseArea(.T., "TOPCONN", TCGenQry(,,cQuery), 'AUXCTP', .F., .T.)
+TCSetField('AUXCTP', "CTP_DATA", "D", 8, 0)
+TCSetField('AUXCTP', "TAXA", "N", 10, 4)
+
+AUXCTP->( dbGoTop() )
+While AUXCTP->( !Eof() )
+
+	If Month(AUXCTP->CTP_DATA) == 1 //Janeiro
+		nTaxJan := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 2 //Fevereiro
+		nTaxFev := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 3 //Marco
+		nTaxMar := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 4 //Abril
+		nTaxAbr := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 5 //Maio
+		nTaxMai := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 6 //Junho
+		nTaxJun := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 7 //Julho
+		nTaxJul := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 8 //Agosto
+		nTaxAgo := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 9 //Setembro
+		nTaxSet := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 10 //Outubro
+		nTaxOut := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 11 //Novembro
+		nTaxNov := AUXCTP->TAXA
+	ElseIf Month(AUXCTP->CTP_DATA) == 12 //Dezembro
+		nTaxDez := AUXCTP->TAXA
+	EndIf 	 							
+
+	AUXCTP->( dbSkip() )
+	
+EndDo
+
+AUXCTP->( dbCloseArea() )
+
+Return
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} MediaFec
+Calcula taxa media e de fechamento a partir das taxas digitadas 
+
+@author Paulo Carnelossi
+   
+@version P12
+@since   25/02/2015
+@return  Nil	 
+/*/
+//-------------------------------------------------------------------
+
+Static Function VldCsvMoe(cCodLay,cMoedNac) 
+Local lReturn :=.T.
+If EMPTY(cCodLay)
+	MsgAlert( "Favor preencher o codigo do laeiaute")
+	lReturn :=.F.
+Endif
+IF lReturn .and. EMPTY(cMoedNac)
+	MsgAlert( "Favor preencher o codigo da Moeda ")
+	lReturn :=.F.
+Endif
+DbSelectArea( "CSV" )
+DbSetOrder(1)
+
+IF lReturn .and. !MsSeek( xFilial("CSV") + cCodLay )
+	MsgAlert( "Codigo do Leiaute nao encontrado")
+	lReturn :=.F.
+Endif 
+DbSelectArea( "CTO" )
+DbSetOrder(1)
+		
+IF lReturn .and. !MsSeek( xFilial("CTO") + cMoedNac )
+	MsgAlert( "Codigo da moeda nao encontrado")
+	lReturn :=.F.
+Endif 
+
+Return(lReturn)
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} MediaFec
+Calcula taxa media e de fechamento a partir das taxas digitadas 
+
+@author Paulo Carnelossi
+   
+@version P12
+@since   25/02/2015
+@return  Nil	 
+/*/
+//-------------------------------------------------------------------
+
+Static Function MediaFec(	nTaxJan,;
+							nTaxFev,;
+							nTaxMar,;
+							nTaxAbr,;
+							nTaxMai,;
+							nTaxJun,;
+							nTaxJul,;
+							nTaxAgo,;
+							nTaxSet,;
+							nTaxOut,;
+							nTaxNov,;
+							nTaxDez,;
+							nTaxFch,;
+							nTaxMed)
+
+Local nValorTx := 0
+Local nCount := 0
+
+If nTaxJan <> 0
+	nValorTx += nTaxJan
+	nTaxFch := nTaxJan  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+ 
+If nTaxFev <> 0
+	nValorTx += nTaxFev
+	nTaxFch := nTaxFev //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxMar <> 0
+	nValorTx += nTaxMar
+	nTaxFch := nTaxMar //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxAbr <> 0
+	nValorTx += nTaxAbr
+	nTaxFch := nTaxAbr  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxMai <> 0
+	nValorTx += nTaxMai
+	nTaxFch := nTaxMai //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxJun <> 0
+	nValorTx += nTaxJun
+	nTaxFch := nTaxJun  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxJul <> 0
+	nValorTx += nTaxJul
+	nTaxFch := nTaxJul //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxJul <> 0
+	nValorTx += nTaxAgo
+	nTaxFch := nTaxAgo  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxSet <> 0
+	nValorTx += nTaxSet
+	nTaxFch := nTaxSet  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxOut <> 0
+	nValorTx += nTaxOut
+	nTaxFch := nTaxOut  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxNov <> 0
+	nValorTx += nTaxNov
+	nTaxFch := nTaxNov  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+
+If nTaxDez <> 0
+	nValorTx += nTaxDez
+	nTaxFch := nTaxDez  //ultimo vai conter a taxa de fechamento
+	nCount++
+EndIf
+	
+//taxa Media
+nTaxMed := nValorTx / nCount
+
+Return(.T.)
+							
+//-------------------------------------------------------------------
+/*{Protheus.doc}CTBS010
+ECD Leiaute 3.0 - LIVRO S - SCP - UTILIZADO NO XML
+@author Eduardo Lima - Totvs
+@since  02/02/2016
+@version 11.8
+*/
+//-------------------------------------------------------------------
+Static Function ECDVldSCP(cSCP)
+Local lReturn:=.T.
+Local nX:=0
+If Len(cSCP) !=14  
+	lReturn:=.F.
+Else
+	For nX := 1 TO Len(cSCP)
+		IF !IsDigit( SubStr(cSCP,nX,1))
+			lReturn:=.F.
+			Exit
+		Endif
+	Next       
+Endif 
+	
+Return lReturn
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} BloqField
+Bloqueia campos inutilizáveis no layout 5
+
+@author André Brito	
+   
+@version P11
+@since   07/03/2017
+@return  lBloq - Lógico 
+/*/
+//-------------------------------------------------------------------
+
+Function BloqField()
+
+Local lBloq := .T.
+
+If lLeiaute5
+	lBloq := .F.
+EndIf
+
+Return lBloq

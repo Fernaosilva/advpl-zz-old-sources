@@ -1,0 +1,33 @@
+#include "protheus.ch"  
+#include "quicksearch.ch"
+#include "wmsq331.ch"
+
+QSSTRUCT WMSQ332 DESCRIPTION STR0001 MODULE 42 //"Situação das Atividades"
+
+QSMETHOD INIT QSSTRUCT WMSQ332
+
+	QSTABLE "D12"
+
+	//-- Campos do SX3 e indices do SIX
+	QSPARENTFIELD 'D12_DOC'		INDEX ORDER 6
+	QSPARENTFIELD 'D12_PRODUT'	INDEX ORDER 1
+	QSPARENTFIELD 'D12_SERVIC'	INDEX ORDER 3
+
+	//-- campos do SX3
+	QSFIELD "D12_STATUS"	LABEL STR0002 //"Status"
+	QSFIELD "D12_DOC"
+	QSFIELD "D12_PRODUT"
+	QSFIELD "D12_SERVIC"	LABEL STR0003 //"Serviço"
+	QSFIELD "D12_TAREFA"	LABEL STR0009 //"Tarefa"
+	QSFIELD "D12_ATIVID"	LABEL STR0010 //"Atividade"
+
+	//-- Acoes do menudef, MVC ou qualquer rotina
+	QSACTION MENUDEF "WMSA332" OPERATION 1 LABEL STR0004 //"Visualizar"
+
+	//-- Filtro
+	QSFILTER STR0005 WHERE "D12_STATUS = '3'" //"Em Andamento"
+	QSFILTER STR0006 WHERE "D12_STATUS = '2'" //"Com Problemas"
+	QSFILTER STR0007 WHERE "D12_STATUS = '4'" //"A Executar"
+	QSFILTER STR0008 WHERE "D12_STATUS <> '1'" //"Todos"
+
+Return

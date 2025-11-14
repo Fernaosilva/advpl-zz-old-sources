@@ -1,0 +1,144 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "FWMVCDEF.CH"
+#INCLUDE "TAFA218.CH"
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TAFA218
+
+Cadastro MVC dos Tipos de Dependentes do eSocial
+
+@author Felipe C. Seolin
+@since 09/09/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function TAFA218()
+
+Local oBrw := FwMBrowse():New()
+
+oBrw:SetDescription(STR0001) //"Cadastro dos Tipos de Dependentes"
+oBrw:SetAlias("CMI")
+oBrw:SetMenuDef("TAFA218")
+oBrw:Activate()
+
+Return()
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} MenuDef
+
+Funcao generica MVC com as opcoes de menu
+
+@author Felipe C. Seolin
+@since 09/09/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function MenuDef()
+Return(xFunMnuTAF("TAFA218"))
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ModelDef
+
+Funcao generica MVC do model
+
+@return oModel - Objeto do Modelo MVC
+
+@author Felipe C. Seolin
+@since 09/09/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ModelDef()
+
+Local oStruCMI := FwFormStruct(1,"CMI")
+Local oModel   := MpFormModel():New("TAFA218")
+
+oModel:AddFields("MODEL_CMI",/*cOwner*/,oStruCMI)
+oModel:GetModel("MODEL_CMI"):SetPrimaryKey({"CMI_FILIAL","CMI_ID"})
+
+Return(oModel)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ViewDef
+
+Funcao generica MVC do View
+
+@return oView - Objeto da View MVC
+
+@author Felipe C. Seolin
+@since 09/09/2013
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ViewDef()
+
+Local oModel   := FwLoadModel("TAFA218")
+Local oStruCMI := FwFormStruct(2,"CMI")
+Local oView    := FwFormView():New()
+
+oView:SetModel(oModel)
+oView:AddField("VIEW_CMI",oStruCMI,"MODEL_CMI")
+
+oView:EnableTitleView("VIEW_CMI",STR0001) //"Cadastro dos Tipos de Dependentes"
+oView:CreateHorizontalBox("FIELDSCMI",100)
+oView:SetOwnerView("VIEW_CMI","FIELDSCMI")
+
+Return(oView)
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} FAtuCont
+
+Rotina para carga e atualização da tabela autocontida.
+
+@Param		nVerEmp	-	Versão corrente na empresa
+			nVerAtu	-	Versão atual ( passado como referência )
+
+@Return	aRet		-	Array com estrutura de campos e conteúdo da tabela
+
+@Author	Felipe de Carvalho Seolin
+@Since		24/11/2015
+@Version	1.0
+/*/
+//-------------------------------------------------------------------
+Static Function FAtuCont( nVerEmp, nVerAtu )
+
+Local aHeader	:=	{}
+Local aBody	:=	{}
+Local aRet		:=	{}
+
+nVerAtu := 1005
+
+If nVerEmp < nVerAtu
+	aAdd( aHeader, "CMI_FILIAL" )
+	aAdd( aHeader, "CMI_ID" )
+	aAdd( aHeader, "CMI_CODIGO" )
+	aAdd( aHeader, "CMI_DESCRI" )
+	aAdd( aHeader, "CMI_VALIDA" )
+
+	aAdd( aBody, { "", "000001", "01", "CONJUGE OU COMPANHEIRO(A) COM O(A) QUAL TENHA FILHO OU VIVA HA MAIS DE 5 (CINCO) ANOS.", "20150628" } )
+	aAdd( aBody, { "", "000002", "02", "FILHO(A) OU ENTEADO(A) ATE 21 (VINTE E UM) ANOS.", "20150628" } )
+	aAdd( aBody, { "", "000003", "03", "FILHO(A) OU ENTEADO(A) UNIVERSITARIO(A) OU CURSANDO ESCOLA TECNICA DE 2º GRAU, ATE 24 (VINTE E QUATRO) ANOS.", "20150628" } )
+	aAdd( aBody, { "", "000004", "04", "FILHO(A) OU ENTEADO(A) EM QUALQUER IDADE, QUANDO INCAPACITADO FISICA E/OU MENTALMENTE PARA O TRABALHO.", "20150628" } )
+	aAdd( aBody, { "", "000005", "05", "IRMAO(A), NETO(A) OU BISNETO(A) SEM ARRIMO DOS PAIS, DO(A) QUAL DETENHA A GUARDA JUDICIAL, ATE 21 (VINTE E UM) ANOS.", "20150628" } )
+	aAdd( aBody, { "", "000006", "06", "IRMAO(A), NETO(A) OU BISNETO(A) SEM ARRIMO DOS PAIS, COM IDADE ATE 24 ANOS, SE AINDA ESTIVER CURSANDO ESTABELEC. DE NIVEL SUPERIOR OU ESCOLA TECNICA DE 2º GRAU, DESDE QUE TENHA DETIDO SUA GUARDA JUDICIAL ATE OS 21 ANOS", "20150628" } )
+	aAdd( aBody, { "", "000007", "07", "IRMAO(A), NETO(A) OU BISNETO(A) SEM ARRIMO DOS PAIS, DO(A) QUAL DETENHA A GUARDA JUDICIAL, EM QUALQUER IDADE, QUANDO INCAPACITADO FISICA E/OU MENTALMENTE PARA O TRABALHO.", "20150628" } )
+	aAdd( aBody, { "", "000008", "08", "PAIS, AVOS E BISAVOS.", "20150628" } )
+	aAdd( aBody, { "", "000009", "09", "MENOR POBRE, ATE 21 (VINTE E UM) ANOS, QUE CRIE E EDUQUE E DO QUAL DETENHA A GUARDA JUDICIAL.", "20150628" } )
+	aAdd( aBody, { "", "000010", "10", "A PESSOA ABSOLUTAMENTE INCAPAZ, DA QUAL SEJA TUTOR OU CURADOR.", "20150628" } )
+	aAdd( aBody, { "", "000011", "01", "CONJUGE", "" } )
+	aAdd( aBody, { "", "000012", "02", "COMPANHEIRO(A) COM O(A) QUAL TENHA FILHO OU VIVA HA MAIS DE 5 (CINCO) ANOS", "" } )
+	aAdd( aBody, { "", "000013", "03", "FILHO(A) OU ENTEADO(A) ATE 21 (VINTE E UM) ANOS", "" } )
+	aAdd( aBody, { "", "000014", "04", "FILHO(A) OU ENTEADO(A) UNIVERSITARIO(A) OU CURSANDO ESCOLA TECNICA DE 2º GRAU, ATE 24 (VINTE E QUATRO) ANOS", "" } )
+	aAdd( aBody, { "", "000015", "05", "FILHO(A) OU ENTEADO(A) EM QUALQUER IDADE, QUANDO INCAPACITADO FISICA E/OU MENTALMENTE PARA O TRABALHO", "" } )
+	aAdd( aBody, { "", "000016", "06", "IRMAO(A), NETO(A) OU BISNETO(A) SEM ARRIMO DOS PAIS, DO(A) QUAL DETENHA A GUARDA JUDICIAL, ATE 21 (VINTE E UM) ANOS", "" } )
+	aAdd( aBody, { "", "000017", "07", "IRMAO(A), NETO(A) OU BISNETO(A) SEM ARRIMO DOS PAIS, COM IDADE ATE 24 ANOS, SE AINDA ESTIVER CURSANDO ESTABELECIMENTO DE NIVEL SUPERIOR OU ESCOLA TECNICA DE 2º GRAU, DESDE QUE TENHA DETIDO SUA GUARDA JUDICIAL ATE OS 21 A", "" } )
+	aAdd( aBody, { "", "000018", "08", "IRMAO(A), NETO(A) OU BISNETO(A) SEM ARRIMO DOS PAIS, DO(A) QUAL DETENHA A GUARDA JUDICIAL, EM QUALQUER IDADE, QUANDO INCAPACITADO FISICA E/OU MENTALMENTE PARA O TRABALHO", "" } )
+	aAdd( aBody, { "", "000020", "09", "PAIS, AVOS E BISAVOS", "" } )
+	aAdd( aBody, { "", "000021", "10", "MENOR POBRE, ATE 21 (VINTE E UM) ANOS, QUE CRIE E EDUQUE E DO QUAL DETENHA A GUARDA JUDICIAL", "" } )
+	aAdd( aBody, { "", "000022", "11", "A PESSOA ABSOLUTAMENTE INCAPAZ, DA QUAL SEJA TUTOR OU CURADOR", "" } )
+	aAdd( aBody, { "", "000023", "12", "EX-CONJUGE QUE RECEBA PENSAO DE ALIMENTOS. VALIDACAO: NAO PODE HAVER MAIS DE UM DEPENDENTE COM O MESMO CONJUNTO {TPDEP}, {NMDEP} E {DTNASCTO} PARA O MESMO TRABALHADOR", "" } )
+
+	aAdd( aRet, { aHeader, aBody } )
+EndIf
+
+Return( aRet )

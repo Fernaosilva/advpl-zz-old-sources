@@ -1,0 +1,1456 @@
+#INCLUDE 'Protheus.ch'
+#INCLUDE 'FWMVCDEF.ch'
+#INCLUDE 'TMSA200A.ch'
+#INCLUDE 'TOPConn.ch' 
+
+
+#DEFINE LTMARCA  01 
+#DEFINE LTCORBRW 02
+#DEFINE LTFILORI 03
+#DEFINE LTLOTNFC 04
+#DEFINE LTDATLOT 05
+#DEFINE LTHORLOT 06
+#DEFINE LTQTDLOT 07
+#DEFINE LTTIPLOT 08
+#DEFINE LTSTALOT 09
+#DEFINE LTRATEIO 10
+#DEFINE LTBACRAT 11
+#DEFINE LTCRIRAT 12
+#DEFINE LTPRORAT 13
+#DEFINE LTORIRAT 14
+#DEFINE LTCALRAT 15
+#DEFINE LTTABRAT 16
+#DEFINE LTTIPRAT 17
+#DEFINE LTTPLOTE 18 
+#DEFINE LTNUMNFC 19
+#DEFINE LTSERNFC 20
+#DEFINE LTCLIREM 21
+#DEFINE LTLOJREM 22
+
+#DEFINE NROCPOS  22 //-- Numero de campos da seleção de lotes (padrao)
+
+//-----------------------------------------------------
+/*	Calculo de Frete para Varios Lotes
+{Protheus.doc} TMSAE85
+@author  	Leandro Paulino
+@version 	P11 R1.7
+@build		7.00.111010P
+@since 		15/06/2012
+@return 	Nil	  												  */
+//------------------------------------------------------
+
+Function TMSA200A()
+Local   lPergunte := .F.
+Local   aPerg 	 := {}                                             
+Local   aListBox	 := {}
+Local   lRateio   := Iif ( DTP->(FieldPos("DTP_RATEIO")) > 0, .T., .F. )
+
+Private aLotMark  := {}	//-- Lotes Marcados
+Private oDlg200a	:= Nil
+Private oLB200A	:= Nil
+Private oQtdLot	:= Nil
+Private oQtdMrk	:= Nil
+Private nQtdMrk	:= 0
+Private nQtdLot	:= 0
+
+// Estrutura do vetor aGrpRat //
+// [01] - Qtd. Selecionados   //
+// [02] - DTP_BACRAT          //
+// [03] - DTP_CRIRAT          //
+// [04] - DTP_PRORAT          //
+// [05] - DTP_ORIRAT          //
+// [06] - DTP_CALRAT          //
+// [07] - DTP_TABRAT          //
+// [08] - DTP_TIPRAT          //
+Private aGrpRat := { 0, "", "", "", "", "", "", }
+
+AjustaSx1()
+
+lPergunte := Pergunte("TMA200A",.T.)
+If lPergunte
+	//-- Array com informacoes passadas pelo pergunte do TMA200A(Tipo Lote, Lote De, Lote Ate, Data de, Data Ate, Status do Lote)
+	Aadd(aPerg,{Mv_Par01, Mv_Par02, Mv_Par03, Dtos(Mv_Par04), Dtos(Mv_Par05), Mv_Par06, Iif(lRateio, AllTrim(Str(Mv_Par07)), "") })
+EndIf	
+
+If !Empty(aPerg)
+	CursorWait()
+	T200ALIST(@aListBox, aPerg)
+	T200ALot(aListBox)
+	CursorArrow()
+Else
+	Return Nil	
+EndIf
+
+Return Nil	
+
+
+//-----------------------------------------------------
+/*	Rotina de exibição dos Lotes a serem processados
+{Protheus.doc} T200ALot
+@author  	Leandro Paulino
+@version 	P11 R1.7
+@build		7.00.111010P
+@since 		04/09/2013
+@return 	Nil	  												  */
+//------------------------------------------------------
+//-- Tela Principal
+Static Function T200ALot(aListBox)
+Local lNewDlg 	 := .F.
+Local aSize     := {}
+Local aObjects  := {}
+Local aInfo     := {}
+Local aPosObj   := {}  
+
+Local oBtn01
+Local oBtn02
+Local oBtn03
+Local oBtn04
+Local oBtn05
+Local oBtn06
+Local bLineBkp        
+Local lRateio	:= Iif ( DTP->(FieldPos("DTP_RATEIO")) > 0, .T., .F. )
+Local lBACRAT	:= Iif ( DTP->(FieldPos("DTP_BACRAT")) > 0, .T., .F. )
+Local lCRIRAT	:= Iif ( DTP->(FieldPos("DTP_CRIRAT")) > 0, .T., .F. )
+Local lPRORAT	:= Iif ( DTP->(FieldPos("DTP_PRORAT")) > 0, .T., .F. )
+Local lORIRAT	:= Iif ( DTP->(FieldPos("DTP_ORIRAT")) > 0, .T., .F. )
+Local lCALRAT	:= Iif ( DTP->(FieldPos("DTP_CALRAT")) > 0, .T., .F. )
+Local lTABRAT	:= Iif ( DTP->(FieldPos("DTP_TABRAT")) > 0, .T., .F. )
+Local lTIPRAT	:= Iif ( DTP->(FieldPos("DTP_TIPRAT")) > 0, .T., .F. )
+
+Private cCadastro	:= STR0001//'Selecionar Lotes'
+Private lAllMark 	:= .F.   // Usado para o controle da marca de todos os documentos
+Private aPedBlq  	:= {}
+
+Default aListBox := {}
+
+TmsCxTabFer() // Cria arquivo temporario no banco para armazenar Feriados Municip. e Regionais
+TmsCriaProc() // Cria Procedures dinâmicas
+If Type("oDlg200a") != "O"
+
+	CursorArrow()
+	aSize    := MsAdvSize(.F. )
+	aObjects := {}
+		
+	AAdd( aObjects, { 100, 020, .T., .F., .T.  } )
+	AAdd( aObjects, { 100, 100, .T., .T. } )
+	AAdd( aObjects, { 100, 020, .F., .F. } )
+	
+	aInfo   := { aSize[ 1 ], aSize[ 2 ], aSize[ 3 ], aSize[ 4 ], 3, 3, .T.  }
+	aPosObj := MsObjSize( aInfo, aObjects, .T. )
+		
+	DEFINE MSDIALOG oDlg200a TITLE cCadastro From aSize[7],0 to aSize[6],aSize[5] OF oMainWnd PIXEL
+		
+		lNewDlg := .T.
+		
+		oPanel := TPanel():New(aPosObj[1,1],aPosObj[1,2],"",oDlg200a,,,,,CLR_WHITE,(aPosObj[1,3]), (aPosObj[1,4]), .T.,.T.)
+
+		//CABEÇALHO DA TELA DE SELEÇÃO DE LOTES		
+
+		@ 005,005 CHECKBOX oAllMark VAR lAllMark PROMPT STR0002 SIZE 168, 08; //-- Marca/Desmarca Todos
+		ON CLICK(T200AMkAll(aListBox)) OF oPanel PIXEL              
+		@ 007,090 SAY STR0003 OF oPanel PIXEL //--"Qtde. Total de Lotes: "
+		If !Empty(aListBox[1,LTLOTNFC])
+			nQtdLot := Len(aListBox)
+		EndIf
+		
+		@ 005,157 MSGET oQtdLot VAR nQtdLot OF oPanel PIXEL PICTURE '@E 999,999,999'
+		@ 007,230 SAY STR0004  OF oPanel PIXEL //--"Qtde. de Lotes Marcados: "
+		@ 005,311 MSGET oQtdMrk VAR nQtdMrk OF oPanel PIXEL PICTURE '@E 999,999,999'		
+		
+		//-- Cabecalho dos campos do Monitor.                                                        
+		If lRateio
+			@ aPosObj[2,1],aPosObj[2,2]	LISTBOX	oLB200A;
+										Fields	HEADER	"",;		
+														"",;
+														AllTrim(STR0005),;	//--"Filial Origem"
+														AllTrim(STR0006),;	//--"No.Lote"
+														AllTrim(STR0007),;	//--"Data Lote"
+														AllTrim(STR0008),;	//--"Hora Lote"
+														AllTrim(STR0009),;	//--"Qtd.Docs."
+														AllTrim(STR0010),;	//--"Tipo Lote"
+														"Status",;
+														Iif ( lRateio, AllTrim( Posicione( 'SX3', 2, 'DTP_RATEIO', 'X3_TITULO')), "" ),;
+														Iif ( lBACRAT, AllTrim( Posicione( 'SX3', 2, 'DTP_BACRAT', 'X3_TITULO')), "" ),;
+														Iif ( lCRIRAT, AllTrim( Posicione( 'SX3', 2, 'DTP_CRIRAT', 'X3_TITULO')), "" ),;
+														Iif ( lPRORAT, AllTrim( Posicione( 'SX3', 2, 'DTP_PRORAT', 'X3_TITULO')), "" ),;
+														Iif ( lORIRAT, AllTrim( Posicione( 'SX3', 2, 'DTP_ORIRAT', 'X3_TITULO')), "" ),;
+														Iif ( lCALRAT, AllTrim( Posicione( 'SX3', 2, 'DTP_CALRAT', 'X3_TITULO')), "" ),;
+														Iif ( lTABRAT, AllTrim( Posicione( 'SX3', 2, 'DTP_TABRAT', 'X3_TITULO')), "" ),;
+														Iif ( lTIPRAT, AllTrim( Posicione( 'SX3', 2, 'DTP_TIPRAT', 'X3_TITULO')), "" );
+										SIZE aPosObj[2,4]-aPosObj[2,2],aPosObj[2,3]-aPosObj[2,1] PIXEL 
+        Else
+			@ aPosObj[2,1],aPosObj[2,2]	LISTBOX	oLB200A;
+										Fields	HEADER	"",;		
+														"",;
+														AllTrim(STR0005),;	//--"Filial Origem"
+														AllTrim(STR0006),;	//--"No.Lote"
+														AllTrim(STR0007),;	//--"Data Lote"
+														AllTrim(STR0008),;	//--"Hora Lote"
+														AllTrim(STR0009),;	//--"Qtd.Docs."
+														AllTrim(STR0010);
+										SIZE aPosObj[2,4]-aPosObj[2,2],aPosObj[2,3]-aPosObj[2,1] PIXEL
+        EndIf
+        
+		oLB200A:SetArray( aListBox )
+		oLB200A:bLDblClick := { || T200AMark(aListBox) }                              
+		oLB200A:bLine      := { || {	Iif(aListBox[ oLB200A:nAT,LTMARCA ] == '1',LoadBitMap(GetResources(),"LBOK"),LoadBitMap(GetResources(),"LBNO")),;	
+												aListBox[ oLB200A:nAT,LTCORBRW],;				
+												aListBox[ oLB200A:nAT,LTFILORI ],;                      	
+												aListBox[ oLB200A:nAT,LTLOTNFC],;
+												aListBox[ oLB200A:nAT,LTDATLOT],;
+												aListBox[ oLB200A:nAT,LTHORLOT],;
+												aListBox[ oLB200A:nAT,LTQTDLOT],;
+												aListBox[ oLB200A:nAT,LTTIPLOT],;
+												aListBox[ oLB200A:nAT,LTSTALOT],;
+												aListBox[ oLB200A:nAT,LTRATEIO],;
+												aListBox[ oLB200A:nAT,LTBACRAT],;
+												aListBox[ oLB200A:nAT,LTCRIRAT],;
+												aListBox[ oLB200A:nAT,LTPRORAT],;
+												aListBox[ oLB200A:nAT,LTORIRAT],;
+												aListBox[ oLB200A:nAT,LTCALRAT],;
+												aListBox[ oLB200A:nAT,LTTABRAT],;
+												aListBox[ oLB200A:nAT,LTTIPRAT]}}
+
+	//-- Botoes da tela do monitor.
+	@ aPosObj[3,1],aPosObj[3,4] - 100 BUTTON oBtn01 	PROMPT STR0011   		ACTION TA200ALeg()				OF oDlg200a PIXEL SIZE 035,011	//-- "Legenda"
+	@ aPosObj[3,1],aPosObj[3,4] - 060 BUTTON oBtn02 	PROMPT STR0012		 	ACTION T200AProc(aListBox,1)	OF oDlg200a PIXEL SIZE 035,011	//-- "Calcular"
+	@ aPosObj[3,1],aPosObj[3,4] - 020 BUTTON oBtn07 	PROMPT STR0048			ACTION T200AProc(aListBox,4)	OF oDlg200a PIXEL SIZE 035,011	//-- "Recalculo"
+	@ aPosObj[3,1],aPosObj[3,4] + 020 BUTTON oBtn03 	PROMPT STR0013		  	ACTION T200AProc(aListBox,2)  	OF oDlg200a PIXEL SIZE 035,011	//-- "Estornar"
+	@ aPosObj[3,1],aPosObj[3,4] + 060 BUTTON oBtn04 	PROMPT STR0014 			ACTION T200AProc(aListBox,3)	OF oDlg200a PIXEL SIZE 035,011	//-- "Aglutinar"
+	@ aPosObj[3,1],aPosObj[3,4] + 100 BUTTON oBtn05 	PROMPT STR0015			ACTION T200AParam(aListBox)		OF oDlg200a PIXEL SIZE 035,011	//-- "Parametros"
+	@ aPosObj[3,1],aPosObj[3,4] + 140 BUTTON oBtn06 	PROMPT STR0016			ACTION oDlg200a:End()  			OF oDlg200a PIXEL SIZE 035,011	//-- "Sair"
+		   			                                                    
+Else
+
+	oLB200A:SetArray( aListBox )                                                     
+	oLB200A:bLine      := { || {	Iif(aListBox[ oLB200A:nAT,LTMARCA ] == '1',LoadBitMap(GetResources(),"LBOK"),LoadBitMap(GetResources(),"LBNO")),;	
+												aListBox[ oLB200A:nAT,LTCORBRW],;				
+												aListBox[ oLB200A:nAT,LTFILORI ],;                      	
+												aListBox[ oLB200A:nAT,LTLOTNFC],;
+												aListBox[ oLB200A:nAT,LTDATLOT],;
+												aListBox[ oLB200A:nAT,LTHORLOT],;
+												aListBox[ oLB200A:nAT,LTQTDLOT],;
+												aListBox[ oLB200A:nAT,LTTIPLOT],;
+												aListBox[ oLB200A:nAT,LTSTALOT],;
+												aListBox[ oLB200A:nAT,LTRATEIO],;
+												aListBox[ oLB200A:nAT,LTBACRAT],;
+												aListBox[ oLB200A:nAT,LTCRIRAT],;
+												aListBox[ oLB200A:nAT,LTPRORAT],;
+												aListBox[ oLB200A:nAT,LTORIRAT],;
+												aListBox[ oLB200A:nAT,LTCALRAT],;
+												aListBox[ oLB200A:nAT,LTTABRAT],;
+												aListBox[ oLB200A:nAT,LTTIPRAT]}}
+
+	If !Empty(aListBox[1,LTLOTNFC])
+		nQtdLot := Len(aListBox)
+	Else
+		nQtdLot := 0	
+	EndIf          
+	
+	nQtdMrk := 0
+
+	oLB200A:Refresh()
+ 	oLB200A:SetFocus()
+
+EndIf                                                                 
+If lNewDlg
+	ACTIVATE MSDIALOG oDlg200a CENTERED
+EndIf	
+
+aCliRecno  := {}   //cache do SA1
+TmsDelProc()       //Exclui procedures dinâmicas
+Return ( Nil )
+
+//-----------------------------------------------------
+/*	Lista com os Lotes selecionados
+{Protheus.doc} T200ALIST
+@author  	Leandro Paulino
+@version 	P11 R1.7
+@build		7.00.111010P
+@since 		03/09/2013
+@return 	Nil	  												  */
+//------------------------------------------------------
+Static Function T200ALIST(aListBox,aPerg)
+Local cQuery    := ''
+Local cAlias    := GetNextAlias()
+Local lRetorno  := .T.
+Local oVerde    := LoadBitmap( GetResources(),'BR_VERDE'	)
+Local oAmarelo  := LoadBitmap( GetResources(),'BR_AMARELO'	)
+Local oVermelho := LoadBitmap( GetResources(),'BR_VERMELHO'	)
+Local oAzul     := LoadBitmap( GetResources(),'BR_AZUL'		)
+Local oLaranja  := LoadBitmap( GetResources(),'BR_LARANJA'	)
+Local oCor      := {}
+Local nPosMrk   := 0
+Local nPosIni   := 0
+Local nTamIni   := 0
+Local nI        := 0                           
+Local cStatus	:= ''
+Local lRateio	:= Iif ( DTP->(FieldPos("DTP_RATEIO")) > 0, .T., .F. )
+Local lBACRAT	:= Iif ( DTP->(FieldPos("DTP_BACRAT")) > 0, .T., .F. )
+Local lCRIRAT	:= Iif ( DTP->(FieldPos("DTP_CRIRAT")) > 0, .T., .F. )
+Local lPRORAT	:= Iif ( DTP->(FieldPos("DTP_PRORAT")) > 0, .T., .F. )
+Local lORIRAT	:= Iif ( DTP->(FieldPos("DTP_ORIRAT")) > 0, .T., .F. )
+Local lCALRAT	:= Iif ( DTP->(FieldPos("DTP_CALRAT")) > 0, .T., .F. )
+Local lTABRAT	:= Iif ( DTP->(FieldPos("DTP_TABRAT")) > 0, .T., .F. )
+Local lTIPRAT	:= Iif ( DTP->(FieldPos("DTP_TIPRAT")) > 0, .T., .F. )
+Local aRateio	:= Iif ( lRateio, RetSx3Box( Posicione('SX3', 2, 'DTP_RATEIO', 'X3CBox()' ),,, Len(DTP->DTP_RATEIO)), {} )
+Local aBACRAT	:= Iif ( lBACRAT, RetSx3Box( Posicione('SX3', 2, 'DTP_BACRAT', 'X3CBox()' ),,, Len(DTP->DTP_BACRAT)), {} )
+Local aCRIRAT	:= Iif ( lCRIRAT, RetSx3Box( Posicione('SX3', 2, 'DTP_CRIRAT', 'X3CBox()' ),,, Len(DTP->DTP_CRIRAT)), {} )
+Local aPRORAT	:= Iif ( lPRORAT, RetSx3Box( Posicione('SX3', 2, 'DTP_PRORAT', 'X3CBox()' ),,, Len(DTP->DTP_PRORAT)), {} )
+
+Default aListBox := {}
+Default aPerg := {}
+
+If !Empty(aPerg)
+	cStatus := AllTrim(Str(aPerg[1,6]+1))
+	//-- Select para lista todos os Doc. do Painel.
+	cQuery := "SELECT DTP_FILORI,DTP_LOTNFC,DTP_TIPLOT,DTP_DATLOT,DTP_HORLOT, DTP_QTDLOT, DTP_STATUS, R_E_C_N_O_ DTPRECNO" 
+
+	If lRateio
+		cQuery += " , DTP_RATEIO 
+	EndIf
+	
+	If lBACRAT
+		cQuery += " , DTP_BACRAT 
+	EndIf
+
+	If lCRIRAT
+		cQuery += " , DTP_CRIRAT " 
+	EndIf
+
+	If lPRORAT
+		cQuery += " , DTP_PRORAT " 
+	EndIf
+
+	If lORIRAT
+		cQuery += " , DTP_ORIRAT " 
+	EndIf
+
+	If lCALRAT
+		cQuery += " , DTP_CALRAT " 
+	EndIf
+
+	If lTABRAT
+		cQuery += " , DTP_TABRAT " 
+	EndIf
+
+	If lTIPRAT
+		cQuery += " , DTP_TIPRAT " 
+	EndIf
+
+	cQuery += " FROM " + RetSqlName( 'DTP' )
+	
+	//Chamado TUFAKE - Reposicionamento deste comando, para fixar o WHERE nele.
+	// Também foram efetuadas correções nas validações do intervalo de lotes e intervalo de datas.
+	cQuery += " WHERE DTP_FILORI = '" + cFilAnt+ "'"
+	
+	If !Empty(aPerg[1,2])
+		If !Empty(aPerg[1,3])
+			cQuery += " AND DTP_LOTNFC BETWEEN '" + aPerg[1,2] + "' AND '" + aPerg[1,3] + "' "	
+		Else
+			cQuery += " AND DTP_LOTNFC >= '" + aPerg[1,2] + "' "
+		EndIf
+	Else
+		If !Empty(aPerg[1,3])
+			cQuery += " AND DTP_LOTNFC <= '" + aPerg[1,3] + "' "
+		EndIf
+	EndIf	
+	
+	If !Empty(aPerg[1,4])
+		If !Empty(aPerg[1,5])
+			cQuery += " AND DTP_DATLOT BETWEEN '" + aPerg[1,4] + "' AND '" + aPerg[1,5] + "' "	
+		Else
+			cQuery += " AND DTP_DATLOT >= '" + aPerg[1,4] + "' "
+		EndIf
+	Else
+		If !Empty(aPerg[1,5])
+			cQuery += " AND DTP_DATLOT <= '" + aPerg[1,5] + "' "
+		EndIf
+	EndIf
+	                                  
+	If aPerg[1,1] <> 4
+		cQuery += " AND DTP_TIPLOT = '" + AllTrim(Str(aPerg[1,1])) + "' "
+	Else
+		cQuery += " AND DTP_TIPLOT <> '4' "		
+	EndIf
+	If aPerg[1,6] <> 5
+		cQuery += " AND DTP_STATUS = '" + cStatus + "' "      	
+	Else
+		cQuery += " AND DTP_STATUS <> '1'"
+	EndIf	
+
+	If lRateio
+		If aPerg[1,7] == StrZero(1, Len(DTP->DTP_RATEIO))
+			cQuery += " AND DTP_RATEIO = '" + aPerg[1,7] + "' "
+		Else
+			//Chamado TUFAKE - Inclusão de parenteses no comando SQL.
+			cQuery += " AND (DTP_RATEIO = '" + aPerg[1,7] + "' OR DTP_RATEIO = '')"
+		EndIf
+	EndIf
+
+	cQuery += " AND DTP_FILIAL = '" + xFilial('DTP')       + "'"
+	cQuery += " AND D_E_L_E_T_ = ' ' "
+	
+	cAlias := GetNextAlias()
+	dbUseArea( .T., 'TOPCONN', TcGenQry( ,, cQuery ), cAlias, .T., .F. )
+	TcSetField(cAlias,"DTP_DATLOT", "D", 8, 0)	
+
+	If !(cAlias)->(Eof())
+		While (!(cAlias)->(Eof()))
+	
+			//-- De acordo com a situacao do lote, seleciona uma determinada cor p/ o Objeto.
+			DTP->(dbGoTo((cAlias)->DTPRECNO))
+			Do Case
+				Case (cAlias)->DTP_STATUS == StrZero(1,Len(DTP->DTP_STATUS))	//-- 1 Em Aberto
+					oCor:= oAmarelo
+				Case (cAlias)->DTP_STATUS == StrZero(2,Len(DTP->DTP_STATUS))	//-- 2 Digitado
+					oCor	:= oVerde  
+				Case (cAlias)->DTP_STATUS == StrZero(3,Len(DTP->DTP_STATUS))	//-- 3 Calculado
+					oCor	:= oAzul    
+				Case (cAlias)->DTP_STATUS == StrZero(4,Len(DTP->DTP_STATUS))//-- 4 Bloqueado
+					oCor	:= oVermelho
+				Case (cAlias)->DTP_STATUS == StrZero(5,Len(DTP->DTP_STATUS))//-- 5 Erro de Gravacao
+					oCor	:= oLaranja
+			EndCase
+			
+			Aadd(aListBox,Array(NROCPOS))
+	
+			nPosMrk := Ascan(aLotMark,{ | e | e[1]+e[2] == (cAlias)->DTP_FILORI+(cAlias)->DTP_LOTNFC })  
+			aListBox[Len(aListBox),LTMARCA]  := Iif(nPosMrk == 0 ,'2',aLotMark[nPosMrk,3])
+			aListBox[Len(aListBox),LTCORBRW] := oCor
+			aListBox[Len(aListBox),LTFILORI] := (cAlias)->DTP_FILORI
+			aListBox[Len(aListBox),LTLOTNFC] := (cAlias)->DTP_LOTNFC
+			aListBox[Len(aListBox),LTDATLOT] := (cAlias)->DTP_DATLOT
+			aListBox[Len(aListBox),LTHORLOT] := AllTrim(Transform((cAlias)->DTP_HORLOT,X3Picture("DTP_HORLOT")))
+			aListBox[Len(aListBox),LTQTDLOT] := (cAlias)->DTP_QTDLOT
+			aListBox[Len(aListBox),LTTIPLOT] := AllTrim(IIf((cAlias)->DTP_TIPLOT == '1',STR0017,IIf((cAlias)->DTP_TIPLOT == '2',STR0018,STR0019)))//--'Normal'//--'Refaturamento'//--'Eletronico')
+			aListBox[Len(aListBox),LTSTALOT] := DTP->DTP_STATUS
+			aListBox[Len(aListBox),LTRATEIO] := Iif ( lRateio, AllTrim( aRateio[ Ascan( aRateio, { |x| x[ 2 ] == DTP->DTP_RATEIO} ), 3 ]), "" )
+			aListBox[Len(aListBox),LTBACRAT] := Iif ( lRateio .And. lBACRAT, AllTrim( aBACRAT[ Ascan( aBACRAT, { |x| x[ 2 ] == DTP->DTP_BACRAT} ), 3 ]), "" )
+			aListBox[Len(aListBox),LTCRIRAT] := Iif ( lRateio .And. lCRIRAT, AllTrim( aCRIRAT[ Ascan( aCRIRAT, { |x| x[ 2 ] == DTP->DTP_CRIRAT} ), 3 ]), "" )
+			aListBox[Len(aListBox),LTPRORAT] := Iif ( lRateio .And. lPRORAT, AllTrim( aPRORAT[ Ascan( aPRORAT, { |x| x[ 2 ] == DTP->DTP_PRORAT} ), 3 ]), "" )
+			aListBox[Len(aListBox),LTORIRAT] := Iif ( lRateio .And. lORIRAT, DTP->DTP_ORIRAT, "" )
+			aListBox[Len(aListBox),LTCALRAT] := Iif ( lRateio .And. lCALRAT, DTP->DTP_CALRAT, "" )
+			aListBox[Len(aListBox),LTTABRAT] := Iif ( lRateio .And. lTABRAT, DTP->DTP_TABRAT, "" )
+			aListBox[Len(aListBox),LTTIPRAT] := Iif ( lRateio .And. lTIPRAT, DTP->DTP_TIPRAT, "" )
+			aListBox[Len(aListBox),LTTPLOTE] := Alltrim((cAlias)->DTP_TIPLOT)
+	
+			(cAlias)->(DbSkip())
+	
+			If Len(aListBox) >= 32600
+				MsgAlert (STR0020)//--'Qtd. de Lotes Informados excede a quantidade permitida para exibição.'
+				Exit
+			EndIf
+	
+		EndDo
+	Else
+		Aadd(aListBox,Array(NROCPOS))
+		aListBox[Len(aListBox),LTMARCA ] := '2'
+		aListBox[Len(aListBox),LTCORBRW] := ''
+		aListBox[Len(aListBox),LTLOTNFC] := ''
+		aListBox[Len(aListBox),LTDATLOT] := ''
+		aListBox[Len(aListBox),LTHORLOT] := ''
+		aListBox[Len(aListBox),LTQTDLOT] := ''
+		aListBox[Len(aListBox),LTTIPLOT] := ''	
+		aListBox[Len(aListBox),LTSTALOT] := ''
+		aListBox[Len(aListBox),LTRATEIO] := ''
+		aListBox[Len(aListBox),LTBACRAT] := ''
+		aListBox[Len(aListBox),LTCRIRAT] := ''
+		aListBox[Len(aListBox),LTPRORAT] := ''
+		aListBox[Len(aListBox),LTORIRAT] := ''
+		aListBox[Len(aListBox),LTCALRAT] := ''
+		aListBox[Len(aListBox),LTTABRAT] := ''
+		aListBox[Len(aListBox),LTTIPRAT] := ''
+	EndIf
+	(cAlias)->(dbCloseArea())
+EndIf	
+
+Return( lRetorno )
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³Ta200ALeg ³ Autor ³Leandro Paulino			³Data ³03.09.2013³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡…o ³Rotina da Legenda do Filtro da Rotina                       ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Retorno   ³Nenhum                                                      ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³																  				  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Static Function Ta200ALeg()
+
+BrwLegenda( STR0021, STR0022,;			//--	"Status do Doc." # "Status"
+			{{'BR_VERDE' , STR0023 },; 	//-- "Digitado"
+			{'BR_AZUL'   , STR0024 },;    //-- "Calculado"
+			{'BR_VERMELHO',STR0025 },; 	//-- "Bloqueado"
+			{'BR_LARANJA',STR0026 }}) 	//-- "Erro Gravacao"
+
+Return NIL
+
+/*ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o    ³ T200AMark  Autor ³ Leandro Paulino      ³ Data ³05.05.2011³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Marca as rotinas no listbox                                ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³ T200AMark()    	                                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ TMSA200A			                                            ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß*/
+Static Function T200AMark(aListBox,nItem,lRefresh,lUmItem)
+
+Local nPosMrk := 0
+Local nDocMrk := 0		
+Local nPosic  := 0
+Local lRateio := Iif ( DTP->(FieldPos("DTP_RATEIO")) > 0, .T., .F. )
+
+Default nItem   := oLB200A:nAt
+Default lRefresh:= .T.
+Default lUmItem := .T.
+
+If lRateio
+   lRateio := Iif(AllTrim(Str(Mv_Par07)) == StrZero(1, Len(DTP->DTP_RATEIO)), .T., .F.)
+EndIf
+
+If !Empty(aListBox[1,LTLOTNFC])
+
+	If lUmItem
+		aListBox[nItem,LTMARCA] := Iif(aListBox[nItem,LTMARCA] == '1','2','1')
+
+		If(aListBox[nItem,LTMARCA]) == '1'
+			nQtdMrk		+= 1
+			
+			If lRateio
+
+				If nQtdMrk == 1
+					aGrpRat[01] += 1
+					aGrpRat[02] := aListBox[nItem, LTBACRAT]
+					aGrpRat[03] := aListBox[nItem, LTCRIRAT]
+					aGrpRat[04] := aListBox[nItem, LTPRORAT]
+					aGrpRat[05] := aListBox[nItem, LTORIRAT]
+					aGrpRat[06] := aListBox[nItem, LTCALRAT]
+					aGrpRat[07] := aListBox[nItem, LTTABRAT]
+					aGrpRat[08] := aListBox[nItem, LTTIPRAT]
+	
+				ElseIf nQtdMrk > 1
+					If	(aGrpRat[02] == aListBox[nItem, LTBACRAT]) .And.;
+						(aGrpRat[03] == aListBox[nItem, LTCRIRAT]) .And.;
+						(aGrpRat[04] == aListBox[nItem, LTPRORAT]) .And.;
+						(aGrpRat[05] == aListBox[nItem, LTORIRAT]) .And.;
+						(aGrpRat[06] == aListBox[nItem, LTCALRAT]) .And.;
+						(aGrpRat[07] == aListBox[nItem, LTTABRAT]) .And.;
+						(aGrpRat[08] == aListBox[nItem, LTTIPRAT]);
+
+						aGrpRat[01] += 1
+					Else
+						Help("",1,"TMSA200A01") //-- Item não pertence ao Conjunto de Agrupamento já Selecionado !
+						aListBox[nItem,LTMARCA] := '2'
+						nQtdMrk	-= 1
+					EndIf			
+				EndIf
+			EndIf
+ 
+		ElseIf(aListBox[nItem,LTMARCA]) == '2'		
+			If nQtdMrk > 0
+				nQtdMrk		-= 1
+				aGrpRat[01] -= Iif(lRateio, 1, 0)
+				
+				If lRateio .And. aGrpRat[01] == 0
+					aGrpRat[02] := ""
+					aGrpRat[03] := ""
+					aGrpRat[04] := ""
+					aGrpRat[05] := ""
+					aGrpRat[06] := ""
+					aGrpRat[07] := ""
+					aGrpRat[08] := ""
+				EndIf
+			EndIf	
+		EndIf	
+	Else		   
+		If lAllMark
+			If lRateio
+				If aGrpRat[01] > 0
+					If	(aGrpRat[02] == aListBox[nItem, LTBACRAT]) .And.;
+						(aGrpRat[03] == aListBox[nItem, LTCRIRAT]) .And.;
+						(aGrpRat[04] == aListBox[nItem, LTPRORAT]) .And.;
+						(aGrpRat[05] == aListBox[nItem, LTORIRAT]) .And.;
+						(aGrpRat[06] == aListBox[nItem, LTCALRAT]) .And.;
+						(aGrpRat[07] == aListBox[nItem, LTTABRAT]) .And.;
+						(aGrpRat[08] == aListBox[nItem, LTTIPRAT]);
+
+						aGrpRat[01] += 1
+						aListBox[nItem,LTMARCA] := '1'
+						nQtdMrk		+= 1
+					Else
+						aListBox[nItem,LTMARCA] := '2'
+					EndIf			
+				EndIf
+
+			Else
+				aListBox[nItem,LTMARCA] := '1'
+				nQtdMrk		+= 1
+				aGrpRat[01] += Iif(lRateio, 1, 0)
+			EndIf
+
+		Else
+			aListBox[nItem,LTMARCA] := '2'
+			nQtdMrk		:= 0
+			aGrpRat[01] := 0
+		EndIf                                                                      
+	EndIf
+
+	nPosMrk := Ascan(aLotMark,{ | e | e[1]+e[2] == aListBox[nItem,LTFILORI]+aListBox[nItem,LTLOTNFC] })
+
+	If nPosMrk == 0
+		Aadd(aLotMark,{ aListBox[nItem,LTFILORI], aListBox[nItem,LTLOTNFC], '' })
+		nPosMrk := Len(aLotMark)
+	EndIf
+
+	aLotMark[nPosMrk,3] := aListBox[nItem,LTMARCA]
+	If lRefresh	
+		oLB200A:Refresh()
+		oQtdMrk:Refresh()
+	EndIf
+EndIf		 
+Return NIL
+
+/*ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o    ³ T200AMkAll ³ Autor ³ Leandro Paulino     ³ Data ³03.09.2013³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Marca/Desmarca todas as rotinas                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³ T200AMkAll()    		                                      ³±±           		
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ TMSA2000A		                                            ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß*/
+Static Function T200AMkAll(aListBox)
+
+Local nI      := 0
+Local lRefresh:= .T.
+Local lUmItem := .F.
+Local lRateio := Iif ( DTP->(FieldPos("DTP_RATEIO")) > 0, .T., .F. )
+
+If lRateio
+   lRateio := Iif(AllTrim(Str(Mv_Par07)) == StrZero(1, Len(DTP->DTP_RATEIO)), .T., .F.)
+EndIf
+
+If lRateio .And. aGrpRat[01] == 0 .And. lAllMark
+	MsgAlert(STR0050 + CHR(13) + CHR(10) + STR0051) // Para seleção de TODOS os itens, se faz necessário ao menos // selecionar um item para definir o Conjunto de Agrupamento !!
+	lAllMark := .F.
+	oLB200A:Refresh()
+Else
+	CursorWait()
+	
+	nQtdMrk := 0
+	
+	For nI := 1 To Len(aListBox)
+		T200AMark(aListBox,nI,lRefresh,lUmItem)
+	Next nI	
+	
+	CursorArrow()	
+EndIf
+
+Return
+               
+/*	Efetua o calculo, estorno ou aglutinacao do Lote
+{Protheus.doc} T200AProc
+@author  	Leandro Paulino
+@version 	P12 R1
+@build		7.00.111010P
+@since 		02/09/2013
+@return 	Nil 			  			                        */
+//------------------------------------------------------
+Function T200AProc(aListBox,nAcao,nOpcx,lAuto)
+
+Local aArea  		:= GetArea()
+Local aLotes		:= {}            
+Local aLotesGrv	:= {}            
+Local nDocto 		:= 0              
+Local nTamDocto	:= 0       
+Local aDelDocto	:= {}
+Local lRet			:= .T.
+Local nQtdLotTp	:= 0
+Local cTipLot  	:= ''
+Local aMsgErr		:= {}
+Local cAlias		:= ''
+Local cStatus		:= ''     
+Local nI 			:= 0
+Local nQtdLotMrk 	:= 0
+Local aListLotes	:= {} //Array dos Lotes Marcados
+Local lRefresh		:= .F.                 
+Local aSays			:= {}
+Local aButtons  	:= {}
+Local nOPca			:= 5
+Local lEstorna		:= .T.                                                           
+Local aMsgErro		:= {}
+Local cNumViag		:= ''
+Local lLotMesc		:= .F. // Lote Mesclado com tipo NORMAL e ELETRONICO ?
+Local aTpLote		:= {}
+Local nPosicao		:= 0
+Local lCompl		:= .F.
+              
+Default aListBox:= {}
+Default nAcao:= 1                            
+Default lAuto:= .F.
+
+
+//-- Fil.Docto + Docto + Serie
+aListLotes  := AClone(aListBox)
+ASort( aListLotes,,,{|x,y| x[ LTMARCA ] + x[ LTFILORI ] + x[ LTLOTNFC ] < y[ LTMARCA] + y[ LTFILORI ] + y[ LTLOTNFC ] })
+
+For nI := 1 To Len(aListLotes)
+	If aListLotes[nI,LTMARCA] == '2'
+		Exit
+	Else
+		nPosicao := Ascan( aLotes, {|x| x[01]+x[02] == aListLotes[nI,LTFILORI] + aListLotes[nI,LTLOTNFC] })
+		If nPosicao == 0
+			Aadd(aLotes,{aListLotes[nI,LTFILORI],aListLotes[nI,LTLOTNFC],aListLotes[nI,LTTIPLOT],aListLotes[nI,LTSTALOT]})
+			nQtdLotMrk++	
+		EndIf
+		
+		lRefresh := .T.
+
+		nPosicao := Ascan( aTpLote, {|x| x[01] == aListLotes[nI,LTTPLOTE] })
+		
+		If nPosicao == 0
+			Aadd( aTpLote, { aListLotes[nI,LTTPLOTE], 1 } )
+		Else
+			aTpLote[nPosicao][02] += 1
+		EndIf
+	EndIf
+Next nI
+
+lLotMesc := Iif( Len(aTpLote) > 1, .T., .F.) // Caso existam mais de um Tipo de Lote selecionado
+
+If nQtdLotMrk > 0
+	nTamDocto := Len(aLotes)
+	If nAcao == 1 .Or. nAcao == 4  //Calcula//Recalculo
+		If !lAuto	
+			AAdd( aSays, STR0027 ) //'Este programa tem como objetivo, gerar documentos para cobran‡a de frete, a '
+			AAdd( aSays, STR0028 ) //'partir de c lculos efetuados atrav‚s da tabela de frete, contida no contrato '
+			AAdd( aSays, STR0029 ) //'de cada cliente. '
+	                                                  
+			AAdd( aButtons, { 1, .T., {|o| lRet := T200APrpLt(aLotes,nAcao), nOpca:= 1, o:oWnd:End() } } )
+			AAdd( aButtons, { 2, .T., {|o| o:oWnd:End() } } )
+			FormBatch( STR0030, aSays, aButtons )//'Calculo de Frete'
+		Else
+			T200APrpLt(aLotes,nAcao)
+		EndIf	
+	
+	ElseIf nAcao == 2 //Estorna
+	
+		AAdd( aSays, STR0031) //'Este programa tem como objetivo, efetuar o estorno do calculo'
+		AAdd( aSays, STR0032) //'Nao sera permitido estornar lotes que ja tenham conhecimentos'
+		AAdd( aSays, STR0033) //'associados a uma viagem. '
+	
+		AAdd( aButtons, { 1, .T., {|o| nOpcA := 5, o:oWnd:End() } } )
+		AAdd( aButtons, { 2, .T., {|o| o:oWnd:End() } } )
+	
+		FormBatch( STR0034, aSays, aButtons ) //'Estorno Calculo Frete'
+	
+	 	If nOpca == 5
+			//Necessario Buscar Todos os documentos dos Lotes escolhidos.
+			DT6->(dbSetOrder(2))  
+			dbSelectArea('DT6')         
+			For nDocto := 1 To nTamDocto
+				lEstorna := .T.
+				If DT6->(dbSeek(xFilial('DT6')+aLotes[nDocto,1]+aLotes[nDocto,2]))					  
+					If DT6->DT6_DOCTMS <> StrZero(8,Len(DT6->DT6_DOCTMS))
+						/*VERIFICA SE NO LOTE EXISTE ALGUM DOCTO EM VIAGEM*/
+						DUD->(DbSetOrder(1)) //DUD_FILIAL+DUD_FILDOC+DUD_DOC+DUD_SERIE+DUD_FILORI+DUD_VIAGEM
+						If DUD->(MsSeek(xFilial("DUD")+DT6->DT6_FILDOC+DT6->DT6_DOC+DT6->DT6_SERIE+cFilAnt))
+							While DUD->(!Eof()) .And. DUD->DUD_FILIAL + DUD->DUD_FILDOC + DUD->DUD_DOC + DUD->DUD_SERIE + DUD->DUD_FILORI == ;
+								xFilial("DUD") + DT6->DT6_FILDOC + DT6->DT6_DOC + DT6->DT6_SERIE + cFilAnt
+								If DUD->DUD_STATUS <> StrZero(9,Len(DUD->DUD_STATUS)) //-- Cancelado
+									If !Empty(DUD->DUD_VIAGEM)
+										lEstorna := .F.
+										Exit
+									EndIf
+								EndIf
+								DUD->(DbSkip())
+							EndDo					
+               		EndIf
+               	Else					   
+					   lEstorna := .F.
+					   lCompl   := .T.
+					   AAdd( aMsgErr, {STR0044 + aLotes[nDocto,2] +  STR0052 , '04' , 'TMSA200A()'} ) //"O Lote //" nao sera estornado, pois possui Conhecimento associado a uma viagem"
+					EndIf
+					If !lCompl
+						If !lEstorna 
+							AAdd( aMsgErr, {STR0044 + aLotes[nDocto,2] +  STR0045 , '04' , 'TMSA200A()'} ) //"O Lote //" nao sera estornado, pois possui Conhecimento associado a uma viagem"
+						Else
+							While DT6->(!Eof()) .And. (DT6->(DT6_FILIAL+DT6_FILORI+DT6_LOTNFC) == xFilial('DT6')+aLotes[nDocto,1]+aLotes[nDocto,2])
+								Aadd(aDelDocto,{DT6_FILORI,DT6_DOC,DT6_SERIE,,.T.,'2'})     
+								DT6->(dbSkip())
+							EndDo						
+						EndIf		
+					EndIf										
+					If !Empty(aDelDocto)					
+						Processa({|| lRet := TMSA200Exc( aDelDocto, aLotes[nDocto,2], , .F. )},STR0035,STR0036)//--Procesamento Lote//--'Estornando conhecimento de frete...'
+						If lRet
+							Processa({|| lRet := TMSA200Sta(.F., aLotes[nDocto,2], StrZero(2,Len(DTP->DTP_STATUS)) ) }, STR0035,STR0037, .F. ) //"Processamento Lote"//'Atualizando Status do Lote...'
+						EndIf	          
+					EndIf
+				ElseIf aLotes[nDocto,4] <> '2' //Status diferente de digitado efetua Estorno
+					//Altera Status do Lote para Digitado para permitir Calculo novamente.
+					If lRet
+						Processa({|| lRet := TMSA200Sta(.F., aLotes[nDocto,2], StrZero(2,Len(DTP->DTP_STATUS)) ) }, STR0035,STR0037, .F. ) //"Processamento Lote"//'Atualizando Status do Lote...'
+					EndIf			
+				EndIf		
+			Next
+		EndIf	
+	ElseIf nAcao == 3 //Aglutinar	
+	   
+		If nQtdLotMrk > 1
+			If MsgYesNo(STR0043) //--'Tem certeza que deseja algutinar os lotes marcados?'
+				DTP->(dbSetOrder(2))
+				aSort( aLotes,,,{ |x,y| x[3]+x[2]+x[1] < y[3]+y[2]+y[1] } )
+				For nDocto := 1 To nTamDocto		
+					If TmsExp()		
+						If DTP->(dbSeek(xFilial('DTP')+aLotes[nDocto,1]+aLotes[nDocto,2])) .And.  aLotes[nDocto,4] == '2' 	//--Verifica se os lotes estão sem viagens ou se fazem parte da mesma viagem.
+							If nDocto > 1
+								If cNumViag <> DTP->DTP_VIAGEM
+									AAdd( aMsgErr, {STR0047, '04' , 'TMSA200A()'} ) //"Lote //" " não será aglutinado, pois o mesmo não está com o status: 'Digitado'.""
+									aLotesGrv := {}       						
+									Exit
+								EndIf	
+							EndIf					
+							cNumViag := DTP->DTP_VIAGEM						
+						EndIf
+					EndIf		
+					If aLotes[nDocto,4] <> '2' //--Verifica se o status dos lotes é digitado
+						AAdd( aMsgErr, {STR0038 + aLotes[nDocto,2] +  STR0046 , '04' , 'TMSA200A()'} ) //"Lote //" " não será aglutinado, pois o mesmo não está com o status: 'Digitado'.""
+						aLotesGrv := {}       						
+					Else
+						nQtdLotTp ++           
+						Aadd(aLotesGrv,{aLotes[nDocto,1],aLotes[nDocto,2],aLotes[nDocto,3]})
+					EndIf
+				Next   
+
+				If nQtdLotTp > 1
+					T200AAglut(aLotesGrv, lLotMesc)
+				ElseIf Empty(aMsgerr)
+					AAdd( aMsgErr, {STR0038+': ' + aLotes[nDocto-1,2] + ' - ' + STR0039 + ': ' + aLotes[nDocto-1,3] + STR0040 , '04' , 'TMSA200A()'} ) //"LOTE//'TIPO'//' nao sera aglutinado. É necessário escolher dois ou mais lotes do mesmo tipo para aglutinação acontecer.'
+				EndIf
+
+			EndIf
+		Else
+			AAdd( aMsgErr, {STR0042 , '04' , 'TMSA200A()'} ) //"Selecione dois ou mais lotes!"
+		EndIf
+	ElseIf nAcao == 5 //Aglutinar Parcial
+	   
+		If nQtdLotMrk >= 1
+			DTP->(dbSetOrder(2))
+			aSort( aLotes,,,{ |x,y| x[3]+x[2]+x[1] < y[3]+y[2]+y[1] } )
+			For nDocto := 1 To nTamDocto		
+				If TmsExp()		
+					If DTP->(dbSeek(xFilial('DTP')+aLotes[nDocto,1]+aLotes[nDocto,2])) .And.  aLotes[nDocto,4] == '2' 	//--Verifica se os lotes estão sem viagens ou se fazem parte da mesma viagem.
+						If nDocto > 1
+							If cNumViag <> DTP->DTP_VIAGEM
+								AAdd( aMsgErr, {STR0047, '04' , 'TMSA200A()'} ) //"Lote //" " não será aglutinado, pois o mesmo não está com o status: 'Digitado'.""
+								aLotesGrv := {}       						
+								Exit
+							EndIf	
+						EndIf					
+						cNumViag := DTP->DTP_VIAGEM						
+					EndIf
+				EndIf		
+				If aLotes[nDocto,4] <> '2' //--Verifica se o status dos lotes é digitado
+					AAdd( aMsgErr, {STR0038 + aLotes[nDocto,2] +  STR0046 , '04' , 'TMSA200A()'} ) //"Lote //" " não será aglutinado, pois o mesmo não está com o status: 'Digitado'.""
+					aLotesGrv := {}       						
+				ElseIf Empty(cTipLot) .Or. cTipLot == aLotes[nDocto,3] .And. Empty(aMsgErro)
+					cTipLot := aLotes[nDocto,3]
+					nQtdLotTp ++           
+					Aadd(aLotesGrv,{aLotes[nDocto,1],aLotes[nDocto,2],aLotes[nDocto,3]})
+				Else
+					If nQtdLotTp > 1 .And. Empty(aMsgErro)
+						T200AAgPar(aLotesGrv,@aListBox)			
+						nQtdLotTp := 0
+					Else
+						aLotesGrv := {}
+						AAdd( aMsgErr, {STR0038+': ' + aLotes[nDocto-1,2] +' - '+ STR0039 +': ' + aLotes[nDocto-1,3]  + STR0040  , '04' , 'TMSA200A()'} ) //"LOTE//'TIPO'//' ' nao será aglutinado. É necessário escolher dois ou mais lotes do mesmo tipo para que seja realizada a aglutinação.'
+						Aadd(aLotesGrv,{aLotes[nDocto,1],aLotes[nDocto,2],aLotes[nDocto,3]})			
+					EndIf                   
+					cTipLot := ''			
+				EndIf
+			Next   
+			If nQtdLotTp >= 1
+				T200AAgPar(aLotesGrv,@aListBox)
+			ElseIf Empty(aMsgerr)
+				AAdd( aMsgErr, {STR0038+': ' + aLotes[nDocto-1,2] + ' - ' + STR0039 + ': ' + aLotes[nDocto-1,3] + STR0040 , '04' , 'TMSA200A()'} ) //"LOTE//'TIPO'//' nao sera aglutinado. É necessário escolher dois ou mais lotes do mesmo tipo para aglutinação acontecer.'
+			EndIf
+		Else
+			AAdd( aMsgErr, {STR0042 , '04' , 'TMSA200A()'} ) //"Selecione dois ou mais lotes!"
+		EndIf	
+	EndIf
+	If !Empty(aMsgErr)
+		TmsMsgErr( aMsgErr )
+		lRet:= .F.
+	EndIf
+
+	RestArea( aArea )
+
+	If !lAuto	
+		TA200ARet(@aListBox)
+		If lRefresh
+			TMSA200Rfs(@aListBox)
+			oLB200A:Refresh()
+		 	oLB200A:SetFocus()
+		EndIf
+	EndIf
+EndIf
+Return ( lRet )
+
+
+
+/*ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o    ³ TMSA200Rfs³  Autor ³ Leandro Paulino     ³ Data ³03.09.2013³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Realiza refresh do BROWSE                                  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³ TMSA200Rfs()                                               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³                                                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ TMSA200A                                                 ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß*/
+Static Function TMSA200Rfs(aListBox, aPerg)
+
+Local bLineBkp := oLB200A:bLine
+Local lRateio   := Iif ( DTP->(FieldPos("DTP_RATEIO")) > 0, .T., .F. )
+
+aListBox := {}
+
+Default aPerg := {}
+
+Pergunte("TMA200A",.F.)   
+//-- Array com informacoes passadas pelo pergunte do TMSA200A(Tipo Lote, Lote De, Lote Ate, Data de, Data Ate, Status do Lote)
+Aadd(aPerg,{Mv_Par01, Mv_Par02, Mv_Par03, Dtos(Mv_Par04), Dtos(Mv_Par05), Mv_Par06, AllTrim(Str(Mv_Par07))})
+
+T200ALIST(@aListBox, aPerg)
+
+oLB200A:SetArray( aListBox )
+oLB200A:bLine := bLineBkp
+oLB200A:Refresh()
+
+If !Empty(aListBox[1,LTLOTNFC])
+	nQtdLot := Len(aListBox)
+Else
+	nQtdLot := 0
+EndIf
+oLB200A:SetFocus()
+
+Return( Nil )
+
+//-----------------------------------------------------
+/*	Lista com os Lotes selecionados
+{Protheus.doc} TA200ARet
+@author  	Leandro Paulino
+@version 	P11 R1.7
+@build		7.00.111010P
+@since 		03/09/2013
+@return 	Nil	  												  */
+//------------------------------------------------------
+Static Function TA200ARet(aListBox)
+
+Local nI       := 0
+Local aLotes   := {}
+Local lRefresh := .T.
+
+//-- Retira a marca dos doctos autorizados
+aLotes:= ASort( aListBox,,,{|x,y| x[ LTMARCA ] + x[ LTFILORI ] + x[ LTLOTNFC ] < y[ LTMARCA] + y[ LTFILORI ] + y[  LTLOTNFC ] })
+For nI := 1 To Len(aLotes)
+	If aLotes[nI,LTMARCA] == '2'
+		Exit
+	EndIf
+	T200AMark(aListBox,nI,lRefresh,,.T.)
+Next nI
+
+oLB200A:Refresh()
+
+Return( Nil )
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TA200AAglu
+Marca Todos
+
+@author Leandro Paulino
+@since 02/09/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function T200AAglut(aLotes, lLotMesc)
+Local lRet 			:= .T.
+Local nTamDoctos  := 0         
+Local nQtdNfc		:= 0     
+Local cNewLot		:= ''        
+Local cStatus		:= '2' //--Digitado
+Local cTipLot		:= ''
+Local nX				:= 0           
+Local nY				:= 0
+Local aRecnoDTC	:= {}
+Local nTamRecDTc	:= 0
+Local cRATEIO		:= ''
+Local cBACRAT		:= ''
+Local cCRIRAT		:= ''
+Local cPRORAT		:= ''
+Local cORIRAT		:= ''
+Local cCALRAT		:= ''
+Local cTABRAT		:= ''
+Local cTIPRAT		:= ''
+Local cTBARAT		:= ''
+Local cTPARAT		:= ''
+
+Default := aLotes
+Default lLotMesc := .F.
+
+// Caso seja uma Selecao mista de Tipos de Lotes, o Lote a ser gerado sera do tipo ELETRONICO //
+cTipLot := Iif( lLotMesc, StrZero(3,Len(DTP->DTP_TIPLOT)), "" )
+
+Begin Transaction
+
+cNewLot := CriaVar("DTP_LOTNFC")
+ConfirmSX8()
+
+nTamDoctos := Len(aLotes)
+
+DTC->(dbSetOrder(1))
+DTP->(dbSetOrder(2))
+DVR->(dbSetOrder(1))
+DVU->(dbSetOrder(2))
+For nX := 1 To nTamDoctos
+	If DTC->(dbSeek(xFilial('DTC')+aLotes[nX,1]+aLotes[nX,2]))                                                          
+		//Altera numero do Lote do DTC
+		While (DTC->(!Eof()) .And. DTC->(DTC_FILIAL+DTC_FILORI+DTC_LOTNFC) == (xFilial('DTC')+aLotes[nX,1]+aLotes[nX,2]))		
+			Aadd(aRecnoDTC,(DTC->(Recno())))
+ 			nQtdNfc  ++
+			DTC->(dbSkip())		
+		EndDo				                    
+		nTamRecDTc := Len(aRecnoDTC)
+		For nY := 1 To nTamRecDTC          
+			DTC->(dbGoTo(aRecnoDTC[nY]))    
+			RecLock('DTC',.F.)	
+			DTC->DTC_LOTNFC := cNewLot
+			MsUnLock()       
+			//    
+			If DVR->(dbSeek(xFilial('DVR')+aLotes[nX,1]+aLotes[nX,2]))
+				RecLock('DVR',.F.)	
+				DVR->DVR_LOTNFC := cNewLot
+				MsUnLock() 
+			EndIf
+			//
+			If DVU->(dbSeek(xFilial('DVU')+aLotes[nX,1]+aLotes[nX,2]))
+				RecLock('DVU',.F.)	
+				DVU->DVU_LOTNFC := cNewLot
+				MsUnLock() 
+			EndIf
+		Next nY
+
+		//Apaga o Lote Selecionado
+		If DTP->(dbSeek(xFilial('DTP')+aLotes[nX,1]+aLotes[nX,2]))
+			If Empty(cTipLot)
+				cTipLot := DTP->DTP_TIPLOT
+			EndIf
+
+			cRATEIO := Iif( DTP->(FieldPos("DTP_RATEIO")) > 0, DTP->DTP_RATEIO, "" )
+			cBACRAT	:= Iif( DTP->(FieldPos("DTP_BACRAT")) > 0, DTP->DTP_BACRAT, "" )
+			cCRIRAT	:= Iif( DTP->(FieldPos("DTP_CRIRAT")) > 0, DTP->DTP_CRIRAT, "" )
+			cPRORAT	:= Iif( DTP->(FieldPos("DTP_PRORAT")) > 0, DTP->DTP_PRORAT, "" )
+			cORIRAT	:= Iif( DTP->(FieldPos("DTP_ORIRAT")) > 0, DTP->DTP_ORIRAT, "" )
+			cCALRAT	:= Iif( DTP->(FieldPos("DTP_CALRAT")) > 0, DTP->DTP_CALRAT, "" )
+			cTABRAT	:= Iif( DTP->(FieldPos("DTP_TABRAT")) > 0, DTP->DTP_TABRAT, "" )
+			cTIPRAT	:= Iif( DTP->(FieldPos("DTP_TIPRAT")) > 0, DTP->DTP_TIPRAT, "" )
+			cTBARAT	:= Iif( DTP->(FieldPos("DTP_TBARAT")) > 0, DTP->DTP_TBARAT, "" )
+			cTPARAT	:= Iif( DTP->(FieldPos("DTP_TPARAT")) > 0, DTP->DTP_TPARAT, "" )
+
+			RecLock('DTP',.F.)			
+			dbDelete()
+			MsUnLock()
+		EndIf
+	EndIf             
+Next nX
+
+//Cria um numero do Lote 
+RecLock('DTP',.T.)
+DTP->DTP_FILIAL := xFilial('DTP')
+DTP->DTP_FILORI := cFilAnt
+DTP->DTP_LOTNFC := cNewLot
+DTP->DTP_DATLOT := dDataBase
+DTP->DTP_HORLOT := StrTran(Left(Time(),5),":","")
+DTP->DTP_QTDLOT := nQtdNfc
+DTP->DTP_QTDDIG := nQtdNfc
+DTP->DTP_STATUS := cStatus
+DTP->DTP_TIPLOT := cTipLot
+
+If DTP->(FieldPos("DTP_RATEIO")) > 0
+	DTP->DTP_RATEIO := cRATEIO
+EndIf
+
+If DTP->(FieldPos("DTP_BACRAT")) > 0
+	DTP->DTP_BACRAT := cBACRAT
+EndIf
+
+If DTP->(FieldPos("DTP_CRIRAT")) > 0
+	DTP->DTP_CRIRAT := cCRIRAT
+EndIf
+
+If DTP->(FieldPos("DTP_PRORAT")) > 0
+	DTP->DTP_PRORAT := cPRORAT
+EndIf
+
+If DTP->(FieldPos("DTP_ORIRAT")) > 0
+	DTP->DTP_ORIRAT := cORIRAT
+EndIf
+
+If DTP->(FieldPos("DTP_CALRAT")) > 0
+	DTP->DTP_CALRAT := cCALRAT
+EndIf
+
+If DTP->(FieldPos("DTP_TABRAT")) > 0
+	DTP->DTP_TABRAT := cTABRAT
+EndIf
+
+If DTP->(FieldPos("DTP_TIPRAT")) > 0
+	DTP->DTP_TIPRAT := cTIPRAT
+EndIf
+
+If DTP->(FieldPos("DTP_TBARAT")) > 0
+	DTP->DTP_TBARAT := cTBARAT
+EndIf
+
+If DTP->(FieldPos("DTP_TPARAT")) > 0
+	DTP->DTP_TPARAT := cTPARAT
+EndIf
+
+MsUnlock()
+
+End Transaction
+
+Return lRet
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} T200AParam
+Atualiza Lista de acordo com os parametros.
+
+@author Leandro Paulino
+@since 02/09/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function T200AParam(aListBox)
+
+Local lPergunte := .F.               
+Local aPerg		 := {}        
+ 
+lPergunte := Pergunte("TMA200A",.T.)
+
+If lPergunte        
+	aListBox := {}          
+	//-- Array com informacoes passadas pelo pergunte do TMA200A(Tipo Lote, Lote De, Lote Ate, Data de, Data Ate, Status do Lote)
+	Aadd(aPerg,{Mv_Par01, Mv_Par02, Mv_Par03, Dtos(Mv_Par04), Dtos(Mv_Par05), Mv_Par06, AllTrim(Str(Mv_Par07))})
+	If T200ALIST(@aListBox, aPerg) .And. !Empty(aListBox)
+		T200ALot(aListBox)
+	EndIf	   
+EndIf
+
+Return Nil
+
+
+ 
+//-------------------------------------------------------------------
+/*/{Protheus.doc} AjustaSx1 
+Realiza a criacao do grupo de perguntas.
+@author Leandro Paulino
+@since 05/09/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function AjustaSx1()
+
+Local aArea 	:= GetArea()
+Local aHelpPor  := {}
+Local aHelpEng  := {}
+Local aHelpEsp  := {}
+Local cPerg		:= Padr("TMA200A",Len(SX1->X1_GRUPO))
+Local lRateio	:= Iif ( DTP->(FieldPos("DTP_RATEIO")) > 0, .T., .F. )
+
+SX1->(DbSetOrder(1))
+
+If !SX1->(MsSeek(Padr("TMA200A",Len(SX1->X1_GRUPO))))
+	
+	// Tipo do Lote
+	aHelpPor := {"Tipo dos Lotes que serão apresentados", "para Processamento dos Lotes."}
+	aHelpEng := {"Type of Lots that will be presented ","for processing of Lots."}
+	aHelpEsp := {"Tipo de lotes que se presentarán para"," el procesamiento de lotes."}
+	
+	PutSx1(	"TMA200A", "01", "Tipo Lote?", "Tipo de lotes?", "Batch Type?", ;
+			"mv_ch1", "C", 01, 0, 0, "C", /*cValid*/"", /*cF3*/"", /*cGrpSxg*/"", "S", ;
+			"mv_par01", "Normal", "Normal", "Normal",/*cCnt01*/ "","Refaturamento", "Refaturamento", "Refaturamento",;
+			"Eletronico","Electrónic","Eletronic", "Todos","Todos", "Todos",/*cDef05*/"",/*cDefSpa5*/"", /*cDefEng5*/"",;
+			aHelpPor, aHelpEng, aHelpEsp )						
+	
+	
+	aHelpPor  := {"Número do lote inicial que será ","apresentado no Processamento dos Lotes."}
+	aHelpEng  := {"Number of seed that will be displayed on"," the Batch Processing."}
+	aHelpEsp  := {"Número de semillas que se mostrará en el"," procesamiento por lotes."}
+                                                     
+	
+	PutSx1(	"TMA200A", "02", "Numero do Lote De?", "Número de Lote de?", "Number Lot Of?", ;
+			"mv_ch2", "C", 06, 0, 0, "G", "", "DTP", "", "S", ;
+			"mv_par02", "", "", "","","", "", "", "","","", "","", "", "", "", "",;
+			aHelpPor, aHelpEng, aHelpEsp )						
+                                                                      	
+	aHelpPor  := {"Número do lote final que será ","apresentado no Processamento dos Lotes."}
+	aHelpEng  := {"Batch number to be presented at the end ","of Batch Processing."}
+	aHelpEsp  := {"Número de lote que se presentará al ","final del procesamiento por lotes."}
+
+
+	PutSx1(	"TMA200A", "03", "Numero do Lote Ate?", "Numero de lote Ate?", "Lot Number Up?", ;
+			"mv_ch3", "C", 06, 0, 1, "G", "", "DTP", "", "S", ;
+			"mv_par03", "", "", "","","", "", "", "","","", "","", "", "", "", "",;
+			aHelpPor, aHelpEng, aHelpEsp )							
+
+
+	aHelpPor  := {"Data inicial dos lotes, será utilizada ","para filtrar os lotes contidos no ","intervalo de datas informado."}
+	aHelpEng  := {"Starting date of the lots will be used ","to filter the batches contained within ","the date range entered."}
+	aHelpEsp  := {"Fecha de inicio de los lotes se utiliza"," para filtrar los lotes que aparecen en"," el rango de fechas ingresado."}
+	
+
+	PutSx1(	"TMA200A", "04", "Data do Lote de?", "Los datos hacen de lote?", "Data do batch?", ;
+			"mv_ch4", "D", 08, 0, 0, "G", "", "", "", "S", ;
+			"mv_par04", "", "", "","","", "", "", "","","", "","", "", "", "", "",;
+			aHelpPor, aHelpEng, aHelpEsp )							
+
+
+	aHelpPor	:= {"Data final dos lotes, será utilizada ","para filtrar os lotes contidos no ","intervalo de datas informado."}
+	aHelpEng	:= {"End date of the lots will be used to ", "filter the batches contained within the ","date range entered."}
+	aHelpSpa	:= {"Fecha de finalización de los lotes se ","utiliza para filtrar los lotes que ","aparecen en el rango de fechas ingresado."}
+
+
+	PutSx1(	"TMA200A", "05", "Data do Lote Ate?", "Hasta la fecha, el lote?", "Up to date the lot?", ;
+			"mv_ch5", "D", 08, 0, 0, "G", "", "", "", "S", ;
+			"mv_par05", "", "", "","","", "", "", "","","", "","", "", "", "", "",;
+			aHelpPor, aHelpEng, aHelpEsp )							
+			
+	aHelpPor	:= {"Status dos Lotes que serão apresentados ","no Processamento dos Lotes."}
+	aHelpEng	:= {"Number of seed that will be displayed on"," the Batch Processing."}
+	aHelpSpa	:= {"Número de semillas que se mostrará en el procesamiento por lotes."}
+		
+	PutSx1(	"TMA200A", "06", "Status do Lote?", "Estado de lotes?", "Batch Status?", ;
+			"mv_ch6", "C", 01, 0, 0, "C", /*cValid*/"", /*cF3*/"", /*cGrpSxg*/"", "S", ;
+			"mv_par06", "Digitado", "Con Tipo", "Typed",/*cCnt01*/ "","Calculado", "Calculado", "Calculated",;
+			"Bloqueado","Obstruido","Blocked", "Erro Gravacao","Error de grabación", "Error Recording","Todos","Cada", "Every",;
+			aHelpPor, aHelpEng, aHelpEsp )						
+EndIf
+
+
+SX1->(DbSetOrder(1))
+If !SX1->(MsSeek( cPerg + StrZero(7, Len(SX1->X1_ORDEM)) )) .And. lRateio
+	aHelpPor	:= {"Lote de Rateio?"}
+	aHelpEng	:= {"Lote de Rateio?"}
+	aHelpSpa	:= {"Lote de Rateio?"}
+		
+	PutSx1(	cPerg, StrZero(7, Len(SX1->X1_ORDEM)), "Lote de Rateio?", "Lote de Rateio?", "Lote de Rateio?", ;
+			"mv_ch7", "C", 01, 0, 0, "C", /*cValid*/"", /*cF3*/"", /*cGrpSxg*/"", "S", ;
+			"mv_par07", "Sim", "Sim", "Sim",/*cCnt01*/ "","Não", "Não", "Não",;
+			"","","","","","","","","",;
+			aHelpPor, aHelpEng, aHelpEsp )
+EndIf
+	
+RestArea(aArea)
+Return
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} T200APrpLt
+Prepara Lotes para processamento
+
+@author Leandro Paulino
+@since 02/09/13
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+
+Static Function T200APrpLt(aLotes,nAcao)
+Local nDocto := 0
+Local nTamDocto := 0
+Local cFilOri   := ""
+Local cLote     := ""
+Local lLoteEl   := .F.
+
+Default aLotes := {}                   
+Default nAcao := 1
+
+nTamDocto := Len(aLotes)
+ProcRegua( nTamDocto )
+
+For nDocto:= 1 To nTamDocto
+	If aLotes[nDocto,4] == '2' .Or. aLotes[nDocto,4] == '4'
+		IncProc()                                       		
+		TMSA200Prc( aLotes[nDocto,1], aLotes[nDocto,2],IIf(nAcao==4,.T.,.F.), .T.)
+		If AllTrim(aLotes[nDocto,3]) == 'Eletronico'
+			lLoteEl := .T.
+		EndIf
+	EndIf	                                                 	
+Next nDocto
+
+If Len(aLotes)== 1
+	cFilOri:= aLotes[1][1]
+	cLote  := aLotes[1][2]
+EndIf
+
+//Envio para TSS após o calculo
+Pergunte("TMB200",.F.)
+If mv_par02 == 1 .And. lLoteEl
+	TMSAE70(1,cFilOri,cLote)
+EndIf
+
+Return .T.
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} TA200AAgPar
+Aglutina Parcial - Notas do Lote
+Utilizado pela rotina TMSA146 - Programacao de Carregamento
+@author Katia
+@since 05/11/14
+/*/
+//-------------------------------------------------------------------
+Static Function T200AAgPar(aLotes,aListBox)
+Local lRet 			:= .T.
+Local nTamDoctos  := 0         
+Local nQtdNfc		:= 0     
+Local cNewLot		:= ''        
+Local cStatus		:= '2' //--Digitado
+Local cTipLot		:= ''
+Local nX			:= 0           
+Local nY			:= 0
+Local aRecnoDTC	:= {}
+Local nTamRecDTc	:= 0
+Local nQtdNFs     := 0
+Local cSeek       := ""
+Local nTotNfc     := 0
+Local nQtdAtu     := 0
+
+Begin Transaction
+
+cNewLot := CriaVar("DTP_LOTNFC")
+ConfirmSX8()
+nTamDoctos := Len(aLotes)
+
+nTotNfc    := Len(aListBox)  //Qtde de Notas selecionadas para geracao do novo lote
+
+
+//--- Atualiza Documentos referente ao novo lote
+DTC->(dbSetOrder(1))
+DTP->(dbSetOrder(2))
+DVR->(dbSetOrder(1))
+DVU->(dbSetOrder(2))
+
+For nX := 1 To nTamDoctos
+	
+	nQtdAtu:= 0
+	nQtdNfc:= 0
+	aRecnoDTC:= {}
+	If DTC->(dbSeek(xFilial('DTC')+aLotes[nX,1]+aLotes[nX,2]))                                                          
+		//Altera numero do Lote do DTC
+		While (DTC->(!Eof()) .And. DTC->(DTC_FILIAL+DTC_FILORI+DTC_LOTNFC) == (xFilial('DTC')+aLotes[nX,1]+aLotes[nX,2]))		
+			Aadd(aRecnoDTC,(DTC->(Recno())))
+ 			nQtdNfc  ++
+			DTC->(dbSkip())		
+		EndDo				                    
+		nTamRecDTc := Len(aRecnoDTC)
+		For nY := 1 To nTamRecDTC          
+			DTC->(dbGoTo(aRecnoDTC[nY]))
+			
+			nPos:= Ascan(aListBox,{ | e | e[LTNUMNFC]+e[LTSERNFC]+e[LTCLIREM]+e[LTLOJREM] == DTC->(DTC_NUMNFC+DTC_SERNFC+DTC_CLIREM+DTC_LOJREM) })
+			If nPos > 0
+				aListBox[nPos][LTLOTNFC]:= cNewLot
+				
+				nQtdAtu ++
+				
+				RecLock('DTC',.F.)	
+				DTC->DTC_LOTNFC := cNewLot
+				MsUnLock()       
+				//
+					    
+				cSeek:= "DTC->(DTC_FILORI+DTC_LOTNFC+DTC_CLIREM+DTC_LOJREM+DTC_CLIDES+DTC_LOJDES+DTC_SERVIC+DTC_NUMNFC+DTC_SERNFC+DTC_CODPRO)" 
+				If DVR->(dbSeek(xFilial('DVR')+cSeek))
+					While DVR->(!Eof()) .And. DVR->(DVR_FILIAL+DVR_FILORI+DVR_LOTNFC+DVR_CLIREM+DVR_LOJREM+DVR_CLIDES+DVR_LOJDES+DVR_SERVIC+DVR_NUMNFC+DVR_SERNFC+DVR_CODPRO) == cSeek                                                       
+						RecLock('DVR',.F.)	
+						DVR->DVR_LOTNFC := cNewLot
+						MsUnLock()
+						DVR->(DbSkip())
+					EndDo	 
+				EndIf
+				//                                                                           
+				cSeek:= "DTC->(DTC_FILORI+DTC_LOTNFC+DTC_NUMNFC+DTC_SERNFC+DTC_CLIREM+DTC_LOJREM)"
+				If DVU->(dbSeek(xFilial('DVU')+cSeek))
+					While DVU->(!Eof()) .And. DVU->(DVU_FILIAL+DVU_FILORI+DVU_LOTNFC+DVU_NUMNFC+DVU_SERNFC+DVU_CLIREM+DVU_LOJREM) == cSeek                                                                           
+						RecLock('DVU',.F.)	
+						DVU->DVU_LOTNFC := cNewLot
+						MsUnLock()
+						DVU->(DbSkip())
+					EndDo	 
+				EndIf
+			EndIf	
+		Next nY
+	EndIf
+	
+	If nQtdNfc > nQtdAtu   //Sobrou notas no lote, atualiza a quantidade de lote
+		If DTP->(dbSeek(xFilial('DTP')+aLotes[nX,1]+aLotes[nX,2]))
+			cTipLot := DTP->DTP_TIPLOT  
+			RecLock('DTP',.F.)			
+			DTP->DTP_QTDLOT := DTP->DTP_QTDLOT - nQtdAtu
+			DTP->DTP_QTDDIG := DTP->DTP_QTDDIG - nQtdAtu
+			MsUnLock()   
+		EndIf
+	Else
+		//Apaga o Lote Selecionado
+		If DTP->(dbSeek(xFilial('DTP')+aLotes[nX,1]+aLotes[nX,2]))
+			cTipLot := DTP->DTP_TIPLOT
+			RecLock('DTP',.F.)			
+			dbDelete()
+			MsUnLock()
+		EndIf	
+	EndIf
+Next nX
+
+If !Empty(cNewLot)
+	//Cria um numero do Lote 
+	RecLock('DTP',.T.)
+	DTP->DTP_FILIAL := xFilial('DTP')
+	DTP->DTP_FILORI := cFilAnt
+	DTP->DTP_LOTNFC := cNewLot
+	DTP->DTP_DATLOT := dDataBase
+	DTP->DTP_HORLOT := StrTran(Left(Time(),5),":","")
+	DTP->DTP_QTDLOT := nTotNfc
+	DTP->DTP_QTDDIG := nTotNfc
+	DTP->DTP_STATUS := cStatus
+	DTP->DTP_TIPLOT := cTipLot
+	MsUnlock()
+EndIf
+
+End Transaction
+
+
+Return lRet

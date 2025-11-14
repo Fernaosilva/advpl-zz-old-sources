@@ -1,0 +1,1257 @@
+#INCLUDE "LEDES00.ch"
+#INCLUDE "PROTHEUS.CH" 
+#INCLUDE "RWMAKE.CH"
+#INCLUDE "TOPCONN.CH"
+#INCLUDE "TBICONN.CH"
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³LEDES00   º Autor ³ Marcos Kato        º Data ³  10/05/2010 º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDescricao ³ Geracao de Arquivos XML - Modelo: LEDES2000                º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ SISJURI                                                    º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß*/ 
+
+Function LEDES00()
+Local oDlg
+Local oNArquivo
+Local oDArquivo
+Local oEscri
+Local oFatura
+Local oMoeda
+Local aButtons :={}
+Local lOk	   :=.F.
+Local cDArquivo:= GetSrvProfString("RootPath","")+"\"
+Local cNArquivo:= cEmpAnt+cFilAnt+__cUserId
+Private cEscri := Space(TamSx3('NS7_COD')[1])
+
+
+	DEFINE MSDIALOG oDlg TITLE STR0001 FROM 010,0 TO 250,500 PIXEL //"Geração de Arquivo XML LEDES2000"
+		oDlg:lEscClose := .F.
+		
+		oNArquivo := TJurPnlCampo():New(20,20,200,20,oDlg,STR0002,,{|| },{|| cNArquivo := oNArquivo:GetValue() },Space(50),,,) //"Nome do Arquivo:"
+		oDArquivo := TJurPnlCampo():New(47,20,130,20,oDlg,STR0003,,{|| },{|| cDArquivo := oDArquivo:GetValue() },Space(100),,,) //"Informe o caminho"
+		
+		oEscri    := TJurPnlCampo():New(74,20,40,20,oDlg,STR0004,'NS7_COD',{|| },{|| cEscri := oEscri:GetValue()},,,,'NS7')      //"Cod.Escrit.:"
+		oEscri:SetValid( {|| Empty(oEscri:GetValue()) .Or. ExistCpo('NS7', oEscri:GetValue(),1) .And. JEBillMoe(oEscri, oFatura, oMoeda) } )
+		
+		oFatura := TJurPnlCampo():New(74,90,60,20,oDlg,STR0005,'NXA_COD',{|| },{|| },,,,'NXA1') //"Fatura:"
+		oFatura:SetValid( {|| Empty(oFatura:GetValue()) .Or. (ExistCpo('NXA', oEscri:GetValue()+oFatura:GetValue(),1) .And. JEBillFatCanc(oEscri,oFatura) .And. JEBILLMOE(oEscri, oFatura, oMoeda)) } )
+		oFatura:oCampo:bWhen   := {|| !Empty(oEscri:GetValue())}
+		oFatura:Refresh()
+		
+		oMoeda := TJurPnlCampo():New(74,180,40,20,oDlg,STR0021,'CTO_MOEDA',{|| },{|| cMoeda := oMoeda:GetValue()},,,,'CTO') //"Moeda E-billing:"		
+		oMoeda:SetValid( {|| Empty(oMoeda:GetValue()) .Or. ExistCpo('CTO',oMoeda:GetValue(),1) } )
+
+		oBtDir :=	TButton():New( 57,160,"...",oDlg,{||oDArquivo:SetValue(AllTrim(cGetFile("*.*",STR0008,0,,.T.,GETF_RETDIRECTORY+GETF_LOCALHARD+GETF_NETWORKDRIVE)))},10,10,,,,.T.)//"Selecione o Diretorio p/ gerar o Arquivo"
+
+	ACTIVATE MSDIALOG oDlg CENTER ON INIT EnchoiceBar(oDlg,{|| Iif(!Empty(oEscri:GetValue()).And.!Empty(oFatura:GetValue()).And.!Empty(oMoeda:GetValue()),;
+		MsgRun( STR0009, STR0010, {|| RunQuery( oFatura:GetValue(), cEscri, oMoeda:GetValue(), oNArquivo:GetValue(), oDArquivo:GetValue() ) } ) ,Alert(STR0006,STR0007) )},{||oDlg:End()},,aButtons) //"Processando arquivo TXT"###"Aguarde..."
+
+RETURN NIL
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³RunQuery  º Autor ³ Marcos Kato        º Data ³  10/05/2010 º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDescricao ³ Processa informacoes do Arquivos XML - Modelo: LEDES2000   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ SISJURI                                                    º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß*/
+
+Static Function RunQuery(cFatura,cCodEsc,cMoeEbi,cNArq,cDArq) 
+Local aArea          := GetArea()
+Local cCodFatura     := ""
+Local cCodEscrit     := ""
+Local cQryPrin       := ""
+Local cTrbPrin       := ""
+Local cQryMatter     := ""
+Local cTrbMatter     := ""
+Local cQryTkSum      := ""
+Local cTrbTkSum      := ""
+Local cQryFee        := ""
+Local cTrbFee        := ""
+Local cQryExpens     := ""
+Local cTrbExpens     := ""
+Local cCodChv        := ""
+Local nPercFat       := 0
+Local nMTotDetFees   := 0
+Local nMTotDetExp    := 0
+Local nMNetFees      := 0
+Local nMNetExp       := 0
+Local nMTotalDue     := 0
+Local nMAdjFees      := 0
+Local nMInvPayTerms  := 0
+Local nMInvGenDisc   := 0
+Local nMInvTotDue    := 0
+Local nTkCost        := 0
+
+Local cMTotDetFees   := ""
+Local cMTotDetExp    := ""
+Local cMNetFees      := ""
+Local cMNetExp       := ""
+Local cMTotalDue     := ""
+Local cMAdjFees      := ""
+Local cExpRate       := ""
+
+Local nFeeUnit       := 0
+Local nFeeRate       := 0
+Local nFeeBaseAmount := 0
+Local nFeeTotAmount  := 0
+Local nExpRate       := 0
+Local nValorH        := 0
+
+Local cFeeUnit       := ""
+Local cFeeRate       := ""
+Local cFeeBaseAmount := ""
+Local cFeeTotAmount  := ""
+
+Local nExpTotAmount  := 0
+Local cExpTotAmount  := ""
+Local lTemTS         := .F.
+Local lTemDP         := .F.
+Local aLog           := {}
+
+Local cMoeFat        := JurGetDados('NXA',1,xFilial('NXA')+ cCodEsc + cFatura,'NXA_CMOEDA')
+Local cMoeDesc       := ""
+Local cDescri        := ""
+Local nValor         := 0
+Local aValor         := {}
+Local lRet           := .T.
+Local aPerFat        := JGetPerFT(cFatura,cCodEsc )
+
+Default cFatura      := ""
+Default cCodesc      := ""
+Default cNArq        := ""
+Default cDArq        := ""
+Default cMoeEbi      := cMoeFat //Por padrão a moeda do Ebilling é a moeda da fatura
+
+cCodFatura := cFatura
+cCodEscrit := cCodEsc
+
+cQryPrin := " select ( NXA.NXA_VLFATH - NXA.NXA_VLDESC - NXA_IRRF - NXA_PIS - NXA_COFINS - NXA_CSLL - NXA_INSS - NXA_ISS ) + NXA.NXA_VLFATD as INV_TOTAL_NET_DUE," + CRLF
+cQryPrin +=          " NXA.NXA_CESCR||NXA.NXA_COD as ESCR_COD, " + CRLF
+cQryPrin +=          " NXA.*, " + CRLF
+cQryPrin +=          " NS7.*, " + CRLF
+cQryPrin +=          " NUH.NUH_CLIEBI, " + CRLF
+cQryPrin +=          " SU5.U5_CONTAT, " + CRLF
+cQryPrin +=          " CTO.CTO_DESC, " + CRLF
+cQryPrin +=          " RD0.RD0_NOME, " + CRLF
+cQryPrin +=          " SYA.YA_DESCR, " + CRLF
+cQryPrin +=          " NXA.R_E_C_N_O_ as RECNO_NXA, " + CRLF
+cQryPrin +=          " CC2.CC2_MUN " + CRLF
+cQryPrin +=    " from  "+ RetSqlName("NXA") + " NXA (nolock) " + CRLF
+cQryPrin +=    " inner join "+RetSqlname("NUH")+" NUH (nolock) " + CRLF
+cQryPrin +=         " on( NUH.NUH_FILIAL     = '"+xFilial("NUH")+"'" + CRLF
+cQryPrin +=         " and NUH.NUH_COD    = NXA.NXA_CLIPG " + CRLF
+cQryPrin +=         " and NUH.NUH_LOJA   = NXA.NXA_LOJPG "+ CRLF
+cQryPrin +=         " and NUH.D_E_L_E_T_ = ' ')  " + CRLF
+cQryPrin +=    " inner join "+RetSqlname("NRX")+" NRX (nolock) " + CRLF
+cQryPrin +=         " on( NRX.NRX_FILIAL     = '"+xFilial("NRX")+"'" + CRLF
+cQryPrin +=         " and NRX.NRX_COD    = NUH.NUH_CEMP " + CRLF
+cQryPrin +=         " and NRX.D_E_L_E_T_ = ' ')  " + CRLF
+cQryPrin +=    " left join " + RetSqlName("SU5") + " SU5 (nolock) " + CRLF
+cQryPrin +=          " on ( SU5.U5_FILIAL  = '" + xFilial("SU5") + "' " + CRLF
+cQryPrin +=          " and SU5.U5_CODCONT = NXA.NXA_CCONT " + CRLF
+cQryPrin +=          " and SU5.D_E_L_E_T_ = ' ' ) " + CRLF
+cQryPrin +=    " left join " + RetSqlName("NS7") + " NS7 (nolock) " + CRLF
+cQryPrin +=          " on ( NS7.NS7_FILIAL = '" + xFilial("NS7") + "' " + CRLF
+cQryPrin +=          " and NS7.NS7_COD    = NXA.NXA_CESCR " + CRLF
+cQryPrin +=          " and NS7.D_E_L_E_T_ = ' ' ) " + CRLF
+cQryPrin +=    " left join " + RetSqlName("CC2") + " CC2 (nolock) " + CRLF
+cQryPrin +=          " on ( CC2.CC2_FILIAL = '" + xFilial("CC2") + "' " + CRLF
+cQryPrin +=          " and CC2.CC2_CODMUN  = NS7.NS7_CMUNIC " + CRLF
+cQryPrin +=          " and CC2.CC2_EST = NS7.NS7_ESTADO " + CRLF
+cQryPrin +=          " and CC2.D_E_L_E_T_ = ' ') " + CRLF
+cQryPrin +=    " left join " + RetSqlName("SYA") + " SYA (nolock) " + CRLF
+cQryPrin +=          " on ( SYA.YA_FILIAL  = '" + xFilial("SYA") + "' " + CRLF
+cQryPrin +=          " and SYA.YA_CODGI   = NS7.NS7_CPAIS " + CRLF
+cQryPrin +=          " and SYA.D_E_L_E_T_ = ' ') " + CRLF
+cQryPrin +=    " left join " + RetSqlName("CTO") + " CTO (nolock) " + CRLF
+cQryPrin +=          " on ( CTO.CTO_FILIAL = '" + xFilial("CTO") + "' " + CRLF
+cQryPrin +=          " and CTO.CTO_MOEDA  = NXA.NXA_CMOEDA " + CRLF
+cQryPrin +=          " and CTO.D_E_L_E_T_ = ' ') " + CRLF
+cQryPrin +=    " left join " + RetSqlName("RD0") + " RD0 (nolock) " + CRLF
+cQryPrin +=          " on ( RD0.RD0_FILIAL = '" + xFilial("RD0") + "' " + CRLF
+cQryPrin +=          " and NXA.NXA_CPART  = RD0.RD0_CODIGO " + CRLF
+cQryPrin +=          " and RD0.D_E_L_E_T_ = ' ') " + CRLF
+cQryPrin +=    " where NXA.NXA_FILIAL = '" + xFilial("NXA") + "' " + CRLF
+cQryPrin +=      " and NXA.NXA_COD    = '" + cFatura + "' " + CRLF
+cQryPrin +=      " and NXA.NXA_CESCR  = '" + cCodEsc + "' " + CRLF
+cQryPrin +=      " and NXA.D_E_L_E_T_ = ' ' " + CRLF
+
+If Select("TRBPRIN")>0
+	DbSelectArea("TRBPRIN")
+	TRBPRIN->(DbCloseArea())
+Endif
+
+cTRBPRIN := ChangeQuery(cQryPrin)
+dbUseArea(.T., 'TOPCONN', TcGenQry( ,, cTRBPRIN ) ,"TRBPRIN", .T., .F.)
+
+aArqXml:={}
+DbSelectArea("TRBPRIN")
+If TRBPRIN->(!Eof())
+	Aadd(aArqXml,"<!-- ledes2000 Abril 2009 -->")
+	Aadd(aArqXml,"<?xml version='1.0' encoding='UTF-8' ?>")
+	Aadd(aArqXml,"<!DOCTYPE ledesxml SYSTEM 'http://www.ledes.org/ledes2000.dtd'>")
+	Aadd(aArqXml,"<ledesxml>")
+	
+	Do While TRBPRIN->(!Eof()) .And. lRet
+		cCodChv := TRBPRIN->NS7_COD
+		
+		Do While TRBPRIN->(!Eof()) .And. cCodChv == TRBPRIN->NS7_COD .And. lRet
+			
+			Aadd(aArqXml,Space(3)+"<firm>")
+			If !Empty(TRBPRIN->NS7_COD)
+				Aadd(aArqXml,Space(6)+"<if_tax_id>"+Alltrim(TRBPRIN->NS7_COD)+"</if_tax_id>")//Obrigatorio
+				Aadd(aArqXml,Space(6)+"<if_id>"+Alltrim(TRBPRIN->NS7_COD)+"</if_id>")        //Opcional
+			Endif
+			If !Empty(TRBPRIN->NS7_NOME)
+				Aadd(aArqXml,Space(6)+"<if_name>"+Alltrim(TRBPRIN->NS7_NOME)+"</if_name>")   //Obrigatorio
+			Endif
+			//=========================================
+			//OBRIGATORIO
+			//=========================================
+			Aadd(aArqXml,Space(6)+"<if_address>")
+			Aadd(aArqXml,Space(9)+"<address_info>")
+			If !Empty(TRBPRIN->NS7_END)
+				Aadd(aArqXml,Space(12)+"<address_1>"+Alltrim(TRBPRIN->NS7_END)+"</address_1>")
+			Endif
+			If !Empty(TRBPRIN->CC2_MUN)
+				Aadd(aArqXml,Space(12)+"<city>"+Alltrim(TRBPRIN->CC2_MUN)+"</city>")
+			Endif
+			If !Empty(TRBPRIN->NS7_ESTADO)
+				Aadd(aArqXml,Space(12)+"<state_province>"+Alltrim(TRBPRIN->NS7_ESTADO)+"</state_province>")
+			Endif
+			If !Empty(TRBPRIN->NS7_CEP)
+				Aadd(aArqXml,Space(12)+"<zip_postal_code>"+Alltrim(TRBPRIN->NS7_CEP)+"</zip_postal_code>")
+			Endif
+			If !Empty(TRBPRIN->NS7_TEL)
+				Aadd(aArqXml,Space(12)+"<phone>"+Alltrim(TRBPRIN->NS7_TEL)+"</phone>")
+				Aadd(aArqXml,Space(12)+"<fax>"+Alltrim(TRBPRIN->NS7_TEL)+"</fax>")
+			Endif
+			Aadd(aArqXml,Space(9)+"</address_info>")
+			Aadd(aArqXml,Space(6)+"</if_address>")
+			//=========================================
+			//OPCIONAL
+			//=========================================
+			Aadd(aArqXml,Space(6)+"<if_remit_address>")
+			Aadd(aArqXml,Space(9)+"<address_info>")
+			If !Empty(TRBPRIN->NS7_END)
+				Aadd(aArqXml,Space(12)+"<address_1>"+Alltrim(TRBPRIN->NS7_END)+"</address_1>")
+			Endif
+			If !Empty(TRBPRIN->CC2_MUN)
+				Aadd(aArqXml,Space(12)+"<city>"+Alltrim(TRBPRIN->CC2_MUN)+"</city>")
+			Endif
+			If !Empty(TRBPRIN->NS7_ESTADO)
+				Aadd(aArqXml,Space(12)+"<state_province>"+Alltrim(TRBPRIN->NS7_ESTADO)+"</state_province>")
+			Endif
+			If !Empty(TRBPRIN->NS7_CEP)
+				Aadd(aArqXml,Space(12)+"<zip_postal_code>"+Alltrim(TRBPRIN->NS7_CEP)+"</zip_postal_code>")
+			Endif
+			If !Empty(TRBPRIN->NS7_TEL)
+				Aadd(aArqXml,Space(12)+"<phone>"+Alltrim(TRBPRIN->NS7_TEL)+"</phone>")
+				Aadd(aArqXml,Space(12)+"<fax>"+Alltrim(TRBPRIN->NS7_TEL)+"</fax>")
+			Endif
+			Aadd(aArqXml,Space(9)+"</address_info>")
+			Aadd(aArqXml,Space(6)+"</if_remit_address>")
+			//=========================================
+			//OPCIONAL
+			//=========================================
+			If !Empty(TRBPRIN->NS7_CTNAC)
+				Aadd(aArqXml,Space(6)+"<if_billing_contact_iname>"+Alltrim(TRBPRIN->NS7_CTNAC)+"</if_billing_contact_iname>")
+				Aadd(aArqXml,Space(6)+"<if_billing_contact_fname>"+Alltrim(TRBPRIN->NS7_CTNAC)+"</if_billing_contact_fname>")
+			Endif
+			If !Empty(TRBPRIN->NXA_CPART)
+				Aadd(aArqXml,Space(6)+"<if_billing_contact_id>"+Alltrim(TRBPRIN->NXA_CPART)+"</if_billing_contact_id>")
+			Endif
+			If !Empty(TRBPRIN->NS7_TEL)
+				Aadd(aArqXml,Space(6)+"<if_billing_contact_phone>"+Alltrim(TRBPRIN->NS7_TEL)+"</if_billing_contact_phone>")
+				Aadd(aArqXml,Space(6)+"<if_billing_contact_fax>"+Alltrim(TRBPRIN->NS7_TEL)+"</if_billing_contact_fax>")
+			Endif
+			If !Empty(TRBPRIN->NS7_EMAIL)
+				Aadd(aArqXml,Space(6)+"<if_billing_contact_email>"+Alltrim(TRBPRIN->NS7_EMAIL)+"</if_billing_contact_email>")
+			Endif
+			//=========================================
+			//OBRIGATORIO
+			//=========================================
+			Aadd(aArqXml,Space(6)+"<source_app>SIGAPFS</source_app>")
+			Aadd(aArqXml,Space(6)+"<app_version>"+Alltrim(GetVersao(.F.)+GetRpoRelease())+"</app_version>")
+			//=========================================
+			//OPCIONAL-INCLUIR QDO POSSUI INFORMACAO
+			//DEFINIDA PARA A TAG EXTEND
+			//=========================================
+			//Aadd(aArqXml,Space(6)+"<extend_header vendor='Examen' app='billview' sequence='0' date='20000301'>")
+			//Aadd(aArqXml,Space(9)+"<extend_data>")
+			//Aadd(aArqXml,Space(12)+"<ext_name> </ext_name>")
+			//Aadd(aArqXml,Space(12)+"<ext_value> </ext_value>")
+			//Aadd(aArqXml,Space(9)+"</extend_data>")
+			//Aadd(aArqXml,Space(6)+"</extend_header>")
+			//=========================================
+			Aadd(aArqXml,Space(3)+"</firm>")
+			
+			Do While TRBPRIN->(!Eof()) .And. cCodChv == TRBPRIN->NS7_COD .And. lRet
+				
+				Aadd(aArqXml,Space(3)+"<client>")
+				If !Empty(TRBPRIN->NXA_CCLIEN+TRBPRIN->NXA_CLOJA) .Or. !Empty(TRBPRIN->NUH_CLIEBI)
+					Aadd(aArqXml,Space(6)+"<cl_id>"+Alltrim(Iif(Empty(TRBPRIN->NUH_CLIEBI), TRBPRIN->NXA_CCLIEN+TRBPRIN->NXA_CLOJA, TRBPRIN->NUH_CLIEBI))+"</cl_id>") //Opcional
+				Endif
+				If !Empty(TRBPRIN->NXA_RAZSOC)
+					Aadd(aArqXml,Space(6)+"<cl_name>"+Alltrim(TRBPRIN->NXA_RAZSOC)+"</cl_name>")               //Obrigatorio
+				Endif
+				//=========================================
+				//OBRIGATORIO
+				//=========================================
+				Aadd(aArqXml,Space(9)+"<cl_address>")
+				Aadd(aArqXml,Space(12)+"<address_info>")
+				If !Empty(TRBPRIN->NXA_ENDENT)
+					Aadd(aArqXml,Space(15)+"<address_1>"+Alltrim(TRBPRIN->NXA_ENDENT)+"</address_1>")
+				Endif
+				If !Empty(TRBPRIN->CC2_MUN)
+					Aadd(aArqXml,Space(15)+"<city>"+Alltrim(TRBPRIN->CC2_MUN)+"</city>")
+				Endif
+				If !Empty(TRBPRIN->NS7_ESTADO)
+					Aadd(aArqXml,Space(15)+"<state_province>"+Alltrim(TRBPRIN->NS7_ESTADO)+"</state_province>")
+				Endif
+				If !Empty(TRBPRIN->NS7_CEP)
+					Aadd(aArqXml,Space(15)+"<zip_postal_code>"+Alltrim(TRBPRIN->NS7_CEP)+"</zip_postal_code>")
+				Endif
+				If !Empty(TRBPRIN->NS7_TEL)
+					Aadd(aArqXml,Space(15)+"<phone>"+Alltrim(TRBPRIN->NS7_TEL)+"</phone>")
+					Aadd(aArqXml,Space(15)+"<fax>"+Alltrim(TRBPRIN->NS7_TEL)+"</fax>")
+				Endif
+				Aadd(aArqXml,Space(12)+"</address_info>")
+				Aadd(aArqXml,Space(9)+"</cl_address>")
+				//=========================================
+				//OPCIONAL
+				//=========================================
+				If !Empty(TRBPRIN->NXA_EMAIL)
+					Aadd(aArqXml,Space(6)+"<cl_email>"+Alltrim(TRBPRIN->NXA_EMAIL)+"</cl_email>")
+				Endif
+				If !Empty(TRBPRIN->U5_CONTAT)
+					Aadd(aArqXml,Space(6)+"<cl_contact_lname>"+Alltrim(TRBPRIN->U5_CONTAT)+"</cl_contact_lname>")
+					Aadd(aArqXml,Space(6)+"<cl_contact_fname>"+Alltrim(TRBPRIN->U5_CONTAT)+"</cl_contact_fname>")
+				Endif
+				If !Empty(TRBPRIN->NXA_CCLIEN+TRBPRIN->NXA_CLOJA)
+					Aadd(aArqXml,Space(6)+"<cl_tax_id>"+Alltrim(TRBPRIN->NXA_CCLIEN+TRBPRIN->NXA_CLOJA)+"</cl_tax_id>")
+				Endif
+				//=========================================
+				Aadd(aArqXml,Space(9)+"<invoice>")
+				If !Empty(TRBPRIN->NXA_COD)
+					Aadd(aArqXml,Space(12)+"<inv_id>"+Alltrim(TRBPRIN->NXA_COD)+"</inv_id>")                              //Obrigatorio
+				Endif
+				If !Empty(TRBPRIN->NXA_DTEMI)
+					Aadd(aArqXml,Space(12)+"<inv_date>"+Alltrim(TRBPRIN->NXA_DTEMI)+"</inv_date>")                        //Obrigatorio
+					Aadd(aArqXml,Space(12)+"<inv_due_date>"+Alltrim(TRBPRIN->NXA_DTEMI)+"</inv_due_date>")                //Opcional
+				Endif
+				
+				If cMoeEbi != cMoeFat
+					cMoeDesc := JurGetDados('CTO',1,xFilial('CTO')+ cMoeEbi, 'CTO_DESC')
+				Else
+					cMoeDesc := (TRBPRIN->CTO_DESC)
+				EndIf
+				
+				If !Empty(cMoeDesc)
+					Aadd(aArqXml,Space(12)+"<inv_currency>"+Alltrim(cMoeDesc)+"</inv_currency>")                 //Opcional
+				Endif
+				If !Empty(aPerFat)
+					Aadd(aArqXml,Space(12)+"<inv_start_date>"+Alltrim(DtoS(aPerFat[1]))+"</inv_start_date>")                     //Obrigatorio
+					Aadd(aArqXml,Space(12)+"<inv_end_date>"+Alltrim(DtoS(aPerFat[2]))+"</inv_end_date>")                         //Obrigatorio
+				Endif
+				NXA->( dbGoTo( TRBPRIN->RECNO_NXA ) )
+				cDescri := StrTran(NXA->NXA_TXTFAT, CRLF, " ")
+				If !Empty(cDescri)
+					Aadd(aArqXml,Space(12)+"<inv_desc>"+Alltrim(cDescri)+"</inv_desc>")                                  //Opcional
+				Endif
+				
+				dEmiFat :=  StoD(TRBPRIN->NXA_DTEMI) //JurGetDados('NXA',1,xFilial('NXA')+ cEscri + cFatura, 'NXA_DTEMI')
+				
+				nMInvPayTerms := TRBPRIN->NXA_VLDESC
+				aValor := JA201FConv( cMoeEbi, cMoeFat, nMInvPayTerms, '8', dEmiFat, , , , cCodEsc, cFatura )
+				If !Empty(aValor[4])
+					Alert(aValor[4])
+					lRet := .F.
+					Exit
+				Else
+					nMInvPayTerms := Round(aValor[1],2)
+				EndIf
+				
+				nMInvTotDue   := TRBPRIN->INV_TOTAL_NET_DUE
+				aValor := JA201FConv( cMoeEbi, cMoeFat, nMInvTotDue, '8', dEmiFat, , , , cCodEsc, cFatura )
+				If !Empty(aValor[4])
+					Alert(aValor[4])
+					lRet := .F.
+					Exit
+				Else
+					nMInvTotDue := Round(aValor[1],2)
+				EndIf
+				
+				nMInvGenDisc  := TRBPRIN->(NXA_IRRF+NXA_PIS+NXA_COFINS+NXA_CSLL+NXA_INSS+NXA_ISS)
+				aValor := JA201FConv( cMoeEbi, cMoeFat, nMInvGenDisc, '8', dEmiFat, , , , cCodEsc, cFatura )
+				If !Empty(aValor[4])
+					Alert(aValor[4])
+					lRet := .F.
+					Exit
+				Else
+					nMInvGenDisc := Round(aValor[1],2)
+				EndIf
+				
+				Aadd(aArqXml,Space(12)+"<inv_payment_terms>"+Alltrim(Str(nMInvPayTerms))+"</inv_payment_terms>")//Opcional
+				Aadd(aArqXml,Space(12)+"<inv_generic_discount>"+Alltrim(Str(nMInvGenDisc))+"</inv_generic_discount>")//Opcional
+				Aadd(aArqXml,Space(12)+"<inv_total_net_due>"+Alltrim(Str(nMInvTotDue))+"</inv_total_net_due>")//Obrigatorio
+				
+				cQryMatter := " SELECT NXC.NXC_CESCR||NXC.NXC_CFATUR AS ESCR_COD, " + CRLF
+				cQryMatter += "        NXC.*, " + CRLF
+				cQryMatter += "        NVE.NVE_TITULO, NVE.NVE_CPGEBI, NVE.NVE_MATTER, NVE.NVE_TITEBI, NT7.NT7_TITULO " + CRLF
+				cQryMatter += "   FROM " + RetSqlname("NXC") + " NXC " + CRLF
+				cQryMatter += "  INNER JOIN " + RetSqlname("NVE") + " NVE  " + CRLF
+				cQryMatter += "     ON (NVE.NVE_FILIAL = '" + xFilial("NVE") + "' " + CRLF
+				cQryMatter += "    AND  NXC.NXC_CCLIEN = NVE.NVE_CCLIEN " + CRLF
+				cQryMatter += "    AND  NXC.NXC_CLOJA  = NVE.NVE_LCLIEN " + CRLF
+				cQryMatter += "    AND  NXC.NXC_CCASO  = NVE.NVE_NUMCAS " + CRLF
+				cQryMatter += "    AND  NVE.D_E_L_E_T_ = ' ') " + CRLF
+				cQryMatter += "   LEFT OUTER JOIN " + RetSqlname("NT7") + " NT7  " + CRLF
+				cQryMatter += "     ON (NT7.NT7_FILIAL = '" + xFilial("NT7") + "' " + CRLF
+				cQryMatter += "    AND  NXC.NXC_CCLIEN = NT7.NT7_CCLIEN" + CRLF
+				cQryMatter += "    AND  NXC.NXC_CLOJA  = NT7.NT7_CLOJA" + CRLF
+				cQryMatter += "    AND  NXC.NXC_CCASO  = NT7.NT7_CCASO" + CRLF
+				cQryMatter += "    AND  NT7.NT7_CIDIOM = '" + TRBPRIN->NXA_CIDIO + "' " + CRLF
+				cQryMatter += "    AND  NT7.NT7_REV    = '1'" + CRLF
+				cQryMatter += "    AND  NT7.D_E_L_E_T_ = ' ') " + CRLF
+				cQryMatter += "  WHERE NXC.NXC_FILIAL = '" + xFilial("NXC") + "'  " + CRLF
+				cQryMatter += "    AND NXC.NXC_CESCR  = '" + TRBPRIN->NXA_CESCR + "' " + CRLF
+				cQryMatter += "    AND NXC.NXC_CFATUR = '" + TRBPRIN->NXA_COD + "' " + CRLF
+				cQryMatter += "    AND NXC.D_E_L_E_T_ = ' ' " + CRLF
+				
+				If Select("TRBMATT")>0
+					DbSelectArea("TRBMATT")
+					TRBMATT->(DbCloseArea())
+				Endif
+				
+				cTRBMatter := ChangeQuery(cQryMatter)
+				dbUseArea(.T., 'TOPCONN', TcGenQry( ,, cTRBMatter ) ,"TRBMATT", .T., .F.)
+				
+				//Percentual do pagador da fatura
+				nPercFat := (TRBPRIN->NXA_PERFAT / 100)
+				
+				DbSelectArea("TRBMATT")
+				TRBMATT->(dbGoTop())
+				
+				If TRBMATT->(!Eof())
+					Aadd(aArqXml,Space(12)+"<matter>")
+					
+					Do While TRBMATT->(!Eof()) .And. lRet
+						If !Empty(TRBMATT->NVE_CPGEBI)
+							Aadd(aArqXml,Space(15)+"<cl_matter_id>"+Alltrim(TRBMATT->NVE_CPGEBI)+"</cl_matter_id>")//Opcional
+						Endif
+						If Empty(TRBMATT->NVE_MATTER)
+							JurEbilLog(aLog, "<lf_matter_id>", STR0025 + TRBMATT->(NXC_CCLIEN+'/'+NXC_CLOJA+'/'+NXC_CCASO)+ CRLF + STR0022 +"<lf_matter_id>"+ STR0023 +'"'+ RetTitle('NVE_MATTER') +'"'+ STR0024 ) //#"A tag obrigatória " ## " referente ao campo "### " não foi prenchida!"
+						Endif
+						Aadd(aArqXml,Space(15)+"<lf_matter_id>"+Alltrim(TRBMATT->NVE_MATTER)+"</lf_matter_id>")//Obrigatorio
+						
+						If !Empty(TRBMATT->NVE_TITEBI)
+							Aadd(aArqXml,Space(15)+"<matter_name>"+Alltrim(TRBMATT->NVE_TITEBI)+"</matter_name>")//Obrigatorio
+							Aadd(aArqXml,Space(15)+"<matter_desc>"+Alltrim(TRBMATT->NVE_TITEBI)+"</matter_desc>")//Opcional
+						Else
+							If !Empty(TRBMATT->NT7_TITULO)
+								Aadd(aArqXml,Space(15)+"<matter_name>"+Alltrim(TRBMATT->NT7_TITULO)+"</matter_name>")//Obrigatorio
+								Aadd(aArqXml,Space(15)+"<matter_desc>"+Alltrim(TRBMATT->NT7_TITULO)+"</matter_desc>")//Opcional
+							Else
+								Aadd(aArqXml,Space(15)+"<matter_name>"+Alltrim(TRBMATT->NVE_TITULO)+"</matter_name>")//Obrigatorio
+								Aadd(aArqXml,Space(15)+"<matter_desc>"+Alltrim(TRBMATT->NVE_TITULO)+"</matter_desc>")//Opcional
+							Endif
+						EndIf
+						If !Empty(TRBPRIN->RD0_NOME)
+							Aadd(aArqXml,Space(15)+"<lf_managing_contact_lname>"+Alltrim(TRBPRIN->RD0_NOME)+"</lf_managing_contact_lname>")//Obrigatorio
+							Aadd(aArqXml,Space(15)+"<lf_managing_contact_fname>"+Alltrim(TRBPRIN->RD0_NOME)+"</lf_managing_contact_fname>")//Obrigatorio
+						Endif
+						//Aadd(aArqXml,Space(15)+"<lf_contact_id></lf_contact_id>")//Opcional
+						If !Empty(TRBPRIN->NS7_TEL)
+							Aadd(aArqXml,Space(15)+"<lf_contact_phone>"+Alltrim(TRBPRIN->NS7_TEL)+"</lf_contact_phone>")//Opcional
+						Endif
+						If !Empty(TRBPRIN->NS7_EMAIL)
+							Aadd(aArqXml,Space(15)+"<lf_contact_email>"+Alltrim(TRBPRIN->NS7_EMAIL)+"</lf_contact_email>")//Opcional
+						Endif
+						//Aadd(aArqXml,Space(15)+"<cl_matter_var_1> </cl_matter_var_1>")//Opcional
+						//Aadd(aArqXml,Space(15)+"<cl_matter_var_2> </cl_matter_var_2>")//Opcional
+						If !Empty(TRBPRIN->NS7_CTNAC)
+							Aadd(aArqXml,Space(15)+"<cl_contact_lname>"+Alltrim(TRBPRIN->NS7_CTNAC)+"</cl_contact_lname>")//Obrigatorio
+							Aadd(aArqXml,Space(15)+"<cl_contact_fname>"+Alltrim(TRBPRIN->NS7_CTNAC)+"</cl_contact_fname>")//Obrigatorio
+						Endif
+						//Aadd(aArqXml,Space(15)+"<cl_contact_id> </cl_contact_id>") //Opcional
+						If !Empty(TRBPRIN->NS7_TEL)
+							Aadd(aArqXml,Space(15)+"<cl_contact_phone>"+Alltrim(TRBPRIN->NS7_TEL)+"</cl_contact_phone>")//Opcional
+						Endif
+						If !Empty(TRBPRIN->NS7_EMAIL)
+							Aadd(aArqXml,Space(15)+"<cl_contact_email>"+Alltrim(TRBPRIN->NS7_EMAIL)+"</cl_contact_email>")//Opcional
+						Endif
+						
+						nMTotDetFees := (TRBMATT->NXC_VLHFAT - TRBMATT->NXC_VLTAB)
+						aValor := JA201FConv( cMoeEbi, cMoeFat, nMTotDetFees, '8', dEmiFat, , , , cCodEsc, cFatura )
+						If !Empty(aValor[4])
+							Alert(aValor[4])
+							lRet := .F.
+							Exit
+						Else
+							nMTotDetFees := Round(aValor[1],2)
+							cMTotDetFees := Alltrim(Str(nMTotDetFees))
+						EndIf
+						
+						nMTotDetExp  := (TRBMATT->NXC_VLDESP + TRBMATT->NXC_VLTAB)
+						aValor := JA201FConv( cMoeEbi, cMoeFat, nMTotDetExp, '8', dEmiFat, , , , cCodEsc, cFatura )
+						If !Empty(aValor[4])
+							Alert(aValor[4])
+							lRet := .F.
+							Exit
+						Else
+							nMTotDetExp := Round(aValor[1],2)
+							cMTotDetExp := Alltrim(Str(nMTotDetExp ))
+						EndIf
+						
+						nMNetFees    := (TRBMATT->NXC_VLHFAT - TRBMATT->NXC_VLTAB)
+						aValor := JA201FConv( cMoeEbi, cMoeFat, nMNetFees, '8', dEmiFat, , , , cCodEsc, cFatura )
+						If !Empty(aValor[4])
+							Alert(aValor[4])
+							lRet := .F.
+							Exit
+						Else
+							nMNetFees := Round(aValor[1],2)
+							cMNetFees := Alltrim(Str(nMNetFees   ))
+						EndIf
+						
+						nMNetExp     := (TRBMATT->NXC_VLDESP + TRBMATT->NXC_VLTAB)
+						aValor := JA201FConv( cMoeEbi, cMoeFat, nMNetExp, '8', dEmiFat, , , , cCodEsc, cFatura )
+						If !Empty(aValor[4])
+							Alert(aValor[4])
+							lRet := .F.
+							Exit
+						Else
+							nMNetExp := Round(aValor[1],2)
+							cMNetExp := Alltrim(Str(nMNetExp    ))
+						EndIf
+						
+						nMAdjFees    := (TRBMATT->NXC_DRATF)
+						aValor := JA201FConv( cMoeEbi, cMoeFat, nMAdjFees, '8', dEmiFat, , , , cCodEsc, cFatura )
+						If !Empty(aValor[4])
+							Alert(aValor[4])
+							lRet := .F.
+							Exit
+						Else
+							nMAdjFees := Round(aValor[1],2)
+							cMAdjFees := Alltrim(Str(nMAdjFees   ))
+						EndIf
+						
+						
+						nMTotalDue   := nMNetFees + nMNetExp
+						aValor := JA201FConv( cMoeEbi, cMoeFat, nMTotalDue, '8', dEmiFat, , , , cCodEsc, cFatura )
+						If !Empty(aValor[4])
+							Alert(aValor[4])
+							lRet := .F.
+							Exit
+						Else
+							nMTotalDue := Round(aValor[1],2)
+							cMTotalDue := Alltrim(Str(nMTotalDue  ))
+						EndIf
+						
+						//Aadd(aArqXml,Space(15)+"<eft_agreement_number> </eft_agreement_number>")//Opcional
+						//Aadd(aArqXml,Space(15)+"<matter_billing_type>TM</matter_billing_type>")//Opcional
+						Aadd(aArqXml,Space(15)+"<matter_final_bill>N</matter_final_bill>")//Obrigatorio
+						Aadd(aArqXml,Space(15)+"<matter_total_detail_fees>"+cMTotDetFees+"</matter_total_detail_fees>")//Obrigatorio
+						Aadd(aArqXml,Space(15)+"<matter_total_detail_exp>"+cMTotDetExp+"</matter_total_detail_exp>")//Obrigatorio
+						//Aadd(aArqXml,Space(15)+"<matter_tax_on_fees>0.00</matter_adj_on_fees>")
+						//Aadd(aArqXml,Space(15)+"<matter_tax_on_exp>0.00</matter_adj_on_exp>")
+						Aadd(aArqXml,Space(15)+"<matter_adj_on_fees>"+cMAdjFees+"</matter_adj_on_fees>")//Obrigatorio
+						Aadd(aArqXml,Space(15)+"<matter_adj_on_exp>0.00</matter_adj_on_exp>")//Obrigatorio
+						//Aadd(aArqXml,Space(15)+"<matter_perc_shar_fees>0.00</matter_perc_shar_fees>")//Opcional
+						//Aadd(aArqXml,Space(15)+"<matter_perc_shar_exp>0.00</matter_perc_shar_exp>")//Opcional
+						Aadd(aArqXml,Space(15)+"<matter_net_fees>"+cMNetFees+"</matter_net_fees>")//Obrigatorio
+						Aadd(aArqXml,Space(15)+"<matter_net_exp>"+cMNetExp+"</matter_net_exp>")//Obrigatorio
+						Aadd(aArqXml,Space(15)+"<matter_total_due>"+cMTotalDue+"</matter_total_due>")//Obrigatorio
+						
+						cQryTkSum := " select NXD.NXD_CESCR||NXD.NXD_CFATUR as ESCR_COD, " + CRLF
+						cQryTkSum += "        NXD.*, " + CRLF
+						cQryTkSum += "        RD0.RD0_NOME, " + CRLF
+						cQryTkSum += "        NS2.NS2_CCATE, " + CRLF
+						cQryTkSum += "        NRV.NRV_CCATE, " + CRLF
+						cQryTkSum += "        RD0.RD0_SIGLA, " + CRLF
+						//cQryTkSum += "        round(( NXD.NXD_HFREV * ( NXA.NXA_PERFAT / 100 ) ) * NXD.NXD_VLHORA, 2) as TK_COST, " + CRLF
+						cQryTkSum += "        NXA.NXA_PERFAT, " + CRLF
+						cQryTkSum += "        NUH.NUH_CEMP, " + CRLF
+						cQryTkSum += "        NUR.NUR_CCAT " + CRLF
+						cQryTkSum += " from   "+RetSqlname("NXA")+" NXA (NOLOCK) " + CRLF
+						
+						cQryTkSum += "        inner join "+RetSqlname("NXD")+" NXD (nolock)" + CRLF
+						cQryTkSum += "             on( NXD.NXD_FILIAL     = '"+xFilial("NXD")+"'" + CRLF
+						cQryTkSum += "                 and NXD.NXD_CESCR  = NXA.NXA_CESCR" + CRLF
+						cQryTkSum += "                 and NXD.NXD_CFATUR = NXA.NXA_COD" + CRLF
+						
+						cQryTkSum += "                 and NXD.NXD_CCLIEN = '" +TRBMATT->NXC_CCLIEN+ "'" + CRLF
+						cQryTkSum += "                 and NXD.NXD_CLOJA  = '" +TRBMATT->NXC_CLOJA+ "'" + CRLF
+						cQryTkSum += "                 and NXD.NXD_CCASO  = '" +TRBMATT->NXC_CCASO+ "'" + CRLF
+						
+						cQryTkSum += "                 and NXD.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryTkSum += "        inner join "+RetSqlname("RD0")+" RD0 (nolock)" + CRLF
+						cQryTkSum += "             on( RD0.RD0_FILIAL     = '"+xFilial("RD0")+"'" + CRLF
+						cQryTkSum += "                 and RD0.RD0_CODIGO = NXD.NXD_CPART" + CRLF
+						cQryTkSum += "                 and RD0.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryTkSum += "        inner join "+RetSqlname("NUR")+" NUR (nolock)" + CRLF
+						cQryTkSum += "             on( NUR.NUR_FILIAL     = '"+xFilial("NUR")+"'" + CRLF
+						cQryTkSum += "                 and NUR.NUR_CPART  = NXD.NXD_CPART" + CRLF
+						cQryTkSum += "                 and NUR.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryTkSum += "        inner join "+RetSqlname("NUH")+" NUH (nolock) " + CRLF
+						cQryTkSum += "             on( NUH.NUH_FILIAL     = '"+xFilial("NUH")+"'" + CRLF
+						cQryTkSum += "                 and NUH.NUH_COD    = '" +TRBPRIN->NXA_CLIPG+ "'"+ CRLF
+						cQryTkSum += "                 and NUH.NUH_LOJA   = '" +TRBPRIN->NXA_LOJPG+ "'"+ CRLF
+						cQryTkSum += "                 and NUH.D_E_L_E_T_ = ' ')  " + CRLF
+						
+						cQryTkSum += "        left join "+RetSqlname("NRX")+" NRX (nolock) " + CRLF
+						cQryTkSum += "             on( NRX.NRX_FILIAL     = '"+xFilial("NRX")+"'" + CRLF
+						cQryTkSum += "                 and NRX.NRX_COD    = NUH.NUH_CEMP" + CRLF
+						cQryTkSum += "                 and NRX.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryTkSum += "        left join "+RetSqlname("NS2")+" NS2 (nolock)" + CRLF
+						cQryTkSum += "             on( NS2.NS2_FILIAL     = '"+xFilial("NS2")+"'" + CRLF
+						cQryTkSum += "                 and NS2.NS2_CCATEJ = NUR.NUR_CCAT" + CRLF
+						cQryTkSum += "                 and NS2.NS2_CDOC   = NRX.NRX_CDOC" + CRLF
+						cQryTkSum += "                 and NS2.D_E_L_E_T_ = ' ') " + CRLF
+						
+						cQryTkSum += "        left join "+RetSqlname("NRV")+" NRV (nolock)" + CRLF
+						cQryTkSum += "             on( NRV.NRV_FILIAL     = '"+xFilial("NRV")+"'" + CRLF
+						cQryTkSum += "                 and NRV.NRV_CDOC   = NS2.NS2_CDOC" + CRLF
+						cQryTkSum += "                 and NRV.NRV_COD    = NS2.NS2_CCATE" + CRLF
+						cQryTkSum += "                 and NRV.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryTkSum += " where  NXA.NXA_FILIAL     = '"+xFilial("NXA")+"' " + CRLF
+						cQryTkSum += "        and NXA.NXA_CESCR  = '"+TRBPRIN->NXA_CESCR+"' " + CRLF
+						cQryTkSum += "        and NXA.NXA_COD    = '"+TRBPRIN->NXA_COD+"'" + CRLF
+						cQryTkSum += "        and NXA.D_E_L_E_T_ = ' ' " + CRLF
+						
+						If Select("TRBTK")>0
+							DbSelectArea("TRBTK")
+							TRBTK->(DbCloseArea())
+						Endif
+						
+						cTRBTkSum := ChangeQuery(cQryTkSum)
+						dbUseArea(.T., 'TOPCONN', TcGenQry( ,, cTRBTkSum ) ,"TRBTK", .T., .F.)
+						
+						DbSelectArea("TRBTK")
+						TRBTK->(dbGoTop())
+						If TRBTK->(!Eof())
+							Do While TRBTK->(!Eof()) .And. lRet
+								//=========================================
+								//OBRIGATORIO
+								//=========================================
+								Aadd(aArqXml,Space(15)+"<tk_sum>")
+								If !Empty(TRBTK->NXD_CPART)
+									Aadd(aArqXml,Space(18)+"<tk_id>"+Alltrim(TRBTK->NXD_CPART)+"</tk_id>")
+								Endif
+								If !Empty(TRBTK->RD0_NOME)
+									Aadd(aArqXml,Space(18)+"<tk_lname>"+Alltrim(TRBTK->RD0_NOME)+"</tk_lname>")
+									Aadd(aArqXml,Space(18)+"<tk_fname>"+Alltrim(TRBTK->RD0_NOME)+"</tk_fname>")
+								Endif
+								If !Empty(TRBTK->NRV_CCATE)
+									Aadd(aArqXml,Space(18)+"<tk_level>"+Alltrim(TRBTK->NRV_CCATE)+"</tk_level>")
+								Endif
+								
+								nValor := (TRBTK->NXD_VLHORA)
+								aValor := JA201FConv( cMoeEbi, (TRBTK->NXD_CMOEDT), nValor, '8', dEmiFat, , , , cCodEsc, cFatura )
+								If !Empty(aValor[4])
+									Alert(aValor[4])
+									lRet := .F.
+									Exit
+								Else
+									nValor := Round(aValor[1],2)
+								EndIf
+								
+								Aadd(aArqXml,Space(18)+"<tk_rate>"+Alltrim(Str(nValor))+"</tk_rate>")
+								
+								nTkHours := ((TRBTK->NXD_HFREV+TRBTK->NXD_HFCLI)* nPercFat)
+								
+								Aadd(aArqXml,Space(18)+"<tk_hours>"+Alltrim(Str(nTkHours))+"</tk_hours>")
+								
+								nTkCost := nTkHours * nValor
+								
+								Aadd(aArqXml,Space(18)+"<tk_cost>"+Alltrim(Str(nTkCost))+"</tk_cost>")
+								Aadd(aArqXml,Space(15)+"</tk_sum>")
+								
+								TRBTK->(DbSkip())
+							EndDo
+						Endif
+						
+						cQryFee := " select" + CRLF
+						cQryFee += "     NUE.*, " + CRLF
+						cQryFee += "     NS0.NS0_CATIV, " + CRLF
+						cQryFee += "     NRZ.NRZ_CTAREF, " + CRLF
+						cQryFee += "     NUHB.NUH_CEMP, " + CRLF
+						cQryFee += "     NUR.NUR_CCAT, " + CRLF
+						cQryFee += "     NRV.NRV_CCATE, " + CRLF
+						cQryFee += "     RD0.RD0_SIGLA, " + CRLF
+						cQryFee += "     NRY.NRY_CFASE,  " + CRLF
+						cQryFee += "     NUE.R_E_C_N_O_ NUERECNO  " + CRLF
+						
+						cQryFee += " from" + CRLF
+						cQryFee += "     "+RetSqlname("NW0")+" NW0(nolock)" + CRLF
+						
+						cQryFee += "     inner join "+RetSqlname("NUE")+" NUE (nolock)" + CRLF
+						cQryFee += "         on( NUE.NUE_FILIAL     = '"+xFilial("NUE")+"'" + CRLF
+						cQryFee += "             and NUE.NUE_COD    = NW0.NW0_CTS" + CRLF
+						cQryFee += "             and NUE.NUE_CCLIEN = '" +TRBMATT->NXC_CCLIEN+ "'" + CRLF
+						cQryFee += "             and NUE.NUE_CLOJA  = '" +TRBMATT->NXC_CLOJA+ "'" + CRLF
+						cQryFee += "             and NUE.NUE_CCASO  = '" +TRBMATT->NXC_CCASO+ "'" + CRLF
+						cQryFee += "             and NUE.NUE_VALOR1 > 0" + CRLF
+						cQryFee += "             and NUE.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryFee += "     inner join "+RetSqlname("NUR")+" NUR (nolock)" + CRLF
+						cQryFee += "         on( NUR.NUR_FILIAL     = '"+xFilial("NUR")+"'" + CRLF
+						cQryFee += "             and NUR.NUR_CPART  = NUE.NUE_CPART2" + CRLF
+						cQryFee += "             and NUR.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryFee += "     inner join "+RetSqlname("RD0")+" RD0 (nolock)" + CRLF
+						cQryFee += "         on( RD0.RD0_FILIAL     = '"+xFilial("RD0")+"'" + CRLF
+						cQryFee += "             and RD0.RD0_CODIGO = NUR.NUR_CPART " + CRLF
+						cQryFee += "             and RD0.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryFee +=     " left join " + RetSqlName("NUH") + " NUH (nolock)" + CRLF
+						cQryFee +=         " on( NUH.NUH_FILIAL = '" + xFilial("NUH") + "'" + CRLF
+						cQryFee +=             " and NUH.NUH_COD =  '" +TRBPRIN->NXA_CLIPG+ "'"+ CRLF
+						cQryFee +=             " and NUH.NUH_LOJA = '" +TRBPRIN->NXA_LOJPG+ "'"+ CRLF
+						cQryFee +=             " and NUH.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryFee +=     " left join " + RetSqlName("NUH") + " NUHB (nolock) " + CRLF
+						cQryFee +=         "  on( NUHB.NUH_FILIAL     = '" + xFilial("NUH") + "'" + CRLF
+						cQryFee +=             "  and NUHB.NUH_COD    = NUE.NUE_CCLIEN " + CRLF
+						cQryFee +=             "  and NUHB.NUH_LOJA   = NUE.NUE_CLOJA " + CRLF
+						cQryFee +=             "  and NUHB.NUH_CEMP   = NUH.NUH_CEMP " + CRLF
+						cQryFee +=             "  and NUHB.D_E_L_E_T_ = ' ' ) " + CRLF
+						
+						cQryFee += "     left join "+RetSqlname("NRX")+" NRX (nolock)" + CRLF
+						cQryFee += "         on( NRX.NRX_FILIAL     = '"+xFilial("NRX")+"'" + CRLF
+						cQryFee += "             and NRX.NRX_COD    = NUH.NUH_CEMP" + CRLF
+						cQryFee += "             and NRX.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryFee += "     left join "+RetSqlname("NS2")+" NS2 (nolock)" + CRLF
+						cQryFee += "             on( NS2.NS2_FILIAL     = '"+xFilial("NS2")+"'" + CRLF
+						cQryFee += "                 and NS2.NS2_CCATEJ = NUR.NUR_CCAT" + CRLF
+						cQryFee += "                 and NS2.NS2_CDOC   = NRX.NRX_CDOC" + CRLF
+						cQryFee += "                 and NS2.D_E_L_E_T_ = ' ') " + CRLF
+						
+						cQryFee += "     left join "+RetSqlname("NRV")+" NRV (nolock)" + CRLF
+						cQryFee += "             on( NRV.NRV_FILIAL     = '"+xFilial("NRV")+"'" + CRLF
+						cQryFee += "                 and NRV.NRV_CDOC   = NS2.NS2_CDOC" + CRLF
+						cQryFee += "                 and NRV.NRV_COD    = NS2.NS2_CCATE" + CRLF
+						cQryFee += "                 and NRV.D_E_L_E_T_ = ' ')" + CRLF
+						
+						cQryFee += "     left join "+RetSqlname("NS0")+" NS0 (nolock)" + CRLF
+						cQryFee += "         on( NS0.NS0_FILIAL     = '"+xFilial("NS0")+"'" + CRLF
+						cQryFee += "             and NS0.NS0_CDOC   = NRX.NRX_CDOC" + CRLF
+						cQryFee += "             and NS0.NS0_CATIV  = NUE.NUE_CTAREB" + CRLF
+						cQryFee += "             and NS0.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryFee += "     left join "+RetSqlname("NRY")+" NRY (nolock)" + CRLF
+						cQryFee += "         on( NRY.NRY_FILIAL     = '"+xFilial("NRY")+"'" + CRLF
+						cQryFee += "             and NRY.NRY_CDOC   = NRX.NRX_CDOC" + CRLF
+						cQryFee += "             and NRY.NRY_CFASE  = NUE.NUE_CFASE" + CRLF
+						cQryFee += "             and NRY.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryFee += "     left join "+RetSqlname("NRZ")+" NRZ (nolock)" + CRLF
+						cQryFee += "         on( NRZ.NRZ_FILIAL     = '"+xFilial("NRZ")+"'" + CRLF
+						cQryFee += "             and NRZ.NRZ_CDOC   = NRX.NRX_CDOC" + CRLF
+						cQryFee += "             and NRZ.NRZ_CTAREF = NUE.NUE_CTAREF" + CRLF
+						cQryFee += "             and NRZ.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryFee += " where" + CRLF
+						cQryFee += "     NW0.NW0_FILIAL     = '"+xFilial("NW0")+"'" + CRLF
+						cQryFee += "     and NW0.NW0_CESCR  = '"+TRBPRIN->NXA_CESCR+"'" + CRLF
+						cQryFee += "     and NW0.NW0_CFATUR = '"+TRBPRIN->NXA_COD+"' " + CRLF
+						cQryFee += "     and NW0.D_E_L_E_T_ = ' ' " + CRLF
+						cQryFee += " order by NUE.NUE_DATATS, NUE.NUE_COD " + CRLF
+						
+						If Select("TRBFEE")>0
+							DbSelectArea("TRBFEE")
+							TRBFEE->(DbCloseArea())
+						Endif
+						
+						cTRBFee := ChangeQuery(cQryFee)
+						dbUseArea(.T., 'TOPCONN', TcGenQry( ,, cTRBFee ) ,"TRBFEE", .T., .F.)
+						
+						DbSelectArea("TRBFEE")
+						TRBFEE->(dbGoTop())
+						If TRBFEE->(!Eof())
+							Do While TRBFEE->(!Eof()) .And. lRet
+								Aadd(aArqXml,Space(15)+"<fee>")
+								If !Empty(TRBFEE->NUE_DATATS)
+									Aadd(aArqXml,Space(18)+"<charge_date>"+Alltrim(TRBFEE->NUE_DATATS)+"</charge_date>")//Obrigatorio
+								Endif
+								If !Empty(TRBFEE->NUE_CPART2)
+									Aadd(aArqXml,Space(18)+"<tk_id>"+Alltrim(TRBFEE->NUE_CPART2)+"</tk_id>")//Obrigatorio
+								Endif
+								
+								NUE->( dbGoTo(TRBFEE->NUERECNO ))
+								cDescri := StrTran(NUE->NUE_DESC, CRLF, " ")
+								If !Empty(cDescri)
+									Aadd(aArqXml,Space(18)+"<charge_desc>"+Alltrim(cDescri)+"</charge_desc>")//Obrigatorio
+								Endif
+								
+								If !Empty(TRBFEE->NUE_CTAREF)
+									Aadd(aArqXml,Space(18)+"<acca_task>"+Alltrim(TRBFEE->NRZ_CTAREF)+"</acca_task>")//Opcional
+								Endif
+								If !Empty(TRBFEE->NS0_CATIV)
+									Aadd(aArqXml,Space(18)+"<acca_activity>"+Alltrim(TRBFEE->NS0_CATIV)+"</acca_activity>")//Opcional
+								Endif
+								If !Empty(TRBFEE->NUE_CCLIEN+TRBFEE->NUE_CLOJA)
+									Aadd(aArqXml,Space(18)+"<cl_code_1>"+Alltrim(TRBFEE->NUE_CCLIEN+TRBFEE->NUE_CLOJA)+"</cl_code_1>")//Opcional
+									Aadd(aArqXml,Space(18)+"<cl_code_2>"+Alltrim(TRBFEE->NUE_CCLIEN+TRBFEE->NUE_CLOJA)+"</cl_code_2>")//Opcional
+								Endif
+								
+								nValor1 := TRBFEE->NUE_VALOR1
+								aValor := JA201FConv( cMoeEbi, TRBFEE->NUE_CMOED1, nValor1, '8', dEmiFat, , , , cCodEsc, cFatura )
+								If !Empty(aValor[4])
+									Alert(aValor[4])
+									lRet := .F.
+									Exit
+								Else
+									nValor1 := aValor[1]
+								EndIf
+								
+								nValorH := TRBFEE->NUE_VALORH
+								aValor := JA201FConv( cMoeEbi, TRBFEE->NUE_CMOED1, nValorH, '8', dEmiFat, , , , cCodEsc, cFatura )
+								If !Empty(aValor[4])
+									Alert(aValor[4])
+									lRet := .F.
+									Exit
+								Else
+									nValorH := aValor[1]
+								EndIf
+								
+								nFeeUnit       := TRBFEE->NUE_TEMPOR * nPercFat
+								nFeeRate       := Round(nValorH,4)
+								nFeeBaseAmount := Round(nValor1 * nPercFat,2)
+								nFeeTotAmount  := nFeeBaseAmount
+								
+								cFeeUnit       := Alltrim(Str(nFeeUnit      ))
+								cFeeUnit       := JURA144C1(2, 3, cFeeUnit)
+								cFeeRate       := Alltrim(Str(nFeeRate      ))
+								cFeeBaseAmount := Alltrim(Str(nFeeBaseAmount))
+								cFeeTotAmount  := Alltrim(Str(nFeeTotAmount ))
+								
+								Aadd(aArqXml,Space(18)+"<charge_type>U</charge_type>")//Obrigatorio
+								If !Empty(cFeeUnit)
+									Aadd(aArqXml,Space(18)+"<units>"+cFeeUnit+"</units>")//Obrigatorio
+								Endif
+								
+								Aadd(aArqXml,Space(18)+"<rate>"+cFeeRate+"</rate>")//Obrigatorio
+								Aadd(aArqXml,Space(18)+"<base_amount>"+cFeeBaseAmount+"</base_amount>")//Obrigatorio
+								Aadd(aArqXml,Space(18)+"<total_amount>"+cFeeTotAmount+"</total_amount>")//Obrigatorio
+								Aadd(aArqXml,Space(15)+"</fee>")
+								
+								aLog := LD98VlLanc(TRBFEE->NUE_COD, TRBFEE->NUE_CCLIEN, TRBFEE->NUE_CLOJA, TRBFEE->NUE_CCASO, TRBFEE->NUH_CEMP,;
+									TRBFEE->NRV_CCATE , TRBFEE->NUR_CCAT, TRBFEE->RD0_SIGLA, TRBFEE->NRY_CFASE, TRBFEE->NRZ_CTAREF, TRBFEE->NS0_CATIV, "TS", aLog, "cEscEbi", "cEscrit" )
+								
+								lTemTS := .T.
+								
+								TRBFEE->(DbSkip())
+
+							EndDo
+						Else
+							lTemTS := lTemTS .or. .F.
+						Endif
+						
+						
+						cQryExpens := " select expenses.*" + CRLF
+						cQryExpens += " from" + CRLF
+						cQryExpens += "     (select" + CRLF
+						cQryExpens += "         NVZ.NVZ_CESCR||NVZ.NVZ_CFATUR as escr_cod, " + CRLF
+						cQryExpens += "         NVY.NVY_DATA as charge_date," + CRLF
+						cQryExpens += "         NVY.NVY_CPART as tk_id," + CRLF
+						cQryExpens += "         NS3.NS3_CDESP as acca_expense," + CRLF
+						cQryExpens += "         NVY.NVY_CCLIEN||NVY.NVY_CLOJA as cl_code_1," + CRLF
+						cQryExpens += "         NVY.NVY_CCLIEN||NVY.NVY_CLOJA as cl_code_2," + CRLF
+						cQryExpens += "         NVY.NVY_QTD as units," + CRLF
+						cQryExpens += "         NVY.NVY_VALOR as total_amount, " + CRLF
+						//validação
+						cQryExpens += "     	NVY.NVY_COD as Exp_Codigo, " + CRLF
+						cQryExpens += "     	NVY.NVY_CCLIEN as Exp_Cliente, " + CRLF
+						cQryExpens += "     	NVY.NVY_CLOJA as Exp_Loja, " + CRLF
+						cQryExpens += "     	NVY.NVY_CCASO as Exp_Caso, " + CRLF
+						cQryExpens += "     	NUH.NUH_CEMP as Exp_Empresa, " + CRLF
+						cQryExpens += "         NS4.NS4_CDESPJ as Exp_Tipo, " + CRLF
+						cQryExpens += "         'DP' as Exp_Lanc, " + CRLF
+						cQryExpens += "         '1' as Ident, " + CRLF
+						cQryExpens += "         NVY.R_E_C_N_O_ as XXXRECNO, " + CRLF
+						cQryExpens += "     	NVY.NVY_CMOEDA as Exp_Moeda " + CRLF
+						// Validação
+						cQryExpens += "      from" + CRLF
+						cQryExpens += "         " + RetSqlName("NXA") + " NXA (nolock)" + CRLF
+						cQryExpens += "         inner join " + RetSqlName("NVZ") + " NVZ (nolock)" + CRLF
+						cQryExpens += "             on( NVZ.NVZ_FILIAL     = '" + xFilial("NVZ") + "'" + CRLF
+						cQryExpens += "                 and NVZ.NVZ_CESCR  = NXA.NXA_CESCR" + CRLF
+						cQryExpens += "                 and NVZ.NVZ_CFATUR = NXA.NXA_COD  " + CRLF
+						cQryExpens += "                 and NVZ.D_E_L_E_T_ = ' ' ) " + CRLF
+						cQryExpens += "         inner join " + RetSqlName("NVY") + " NVY (nolock)" + CRLF
+						cQryExpens += "             on( NVY.NVY_FILIAL     = '" + xFilial("NVY") + "'" + CRLF
+						cQryExpens += "                 and NVY.NVY_COD    = NVZ.NVZ_CDESP" + CRLF
+						cQryExpens += "             	and NVY.NVY_CCLIEN = '" +TRBMATT->NXC_CCLIEN+ "'" + CRLF
+						cQryExpens += "             	and NVY.NVY_CLOJA  = '" +TRBMATT->NXC_CLOJA+ "'" + CRLF
+						cQryExpens += "             	and NVY.NVY_CCASO  = '" +TRBMATT->NXC_CCASO+ "'" + CRLF
+						cQryExpens += "                 and NVY.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryExpens += "         inner join " + RetSqlName("NUH") + " NUH (nolock)" + CRLF
+						cQryExpens += "             on( NUH.NUH_FILIAL = '" + xFilial("NUH") + "'" + CRLF
+						cQryExpens += "                 and NUH.NUH_COD =  '" +TRBPRIN->NXA_CLIPG+ "'"+ CRLF
+						cQryExpens += "                 and NUH.NUH_LOJA = '" +TRBPRIN->NXA_LOJPG+ "'"+ CRLF
+						cQryExpens += "                 and NUH.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryExpens += "         inner join " + RetSqlName("NRX") + " NRX (nolock)" + CRLF
+						cQryExpens += "             on( NRX.NRX_FILIAL     = '" + xFilial("NRX") + "'" + CRLF
+						cQryExpens += "                 and NRX.NRX_COD    = NUH.NUH_CEMP" + CRLF
+						cQryExpens += "                 and NRX.D_E_L_E_T_ = ' ' )" + CRLF
+						cQryExpens += "          left join " + RetSqlName("NS4") + " NS4 (nolock)" + CRLF
+						cQryExpens += "             on( NS4.NS4_FILIAL     = '" + xFilial("NS4") + "'" + CRLF
+						cQryExpens += "                 and NS4.NS4_CDOC   = NRX.NRX_CDOC " + CRLF
+						cQryExpens += "                 and NS4.NS4_CDESPJ = NVY.NVY_CTPDSP" + CRLF
+						cQryExpens += "                 and NS4.D_E_L_E_T_ = ' ' ) " + CRLF
+						cQryExpens += "          left join " + RetSqlName("NS3") + " NS3 (nolock)" + CRLF
+						cQryExpens += "             on( NS3.NS3_FILIAL     = '" + xFilial("NS3") + "'" + CRLF
+						cQryExpens += "                 and NS3.NS3_CDOC   = NS4.NS4_CDOC" + CRLF
+						cQryExpens += "                 and NS3.NS3_COD    = NS4.NS4_CDESP " + CRLF
+						cQryExpens += "                 and NS3.D_E_L_E_T_ = ' ' ) " + CRLF
+						cQryExpens += "      where" + CRLF
+						cQryExpens += "         NXA.NXA_FILIAL     = '" + xFilial("NXA") + "' " + CRLF
+						cQryExpens += "         and NXA.NXA_CESCR  = '" + TRBPRIN->NXA_CESCR + "' " + CRLF
+						cQryExpens += "         and NXA.NXA_COD    = '" + TRBPRIN->NXA_COD   + "' " + CRLF
+						cQryExpens += "         and NXA.D_E_L_E_T_ = ' ' " + CRLF
+						cQryExpens += " " + CRLF
+						cQryExpens += "      union all" + CRLF
+						cQryExpens += " " + CRLF
+						cQryExpens += "      select" + CRLF
+						cQryExpens += "         NW4.NW4_CESCR||NW4.NW4_CFATUR as escr_cod, " + CRLF
+						cQryExpens += "         NV4.NV4_DTLANC as charge_date," + CRLF
+						cQryExpens += "         NV4.NV4_CPART  as tk_id," + CRLF
+						cQryExpens += "         NXN.NXN_CSRVTB as acca_expense," + CRLF
+						cQryExpens += "         NV4.NV4_CCLIEN||NV4.NV4_CLOJA as cl_code_1," + CRLF
+						cQryExpens += "         NV4.NV4_CCLIEN||NV4.NV4_CLOJA as cl_code_2," + CRLF
+						cQryExpens += "         NV4.NV4_QUANT as units," + CRLF
+						cQryExpens += "         NV4.NV4_VLHFAT as total_amount, " + CRLF
+						//validação
+						cQryExpens += "     	NV4.NV4_COD as Exp_Codigo, " + CRLF
+						cQryExpens += "     	NV4.NV4_CCLIEN as Exp_Cliente, " + CRLF
+						cQryExpens += "     	NV4.NV4_CLOJA as Exp_Loja, " + CRLF
+						cQryExpens += "     	NV4.NV4_CCASO as Exp_Caso, " + CRLF
+						cQryExpens += "     	NUH.NUH_CEMP as Exp_Empresa, " + CRLF
+						cQryExpens += "         NXO.NXO_CSRVTJ as Exp_Tipo, " + CRLF
+						cQryExpens += "         'TB' as Exp_Lanc, " + CRLF
+						cQryExpens += "         '2' as Ident, " + CRLF
+						cQryExpens += "         NV4.R_E_C_N_O_ as XXXRECNO, " + CRLF
+						cQryExpens += "         NV4.NV4_CMOEH as Exp_Moeda " + CRLF
+						// Validação
+						cQryExpens += "      from" + CRLF
+						cQryExpens += "         " + RetSqlName("NXA") + " NXA (nolock)" + CRLF
+						cQryExpens += "         inner join " + RetSqlName("NW4") + " NW4 (nolock)" + CRLF
+						cQryExpens += "             on( NW4.NW4_FILIAL     = '" + xFilial("NW4") + "'" + CRLF
+						cQryExpens += "                 and NW4.NW4_CESCR  = NXA.NXA_CESCR" + CRLF
+						cQryExpens += "                 and NW4.NW4_CFATUR = NXA.NXA_COD  " + CRLF
+						cQryExpens += "                 and NW4.D_E_L_E_T_ = ' ' ) " + CRLF
+						cQryExpens += "         inner join " + RetSqlName("NV4") + " NV4 (nolock)" + CRLF
+						cQryExpens += "             on( NV4.NV4_FILIAL     = '" + xFilial("NV4") + "'" + CRLF
+						cQryExpens += "                 and NV4.NV4_COD    = NW4.NW4_CLTAB" + CRLF
+						cQryExpens += "             	and NV4.NV4_CCLIEN = '" +TRBMATT->NXC_CCLIEN+ "'" + CRLF
+						cQryExpens += "             	and NV4.NV4_CLOJA  = '" +TRBMATT->NXC_CLOJA+ "'" + CRLF
+						cQryExpens += "             	and NV4.NV4_CCASO  = '" +TRBMATT->NXC_CCASO+ "'" + CRLF
+						cQryExpens += "                 and NV4.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryExpens += "         inner join " + RetSqlName("NUH") + " NUH (nolock)" + CRLF
+						cQryExpens += "             on( NUH.NUH_FILIAL = '" + xFilial("NUH") + "'" + CRLF
+						cQryExpens += "                 and NUH.NUH_COD =  '" +TRBPRIN->NXA_CLIPG+ "'"+ CRLF
+						cQryExpens += "                 and NUH.NUH_LOJA = '" +TRBPRIN->NXA_LOJPG+ "'"+ CRLF
+						cQryExpens += "                 and NUH.D_E_L_E_T_ = ' ' )" + CRLF
+						
+						cQryExpens += "         inner join " + RetSqlName("NRX") + " NRX (nolock)" + CRLF
+						cQryExpens += "             on( NRX.NRX_FILIAL     = '" + xFilial("NRX") + "'" + CRLF
+						cQryExpens += "                 and NRX.NRX_COD    = NUH.NUH_CEMP" + CRLF
+						cQryExpens += "                 and NRX.D_E_L_E_T_ = ' ' )" + CRLF
+						cQryExpens += "         left join " + RetSqlName("NXO") + " NXO (nolock)" + CRLF
+						cQryExpens += "             on( NXO.NXO_FILIAL     = '" + xFilial("NXO") + "'" + CRLF
+						cQryExpens += "                 and NXO.NXO_CDOC   = NRX.NRX_CDOC " + CRLF
+						cQryExpens += "                 and NXO.NXO_CSRVTJ = NV4.NV4_CTPSRV" + CRLF
+						cQryExpens += "                 and NXO.D_E_L_E_T_ = ' ' ) " + CRLF
+						cQryExpens += "         left join " + RetSqlName("NXN") + " NXN (nolock)" + CRLF
+						cQryExpens += "             on( NXN.NXN_FILIAL     = '" + xFilial("NXN") + "'" + CRLF
+						cQryExpens += "                 and NXN.NXN_CDOC   = NRX.NRX_CDOC" + CRLF
+						cQryExpens += "                 and NXN.NXN_COD    = NXO.NXO_CSRVTB" + CRLF
+						cQryExpens += "                 and NXN.D_E_L_E_T_ = ' ' ) " + CRLF
+						cQryExpens += "      where" + CRLF
+						cQryExpens += "         NXA.NXA_FILIAL     = '" + xFilial("NXA") + "' " + CRLF
+						cQryExpens += "         and NXA.NXA_CESCR  = '" + TRBPRIN->NXA_CESCR + "' " + CRLF
+						cQryExpens += "         and NXA.NXA_COD    = '" + TRBPRIN->NXA_COD   + "' " + CRLF
+						cQryExpens += "         and NXA.D_E_L_E_T_ = ' '" + CRLF
+						cQryExpens += "     )expenses" + CRLF
+						cQryExpens += " order by " + CRLF
+						cQryExpens += "     expenses.Ident ,expenses.charge_date, expenses.Exp_Codigo" + CRLF
+						
+						If Select("TRBEXP")>0
+							DbSelectArea("TRBEXP")
+							TRBEXP->(DbCloseArea())
+						Endif
+						
+						cTRBExpens := ChangeQuery(cQryExpens)
+						dbUseArea(.T., 'TOPCONN', TcGenQry( ,, cTRBExpens ) ,"TRBEXP", .T., .F.)
+						
+						DbSelectArea("TRBEXP")
+						TRBEXP->(dbGoTop())
+						If TRBEXP->(!Eof())
+							Do While TRBEXP->(!Eof()) .And. lRet
+								Aadd(aArqXml,Space(15)+"<expense>")
+								
+								If !Empty(TRBEXP->charge_date)
+									Aadd(aArqXml,Space(18)+"<charge_date>"+Alltrim(TRBEXP->charge_date)+"</charge_date>")//Opcional
+								Endif
+								
+								If !Empty(TRBEXP->tk_id)
+									Aadd(aArqXml,Space(18)+"<tk_id>"+Alltrim(TRBEXP->tk_id)+"</tk_id>")//Opcional
+								Endif
+								
+								If !Empty(Alltrim(TRBEXP->Ident))
+									
+									If Alltrim(TRBEXP->Ident) == '1'
+										
+										NVY->( dbGoTo(TRBEXP->XXXRECNO ))
+										cDescri := StrTran(NVY->NVY_DESCRI, CRLF, " ")
+										
+									ElseIf Alltrim(TRBEXP->Ident) == '2'
+										
+										NV4->( dbGoTo(TRBEXP->XXXRECNO ))
+										cDescri := StrTran(NV4->NV4_DESCRI, CRLF, " ")
+										
+									EndIf
+									
+									If !Empty(cDescri)
+										Aadd(aArqXml,Space(18)+"<charge_desc>"+Alltrim(cDescri)+"</charge_desc>")//Obrigatorio
+									Endif
+									
+								EndIf
+								//Aadd(aArqXml,Space(18)+"<acca_task> </acca_task>")//Opcional
+								If !Empty(TRBEXP->acca_expense)
+									Aadd(aArqXml,Space(18)+"<acca_expense>"+Alltrim(TRBEXP->acca_expense)+"</acca_expense>")//Opcional
+								Endif
+								
+								If !Empty(TRBEXP->cl_code_1)
+									Aadd(aArqXml,Space(18)+"<cl_code_1>"+Alltrim(TRBEXP->cl_code_1)+"</cl_code_1>")//Opcional
+								EndIf
+								
+								If !Empty(TRBEXP->cl_code_2)
+									Aadd(aArqXml,Space(18)+"<cl_code_2>"+Alltrim(TRBEXP->cl_code_2)+"</cl_code_2>")//Opcional
+								Endif
+								
+								nExpTotAmount := (TRBEXP->total_amount) * nPercFat
+								aValor := JA201FConv( cMoeEbi, TRBEXP->Exp_Moeda, nExpTotAmount, '8', dEmiFat, , , , cCodEsc, cFatura )
+								If !Empty(aValor[4])
+									Alert(aValor[4])
+									lRet := .F.
+									Exit
+								Else
+									nExpTotAmount := Round(aValor[1],2)
+								EndIf
+									
+								nExpRate      := Round((nExpTotAmount / TRBEXP->units),2)
+								
+								cExpTotAmount := Alltrim(Str(nExpTotAmount))
+								cExpRate := Alltrim(Str(nExpRate))
+								
+								Aadd(aArqXml,Space(18)+"<charge_type>U</charge_type>")//Obrigatorio
+								Aadd(aArqXml,Space(18)+"<units>"+Alltrim(Str(TRBEXP->units))+"</units>")//Obrigatorio
+								Aadd(aArqXml,Space(18)+"<rate>"+Alltrim(cExpRate)+"</rate>")//Obrigatorio
+								Aadd(aArqXml,Space(18)+"<total_amount>"+Alltrim(cExpTotAmount)+"</total_amount>")//Obrigatorio
+								Aadd(aArqXml,Space(15)+"</expense>")
+								
+								aLog := LD98VlLanc(TRBEXP->Exp_Codigo, TRBEXP->Exp_Cliente, TRBEXP->Exp_Loja, TRBEXP->Exp_Caso, TRBEXP->Exp_Empresa ,;
+									"NValdCat", "NValdCat", "NValdCat", "NtemFase", "NtemTarefa", TRBEXP->Exp_Tipo, TRBEXP->Exp_Lanc, aLog, "cEscEbi", "cEscrit" )
+								
+								lTemDP := .T.
+								
+								TRBEXP->(DbSkip())
+							EndDo
+						Else
+							lTemDP := lTemDP .or. .F.
+						Endif
+						
+						Aadd(aArqXml,Space(12)+"</matter>")
+						
+						TRBMATT->(DbSkip())
+					EndDo
+				Endif
+				Aadd(aArqXml,Space(9)+"</invoice>")
+				Aadd(aArqXml,Space(6)+"</client>")
+				TRBPRIN->(DbSkip())
+			EndDo
+		EndDo
+	EndDo
+	
+	If lRet
+		Aadd(aArqXml,"</ledesxml>")
+		
+		cFatura := "'"+cCodEsc+cFatura+"'"
+		
+		If (lTemDP .OR. lTemTS)
+			GeraArq(cNArq,cDArq,aArqXml, alog, cFatura )
+		Else
+			Alert(STR0014) //"Nao existem registros a serem processados."
+		EndIf
+	EndIf
+	
+Else
+	Alert(STR0014) //"Nao existem registros a serem processados."
+Endif
+
+RestArea(aArea)
+
+Return
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³GeraArq   º Autor ³ Marcos Kato        º Data ³  10/05/2010 º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDescricao ³ Montagem do Arquivos XML - Modelo: LEDES2000               º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ SISJURI                                                    º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß*/
+Static FUnction GeraArq(cNomArq,cCaminho,aArquivo, aLog, cFatura)
+Local nX        := 0
+Local nY        := 0
+Local cDirDocs	:= "\ARQUIVOXML\"
+Local cPath		:= GetSrvProfString("RootPath","")+cDirDocs
+Local cArquivo	:= cEmpAnt+cFilAnt+__cUserId
+Local cMemolog	:= ""
+Default aArquivo:={}
+Default cCaminho:=""
+Default cNomArq :=""
+
+Makedir(cPath)
+
+If Empty(cNomArq)
+	cArquivo:=Alltrim(cArquivo)+".xml"
+ElseIf	At(".XML",Upper(cNomArq))==0
+	cArquivo:=Alltrim(cNomArq)+".xml"
+Else	
+	cArquivo:=Alltrim(cNomArq)
+Endif
+If !Empty(cCaminho)
+	cPath   :=Alltrim(cCaminho)	
+	If !ExistDir(cPath)
+		Help( ,, 'HELP',, STR0011, 1, 0) //'Caminho informado nao existe'
+		Return
+	Endif	
+EndIf
+
+If File(cPath+cArquivo)
+	If !MsgYesNo(STR0012,STR0007)		
+		Return 
+	Else
+		FErase(cPath+cArquivo)
+	Endif
+Endif	
+
+nHandle := FCreate(cPath+cArquivo)
+If nHandle == -1
+	MsgStop(STR0013) //"Arquivo Txt não pode ser gerado."
+	Return
+Endif  
+
+For nX:=1 To Len(aArquivo)
+	FWrite(nHandle, aArquivo[nX]+Chr(13)+Chr(10))
+Next          
+
+FClose(nHandle)
+// copia o arquivo do servidor para o remote
+CpyS2T(SubStr(cPath,AT(":\",cPath)+2,Len(cPath)-AT(":\",cPath))+Alltrim(cArquivo), cPath,.T.)
+
+
+For nX := 1 to len(aLog)
+   For nY := 1 to len(aLog[nX])
+		cMemolog += aLog[nX][nY][2] + CRLF
+   Next nY		
+Next nX
+
+If !Empty(cMemolog)                                                                      
+	cMemolog := STR0018 +AllTrim(cCaminho)+Alltrim(cArquivo)+ STR0019 +cFatura+ STR0020 + CRLF + CRLF + cMemolog //"O Arquivo " ## " da fatura " ### " foi gerado com as seguintes inconsistências:"
+	
+	JurErrLog(cMemolog, STR0001 ) //"Geração de Arquivo Texto LEDES2000"
+Else
+	MsgInfo( STR0017, STR0016 ) 
+EndIf
+
+Return
+
+
+//-------------------------------------------------------------------
+/*/{Protheus.doc} JurEbilLog
+Função utilizada para incrementar o array de criticas da LD98VlLanc com as criticas 
+especificas do o arquivo E-Billing do LEDES00 
+
+@Params				- cTag - Tag do arquivo aonde ocorreu a critica 
+@Params				- cCritica - Mensagem de critica 
+
+@Retuns	 aLog		- Array com o Retorno do log 
+					- [1][1] Identificador da critica Empresa E-billing
+						 [2] Mensagem de critica
+					- [2][1] Identificador da critica Categoria E-billing
+					     [2] Mensagem de critica				
+					- [3][1] Identificador da critica Fase E-billing
+					     [2] Mensagem de critica
+					- [4][1] Identificador da critica Tarefa E-billing
+					     [2] Mensagem de critica		
+					- [5][1] Identificador da critica Atividade; Tipo Despesa; Serviço Tabelado E-billing
+					     [2] Mensagem de critica
+					- [N][1] Tag da critica E-billing
+					     [2] Mensagem de critica
+
+@author Luciano Pereira dos Santos
+@since 02/11/12
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+
+Function JurEbilLog(aLog, cTag, cCritica)
+Local nPos  := 0
+Local nI    := 0
+Local lFind	:= .F.
+Local aAux  := {}
+
+Default aLog := {}
+
+If Empty(aLog)
+	For nI := 1 to 6
+		aAdd (aLog, {})
+	Next nI
+EndIf
+
+aAux := aClone(aLog)
+
+For nI := 1 to len(aAux)
+	If (aScan( aAux[nI] , {  |x|  x[1] == cTag } ) > 0)
+		aAdd ( aLog[nI], {cTag, cCritica}) 
+		lFind	:= .T.	
+	Endif
+Next nI
+
+If !lFind
+	aAdd (aLog, {{cTag, cCritica}})
+EndIf
+
+Return aLog 
+
+

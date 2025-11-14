@@ -1,0 +1,2508 @@
+// ÉÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÍ»
+// º Versao º 64     º
+// ÈÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÍ¼
+
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "FWCOMMAND.CH"
+#INCLUDE "VEIVM190.CH"
+#INCLUDE "TOPCONN.CH"
+
+Static cPrefOri := GetNewPar("MV_PREFVEI","VEI")
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ VEIVM190 º Autor ³ Andre Luis Almeida º Data ³  14/08/13   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDescricao ³ Pedidos de Maquinas / Bonus por Chassi                     º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ Veiculos                                                   º±±
+±±ÈÍÍÍÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function VEIVM190()
+Local aObjects  := {} , aPos := {} , aInfo := {}
+Local aSizeHalf := MsAdvSize(.t.)  // Tamanho Maximo da Janela (.t.=TOOLBAR,.f.=SEM TOOLBAR)
+Local cBotPED   := "00000000000"
+Local aSimNao   := {"","1="+STR0084,"0="+STR0085} // Sim / Nao
+//
+Private lBotAtu := .t.
+Private nMaxDias:= GetNewPar("MV_MIL0035",0) // Qtde de meses para retroagir que será possível modificar os bônus em atendimentos já faturados.
+//
+Private cNumPed := space(TamSX3("VQ0_NUMPED")[1])
+Private dDatIni := (dDataBase-day(dDataBase))+1
+Private dDatFin := dDataBase
+Private cFilAte := space(TamSX3("VQ0_FILATE")[1])
+Private cNumAte := space(TamSX3("VQ0_NUMATE")[1])
+Private cNumNFI := space(TamSX3("VQ1_NUMNFI")[1])
+Private cSerNFI := space(FGX_MILSNF("VQ1", 6, "VQ1_SERNFI"))
+
+Private cCodCli := space(TamSX3("VV9_CODCLI")[1])
+Private cLojCli := space(TamSX3("VV9_LOJA")[1])
+Private cChassi := space(TamSX3("VV1_CHASSI")[1])
+Private cCodMar := space(TamSX3("VV1_CODMAR")[1])
+Private cModVei := space(TamSX3("VV1_MODVEI")[1])
+Private dDtIFDD := cTod("")
+Private dDtFFDD := dDataBase
+Private dDtIEnt := cTod("")
+Private dDtFEnt := dDataBase
+Private dDtIVen := cTod("")
+Private dDtFVen := dDataBase
+Private cFatDir := ""
+Private cNFGera := ""
+
+Private nPDcCon := 0
+Private nPDcTri := 0
+Private nPDcCdc := 0
+Private nPDcTat := 0
+Private nPBonus := 0
+Private nPImpos := 0
+Private nVlrIni := 0
+Private cCadastro := ""
+//
+Private aPedid  := {} // Vetor com os Pedidos
+Private aBonus  := {} // Vetor com os Bonus referente ao Chassi selecionado no "aPedid"
+//
+Private oNada   := LoadBitmap( GetResources() , "NADA" )		// Nenhuma figura
+Private oLBNO   := LoadBitmap( GetResources() , "LBNO" )		// Sem TIK
+Private oLBTIK  := LoadBitmap( GetResources() , "LBTIK" )		// Com TIK
+Private oLBAten := LoadBitmap( GetResources() , "PMSEDT4" )   // Bonus selecionado no Atendimento
+//
+Private oS1     := LoadBitmap( GetResources() , "BR_AMARELO" )	// 1=Gravado
+Private oS2     := LoadBitmap( GetResources() , "BR_VERDE" )	// 2=A faturar
+Private oS3     := LoadBitmap( GetResources() , "BR_AZUL" )		// 3=NF gerada
+Private oS4     := LoadBitmap( GetResources() , "BR_VERMELHO" )	// 4=Cancelado
+//
+Private aNewBot := {}
+//
+If !Empty(FMX_LEVXNU(11,"VEIVM200"))
+	aNewBot := {{"S4WB014B",{|| VEIVM200() },STR0066}} // Transmissao/Recepcao de NFs
+EndIf
+
+// Ponto de entrada para inclusao de botoes no acoes relacionadas
+If ExistBlock("VM190BOT") 
+	aNewBot := ExecBlock("VM190BOT",.f.,.f.,{aNewBot})
+EndIf
+
+//
+If GetNewPar("MV_MIL0014","0") == "0" // Utiliza Central de Pedido? (0=Não;1=Sim)
+	MsgStop(STR0068,STR0050) // Rotina desabilitada! ( parametro MV_MIL0014 ) / Atencao
+	Return()
+EndIf
+//
+If VAI->(FieldPos("VAI_BOTPED")) > 0
+	cBotPED := FGX_USERVL(xFilial("VAI"),__cUserID,"VAI_BOTPED","?")
+EndIf
+//
+aInfo := { aSizeHalf[ 1 ], aSizeHalf[ 2 ],aSizeHalf[ 3 ] ,aSizeHalf[ 4 ], 3, 3 } // Tamanho total da tela
+// Configura os tamanhos dos objetos
+aObjects := {}
+AAdd( aObjects, { 0 , 50 , .T. , .T. } ) // ListBox Pedidos/Maquinas
+AAdd( aObjects, { 0 ,106 , .T. , .F. } ) // ListBox Bonus por Chassi
+aPos := MsObjSize( aInfo, aObjects )
+//
+FS_LEVANTA(0,.f.)
+//
+DEFINE MSDIALOG oVEIVM190 TITLE STR0001 FROM aSizeHalf[7],0 TO aSizeHalf[6],aSizeHalf[5] OF oMainWnd PIXEL // Pedidos de Maquinas
+oVEIVM190:lEscClose := .F.
+//
+oTScroll1 := TScrollBox():New( oVEIVM190 , aPos[1,1]+008 , aPos[1,2]+003 , aPos[1,3] - aPos[1,1] - 012 , 107 , .t. , , .t. )
+//
+@ 005,025 SAY UPPER(STR0002) SIZE 80,8 OF oTScroll1 PIXEL COLOR CLR_HBLUE // Filtrar Pedidos
+@ 016,002 SAY (STR0003+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Nro Pedido
+@ 015,037 MSGET oNumPed VAR cNumPed PICTURE "@!" SIZE 50,08 OF oTScroll1 PIXEL COLOR CLR_BLACK
+@ 028,002 SAY (STR0005+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Periodo
+@ 028,027 SAY (STR0006) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // de
+@ 027,037 MSGET oDatIni VAR dDatIni PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 040,027 SAY (STR0007) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // ate
+@ 039,037 MSGET oDatFin VAR dDatFin PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 052,002 SAY (STR0098+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Filial Atend.
+@ 051,037 MSGET oFilAte VAR cFilAte PICTURE "@!" SIZE 50,08 OF oTScroll1 PIXEL COLOR CLR_BLACK
+@ 064,002 SAY (STR0018+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Atendimento
+@ 063,037 MSGET oNumAte VAR cNumAte PICTURE "@!" SIZE 50,08 OF oTScroll1 PIXEL COLOR CLR_BLACK
+@ 076,002 SAY (STR0069+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // NF
+@ 075,015 MSGET oNumNFI VAR cNumNFI F3 "SF2" PICTURE "@!" SIZE 48,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 075,065 MSGET oSerNFI VAR cSerNFI PICTURE "@!" SIZE 10,08 OF oTScroll1 PIXEL COLOR CLR_BLACK
+@ 088,002 SAY (STR0057+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Cliente
+@ 087,022 MSGET oCodCli VAR cCodCli F3 "SA1" PICTURE "@!" SIZE 48,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 087,072 MSGET oLojCli VAR cLojCli PICTURE "@!" SIZE 10,08 OF oTScroll1 PIXEL COLOR CLR_BLACK
+@ 100,002 SAY (STR0011+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Chassi
+@ 099,022 MSGET oChassi VAR cChassi F3 "VV1" PICTURE "@!" SIZE 65,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 112,002 SAY (STR0012+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Marca
+@ 111,022 MSGET oCodMar VAR cCodMar F3 "VE1" PICTURE "@!" SIZE 35,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 124,002 SAY (STR0013+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Modelo
+@ 123,022 MSGET oModVei VAR cModVei F3 "VV2" PICTURE "@!" SIZE 65,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 136,002 SAY (STR0081+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Data FDD
+@ 136,027 SAY (STR0006) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // de
+@ 135,037 MSGET oDtIFDD VAR dDtIFDD PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 148,027 SAY (STR0007) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // ate
+@ 147,037 MSGET oDtFFDD VAR dDtFFDD PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 160,002 SAY (STR0016+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Entregue
+@ 160,027 SAY (STR0006) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // de
+@ 159,037 MSGET oDtIEnt VAR dDtIEnt PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 172,027 SAY (STR0007) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // ate
+@ 171,037 MSGET oDtFEnt VAR dDtFEnt PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 184,002 SAY (STR0015+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Vendido
+@ 184,027 SAY (STR0006) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // de
+@ 183,037 MSGET oDtIVen VAR dDtIVen PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 196,027 SAY (STR0007) SIZE 15,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // ate
+@ 195,037 MSGET oDtFVen VAR dDtFVen PICTURE "@D" SIZE 50,08 OF oTScroll1 PIXEL HASBUTTON COLOR CLR_BLACK
+@ 208,002 SAY (STR0078+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // Fat.Direto
+@ 207,037 MSCOMBOBOX oFatDir VAR cFatDir SIZE 30,08 COLOR CLR_BLACK ITEMS aSimNao OF oTScroll1 PIXEL
+@ 220,002 SAY (STR0099+":") SIZE 55,8 OF oTScroll1 PIXEL COLOR CLR_BLUE // NF gerada
+@ 219,037 MSCOMBOBOX oNFgera VAR cNFGera SIZE 30,08 COLOR CLR_BLACK ITEMS aSimNao OF oTScroll1 PIXEL
+@ 234,018 BUTTON oFiltro PROMPT STR0008 OF oTScroll1 SIZE 60,09 PIXEL ACTION (FS_LEVANTA(0,.t.),FS_LEVANTA(1,.t.)) // Filtrar
+//
+@ aPos[1,1]+000,aPos[1,2]+000 TO aPos[1,3],aPos[1,4] LABEL STR0009 OF oVEIVM190 PIXEL // Pedidos
+@ aPos[1,1]+020,aPos[1,2]+113 LISTBOX oLbPedid FIELDS HEADER STR0077,STR0003,STR0010,STR0011,STR0012,STR0013,STR0014,STR0015,STR0119,STR0016,STR0101,STR0017,STR0018,STR0120,STR0057,STR0034,STR0078,STR0079,STR0080,STR0081,STR0082,STR0083 ;
+COLSIZES 40,40,35,60,20,50,40,30,40,30,100,40,40,20,100,100,50,50,50,50,30,200 SIZE aPos[1,4]-120,aPos[1,3]-aPos[1,1]-24 OF oVEIVM190 PIXEL ON CHANGE FS_LEVANTA(1,.t.) ON DBLCLICK IIf(substr(cBotPED,2,1)=="1",FS_VQ0(4,oLbPedid:nAt,STR0022),MsgInfo(STR0108)) // Alterar
+oLbPedid:SetArray(aPedid)
+oLbPedid:bLine := { || { 	aPedid[oLbPedid:nAt,19] ,;
+aPedid[oLbPedid:nAt,01] ,;
+Transform(stod(aPedid[oLbPedid:nAt,02]),"@D") ,;
+aPedid[oLbPedid:nAt,03] ,;
+aPedid[oLbPedid:nAt,04] ,;
+aPedid[oLbPedid:nAt,05] ,;
+aPedid[oLbPedid:nAt,06] ,;
+Transform(stod(aPedid[oLbPedid:nAt,11]),"@D") ,;
+Transform(stod(aPedid[oLbPedid:nAt,24]),"@D") ,;
+Transform(stod(aPedid[oLbPedid:nAt,12]),"@D") ,;
+aPedid[oLbPedid:nAt,22] ,;
+aPedid[oLbPedid:nAt,13] ,;
+aPedid[oLbPedid:nAt,14] ,;
+aPedid[oLbPedid:nAt,25] ,;
+aPedid[oLbPedid:nAt,20] ,;
+aPedid[oLbPedid:nAt,18] ,;
+aPedid[oLbPedid:nAt,07] ,;
+FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,08],"@E 999,999,999.99")),;
+FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,09],"@E 999,999,999.99")),;
+Transform(stod(aPedid[oLbPedid:nAt,15]),"@D") ,;
+FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,10],"@E 999.99")),;
+aPedid[oLbPedid:nAt,16]}}
+//
+@ aPos[1,1]+008,117+000 BUTTON oIncPed PROMPT STR0021 OF oVEIVM190 SIZE 40,09 PIXEL ACTION FS_VQ0(3,0,STR0021)				WHEN ( substr(cBotPED,1,1) == "1" )	// Incluir
+@ aPos[1,1]+008,117+044 BUTTON oAltPed PROMPT STR0022 OF oVEIVM190 SIZE 40,09 PIXEL ACTION FS_VQ0(4,oLbPedid:nAt,STR0022)	WHEN ( substr(cBotPED,2,1) == "1" )	// Alterar
+@ aPos[1,1]+008,117+088 BUTTON oExcPed PROMPT STR0023 OF oVEIVM190 SIZE 40,09 PIXEL ACTION FS_VQ0(5,oLbPedid:nAt,STR0023)	WHEN ( substr(cBotPED,3,1) == "1" )	// Excluir
+@ aPos[1,1]+008,117+132 BUTTON oExeCfg PROMPT STR0105 OF oVEIVM190 SIZE 50,09 PIXEL ACTION FS_GERCFG()																// Configuração
+@ aPos[1,1]+008,117+186 BUTTON oRelCha PROMPT STR0109 OF oVEIVM190 SIZE 50,09 PIXEL ACTION IIf(FS_RELCHA(oLbPedid:nAt),(FS_LEVANTA(0,.t.),FS_LEVANTA(1,.t.)),.t.)	WHEN ( substr(cBotPED,11,1) == "1" .and. Empty(aPedid[oLbPedid:nAt,03]) )	// Relaciona Chassi
+@ aPos[1,1]+008,117+240 BUTTON oVisAte PROMPT STR0115 OF oVEIVM190 SIZE 57,09 PIXEL ACTION FS_ATENDTO(aPedid[oLbPedid:nAt,13],aPedid[oLbPedid:nAt,14]) WHEN !Empty(aPedid[oLbPedid:nAt,14])	// Visualiza Atendimento
+@ aPos[1,1]+008,117+300 BUTTON oObsVV1 PROMPT STR0126 OF oVEIVM190 SIZE 50,09 PIXEL ACTION FS_OBSVV1(aPedid[oLbPedid:nAt,26]) WHEN !Empty(aPedid[oLbPedid:nAt,26])	.AND. ( substr(cBotPED,12,1) == "1" )	// Obs.Máq./Equip.
+@ aPos[1,1]+008,117+354 BUTTON oBtnBlq PROMPT STR0128 OF oVEIVM190 SIZE 50,09 PIXEL ACTION VEIVM060(aPedid[oLbPedid:nAt,26]) WHEN !Empty(aPedid[oLbPedid:nAt,26])	.AND. ( substr(cBotPED,13,1) == "1" )	// Bloqueio(VEIVM060)
+//
+@ aPos[1,1]+008,aPos[1,4]-064 BUTTON oGerBon PROMPT STR0040 OF oVEIVM190 SIZE 60,09 PIXEL ACTION ( FS_GERARNF() , FS_LEVANTA(1,.t.) ) WHEN ( substr(cBotPED,4,1) == "1" ) // Gerar NF Bonus
+//
+@ aPos[2,1]+008,aPos[2,2]+030 SAY UPPER(STR0024) SIZE 80,8 OF oVEIVM190 PIXEL COLOR CLR_HBLUE // % Default
+@ aPos[2,1]+019,aPos[2,2]+005 SAY (STR0025+":") SIZE 55,8 OF oVEIVM190 PIXEL COLOR CLR_BLUE // Desc.Concessao
+@ aPos[2,1]+018,aPos[2,2]+051 MSGET oPDcCon VAR nPDcCon PICTURE "@E 999.99" VALID ( nPDcCon >= 0 .and. nPDcCon <= 100 ) SIZE 25,08 OF oVEIVM190 PIXEL HASBUTTON COLOR CLR_BLACK WHEN ( substr(cBotPED,10,1) == "1" )
+@ aPos[2,1]+031,aPos[2,2]+005 SAY (STR0026+":") SIZE 55,8 OF oVEIVM190 PIXEL COLOR CLR_BLUE // Desc.Tributacao
+@ aPos[2,1]+030,aPos[2,2]+051 MSGET oPDcTri VAR nPDcTri PICTURE "@E 999.99" VALID ( nPDcTri >= 0 .and. nPDcTri <= 100 ) SIZE 25,08 OF oVEIVM190 PIXEL HASBUTTON COLOR CLR_BLACK WHEN ( substr(cBotPED,10,1) == "1" )
+@ aPos[2,1]+043,aPos[2,2]+005 SAY (STR0027+":") SIZE 55,8 OF oVEIVM190 PIXEL COLOR CLR_BLUE // Desc.Condicao
+@ aPos[2,1]+042,aPos[2,2]+051 MSGET oPDcCdc VAR nPDcCdc PICTURE "@E 999.99" VALID ( nPDcCdc >= 0 .and. nPDcCdc <= 100 ) SIZE 25,08 OF oVEIVM190 PIXEL HASBUTTON COLOR CLR_BLACK WHEN ( substr(cBotPED,10,1) == "1" )
+@ aPos[2,1]+055,aPos[2,2]+005 SAY (STR0028+":") SIZE 55,8 OF oVEIVM190 PIXEL COLOR CLR_BLUE // Desc.Tatico
+@ aPos[2,1]+054,aPos[2,2]+051 MSGET oPDcTat VAR nPDcTat PICTURE "@E 999.99" VALID ( nPDcTat >= 0 .and. nPDcTat <= 100 ) SIZE 25,08 OF oVEIVM190 PIXEL HASBUTTON COLOR CLR_BLACK WHEN ( substr(cBotPED,10,1) == "1" )
+@ aPos[2,1]+067,aPos[2,2]+005 SAY (STR0029+":") SIZE 55,8 OF oVEIVM190 PIXEL COLOR CLR_BLUE // Bonus
+@ aPos[2,1]+066,aPos[2,2]+051 MSGET oPBonus VAR nPBonus PICTURE "@E 999.99" VALID ( nPBonus >= 0 .and. nPBonus <= 100 ) SIZE 25,08 OF oVEIVM190 PIXEL HASBUTTON COLOR CLR_BLACK WHEN ( substr(cBotPED,10,1) == "1" )
+@ aPos[2,1]+079,aPos[2,2]+005 SAY (STR0074+":") SIZE 55,8 OF oVEIVM190 PIXEL COLOR CLR_BLUE // Prev.Impostos
+@ aPos[2,1]+078,aPos[2,2]+051 MSGET oPImpos VAR nPImpos PICTURE "@E 999.99" VALID ( nPImpos >= 0 .and. nPImpos <= 100 ) SIZE 25,08 OF oVEIVM190 PIXEL HASBUTTON COLOR CLR_BLACK WHEN ( substr(cBotPED,10,1) == "1" )
+@ aPos[2,1]+092,aPos[2,2]+015 BUTTON oLevBon PROMPT STR0030 OF oVEIVM190 SIZE 60,09 PIXEL ACTION FS_LEVANTA(2,.t.) WHEN ( substr(cBotPED,10,1)=="1" .and. aPedid[oLbPedid:nAt,17]>0 ) // Levantar Bonus
+//
+@ aPos[2,1]+000,aPos[2,2]+000 TO aPos[2,3],aPos[2,4] LABEL STR0029 OF oVEIVM190 PIXEL // Bonus
+@ aPos[2,1]+008,aPos[2,2]+090 LISTBOX oLbBonus FIELDS HEADER "","","",STR0029,STR0097,STR0031,left(STR0025,9),left(STR0026,9),left(STR0027,9),left(STR0028,9),STR0032,"% "+STR0029,STR0033,STR0074,STR0075,STR0034,STR0035 ;
+COLSIZES 10,10,10,35,TamSX3('VZQ_DESCRI')[1]+10,42,30,30,30,30,42,30,42,30,42,50,30 SIZE aPos[2,4]-162,aPos[2,3]-aPos[2,1]-12 OF oVEIVM190 PIXEL ON DBLCLICK IIf(substr(cBotPED,6,1)=="1",FS_DBLCLICK(oLbBonus:nAt,oLbBonus:nColPos),MsgInfo(STR0108))
+oLbBonus:SetArray(aBonus)
+oLbBonus:bLine := { || { 	IIf(aBonus[oLbBonus:nAt,15],oLBTIK,oLBNO) ,;
+IIf(aBonus[oLbBonus:nAt,19],oLBAten,oNada) ,;
+&(aBonus[oLbBonus:nAt,01]) ,;
+aBonus[oLbBonus:nAt,02] ,;
+aBonus[oLbBonus:nAt,18] ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,03],"@E 999,999,999.99")) ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,04],"@E 999.99")+" %") ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,05],"@E 999.99")+" %") ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,06],"@E 999.99")+" %") ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,07],"@E 999.99")+" %") ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,08],"@E 999,999,999.99")) ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,09],"@E 999.99")+" %") ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,10],"@E 999,999,999.99")) ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,16],"@E 999.99")+" %") ,;
+FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,17],"@E 999,999,999.99")) ,;
+IIf(!Empty(aBonus[oLbBonus:nAt,11]),aBonus[oLbBonus:nAt,11]+"-"+aBonus[oLbBonus:nAt,12],"") ,;
+aBonus[oLbBonus:nAt,13]}}
+//
+@ aPos[2,1]+008,aPos[2,4]-65 BUTTON oIncBon PROMPT STR0036 OF oVEIVM190 SIZE 60,09 PIXEL ACTION FS_VQ1(3,0,STR0036)				WHEN ( substr(cBotPED,5,1) == "1" ) // Incluir Bonus
+@ aPos[2,1]+020,aPos[2,4]-65 BUTTON oAltBon PROMPT STR0037 OF oVEIVM190 SIZE 60,09 PIXEL ACTION FS_VQ1(4,oLbBonus:nAt,STR0037) 	WHEN ( substr(cBotPED,6,1) == "1" ) // Alterar Bonus
+@ aPos[2,1]+032,aPos[2,4]-65 BUTTON oExcBon PROMPT STR0038 OF oVEIVM190 SIZE 60,09 PIXEL ACTION FS_VQ1(5,oLbBonus:nAt,STR0038) 	WHEN ( substr(cBotPED,7,1) == "1" ) // Excluir Bonus
+@ aPos[2,1]+044,aPos[2,4]-65 BUTTON oLibBon PROMPT STR0039 OF oVEIVM190 SIZE 60,09 PIXEL ACTION FS_GRAVAR(2,0,"")					WHEN ( substr(cBotPED,8,1) == "1" ) // Libera p/ Gerar NF
+@ aPos[2,1]+056,aPos[2,4]-65 BUTTON oCanBon PROMPT STR0041 OF oVEIVM190 SIZE 60,09 PIXEL ACTION ( FS_GRAVAR(4,oLbBonus:nAt,"") , FS_LEVANTA(1,.t.) ) WHEN ( substr(cBotPED,9,1) == "1" ) // Cancelar
+@ aPos[2,1]+068,aPos[2,4]-65 BUTTON oBotAtu PROMPT STR0100 OF oVEIVM190 SIZE 60,09 PIXEL ACTION ( FS_ATUATE(1,oLbPedid:nAt,nMaxDias) , FS_LEVANTA(1,.t.) ) WHEN ( lBotAtu ) // Atualiza Atendimento
+@ aPos[2,1]+092,aPos[2,4]-65 BUTTON oLegBon PROMPT STR0042 OF oVEIVM190 SIZE 60,09 PIXEL ACTION FS_LEGVM190()						// Legenda
+//
+ACTIVATE MSDIALOG oVEIVM190 ON INIT EnchoiceBar(oVEIVM190,{|| oVEIVM190:End() , .f. },{|| oVEIVM190:End() },,aNewBot)
+
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³FS_LEVANTA³ Autor ³ Andre Luis Almeida     ³ Data ³ 15/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Levanta registros                                           ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_LEVANTA(nTp,lRefresh)
+Local lOk        := .t.
+Local lNF        := .f.
+Local lDel       := .f.
+Local ni         := 0
+Local nPerDCc    := 0
+Local nPerDTr    := 0
+Local nPerDCd    := 0
+Local nPerDTa    := 0
+Local nVlrBas    := 0
+Local nPerBon    := 0
+Local nVlrBon    := 0
+Local nPerImp    := 0
+Local nVlrLiq    := 0
+Local nVlrDef    := 0
+Local cQuery     := ""
+Local cQAlSQL    := "ALIASSQL"
+Local cQAlAux    := "SQLAUX"
+Local cFilSF2    := xFilial("SF2")
+Local cFilSE1    := xFilial("SE1")
+Local cFilSA1    := xFilial("SA1")
+Local cFilVQ1    := xFilial("VQ1")
+Local cFilVZQ    := xFilial("VZQ")
+Local cFilVR3    := xFilial("VR3")
+Local cFilVVA    := ""
+Local cFilVQ2    := ""
+Local cNamSF2    := RetSQLName("SF2")
+Local cNamSE1    := RetSQLName("SE1")
+Local cNamVVA    := RetSQLName("VVA")
+Local cNamVV9    := RetSQLName("VV9")
+Local cNamVV0    := RetSQLName("VV0")
+Local cNamSA1    := RetSQLName("SA1")
+Local cNamVZQ    := RetSQLName("VZQ")
+Local cNamVQ1    := RetSQLName("VQ1")
+Local cNamVQ2    := RetSQLName("VQ2")
+Local cNamVR3    := RetSQLName("VR3")
+Local cTitPag    := ""
+Local nSE1Sal    := 0
+Local nSE1Tot    := 0
+Local aBonVei    := {}
+Local aBonAux    := {}
+Local cProxSeq   := ""
+Local cFAte      := ""
+Local cNAte      := ""
+Local cIAte      := ""
+Local lVZS_FILATE := ( VZS->(FieldPos("VZS_FILATE")) > 0 )
+Local lVZS_ITETRA := ( VZS->(FieldPos("VZS_ITETRA")) > 0 )
+Local lVQ0_ITETRA := ( VQ0->(FieldPos("VQ0_ITETRA")) > 0 )
+Local lVQ0_BASCFD := ( VQ0->(FieldPos("VQ0_BASCFD")) > 0 )
+Local cCliNom    := ""
+Local cNroNFs    := ""
+Local lFatDir    := .f.
+Local cVQ0Chassi := ""
+Local nRecVVA    := 0
+Local aFilAtu    := FWArrFilAtu()
+Local aSM0       := FWAllFilial( aFilAtu[3] , aFilAtu[4] , aFilAtu[1] , .f. )
+Local cBkpFilAnt := cFilAnt
+Local aBonDel    := {}
+Local cFilAtu    := ""
+Local lSelAten   := .f.
+Local aExiste    := DMS_SqlHelper():New()
+Local lVQ0_FLUXO := ( VQ0->(FieldPos("VQ0_FLUXO")) > 0 )
+//
+If nTp == 0 // Levanta VQ0
+	For ni := 1 to Len(aSM0)
+		cFilAnt := aSM0[ni]
+		cFilVVA += "'"+xFilial("VVA")+"',"
+		cFilVQ2 += "'"+xFilial("VQ2")+"',"
+	Next
+	cFilVVA := left(cFilVVA,len(cFilVVA)-1)
+	cFilVQ2 := left(cFilVQ2,len(cFilVQ2)-1)
+	cFilAnt := cBkpFilAnt
+	//
+	aPedid := {}
+	//
+	cQuery := "SELECT VQ0.VQ0_NUMPED , VQ0.VQ0_DATPED , VQ0.VQ0_CHAINT , VQ0.VQ0_DATPRE , VQ0.VQ0_CHASSI , VQ0.VQ0_CODMAR , VQ0.VQ0_MODVEI , VQ0.VQ0_CORVEI , VQ0.VQ0_DATVEN , "
+	cQuery += "VQ0.VQ0_DATENT , VQ0.VQ0_FILATE , VQ0.VQ0_NUMATE , VQ0.R_E_C_N_O_ RECVQ0 , VV0.VV0_NUMNFI , VV0.VV0_SERNFI , VQ0.VQ0_FATDIR , VQ0.VQ0_VALCUS , "
+	cQuery += "VQ0.VQ0_VALINI , VQ0.VQ0_DATFDD , VQ0.VQ0_DESNEG , VQ0.VQ0_CONFIG , VQ0.VQ0_FILPED , VV1.VV1_CHASSI , VV1.VV1_SITVEI , VV1.VV1_FILENT "
+	If lVQ0_ITETRA
+		cQuery += ", VQ0.VQ0_ITETRA "
+	EndIf
+	If lVQ0_FLUXO
+		cQuery += ", VQ0.VQ0_FLUXO , VQ0.VQ0_DATFLU "
+	EndIf
+	cQuery += "FROM "+RetSQLName("VQ0")+" VQ0 "
+	cQuery += "LEFT JOIN "+RetSQLName("VV0")+" VV0 ON ( VV0.VV0_FILIAL=VQ0.VQ0_FILATE AND VV0.VV0_NUMTRA=VQ0.VQ0_NUMATE AND VV0.D_E_L_E_T_=' ' ) "
+	cQuery += "LEFT JOIN "+RetSQLName("VV1")+" VV1 ON ( VV1.VV1_FILIAL='"+xFilial("VV1")+"' AND VV1.VV1_CHAINT=VQ0.VQ0_CHAINT AND VV1.D_E_L_E_T_=' ' ) "
+	cQuery += "WHERE VQ0.VQ0_FILIAL='"+xFilial("VQ0")+"' AND "
+	If !Empty(cNumPed)
+		cQuery += "VQ0.VQ0_NUMPED='"+cNumPed+"' AND "
+	EndIf
+	If !Empty(cChassi)
+		cQuery += "VQ0.VQ0_CHASSI='"+Alltrim(cChassi)+"' AND "
+	EndIf
+	If !Empty(cCodMar)
+		cQuery += "VQ0.VQ0_CODMAR='"+cCodMar+"' AND "
+	EndIf
+	If !Empty(cModVei)
+		cQuery += "VQ0.VQ0_MODVEI='"+cModVei+"' AND "
+	EndIf
+	cQuery += "VQ0.VQ0_DATPED>='"+dtos(dDatIni)+"' AND VQ0.VQ0_DATPED<='"+dtos(dDatFin)+"' AND "
+	cQuery += "VQ0.VQ0_DATFDD>='"+dtos(dDtIFDD)+"' AND VQ0.VQ0_DATFDD<='"+dtos(dDtFFDD)+"' AND "
+	cQuery += "VQ0.VQ0_DATENT>='"+dtos(dDtIEnt)+"' AND VQ0.VQ0_DATENT<='"+dtos(dDtFEnt)+"' AND "
+	cQuery += "VQ0.VQ0_DATVEN>='"+dtos(dDtIVen)+"' AND VQ0.VQ0_DATVEN<='"+dtos(dDtFVen)+"' AND "
+	cQuery += "VQ0.D_E_L_E_T_=' '"
+	dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+	While !( cQAlSQL )->( Eof() )
+		//
+		cFAte := ( cQAlSQL )->( VQ0_FILATE )
+		cNAte := ( cQAlSQL )->( VQ0_NUMATE )
+		cIAte := ""
+		If lVQ0_ITETRA
+			cIAte := ( cQAlSQL )->( VQ0_ITETRA )
+		EndIf
+		If Empty(cFAte+cNAte)
+			nRecVVA := 0
+			If !Empty(cNumAte)
+				cQuery  := "SELECT VVA.R_E_C_N_O_ FROM "+cNamVVA+" VVA "
+				cQuery  += "JOIN "+cNamVV9+" VV9 ON ( VV9.VV9_FILIAL=VVA.VVA_FILIAL AND VV9.VV9_NUMATE=VVA.VVA_NUMTRA AND VV9.VV9_STATUS<>'C' AND VV9.D_E_L_E_T_=' ' ) "
+				cQuery  += "WHERE VVA.VVA_FILIAL IN ("+cFilVVA+") AND VVA.VVA_NUMTRA='"+cNumAte+"' AND VVA.VVA_CHAINT='"+( cQAlSQL )->( VQ0_CHAINT )+"' AND VVA.D_E_L_E_T_=' '"
+				nRecVVA := FM_SQL(cQuery)
+			EndIf
+			If nRecVVA == 0
+				cQuery  := "SELECT VVA.R_E_C_N_O_ FROM "+cNamVVA+" VVA "
+				cQuery  += "JOIN "+cNamVV9+" VV9 ON ( VV9.VV9_FILIAL=VVA.VVA_FILIAL AND VV9.VV9_NUMATE=VVA.VVA_NUMTRA AND VV9.VV9_STATUS<>'C' AND VV9.D_E_L_E_T_=' ' ) "
+				cQuery  += "WHERE VVA.VVA_FILIAL IN ("+cFilVVA+") AND VVA.VVA_CHAINT='"+( cQAlSQL )->( VQ0_CHAINT )+"' AND VVA.D_E_L_E_T_=' '"
+				nRecVVA := FM_SQL(cQuery)
+				If nRecVVA > 0
+					DbSelectArea("VVA")
+					DbGoTo(nRecVVA)
+					cFAte := VVA->VVA_FILIAL
+					cNAte := VVA->VVA_NUMTRA
+					cIAte := VVA->VVA_ITETRA
+				EndIf
+			EndIf
+		EndIf
+		If !Empty(cFilAte) .and. cFAte <> cFilAte
+			( cQAlSQL )->( DbSkip() )
+			Loop
+		EndIf
+		If !Empty(cNumAte) .and. cNAte <> cNumAte
+			( cQAlSQL )->( DbSkip() )
+			Loop
+		EndIf
+		cCliNom := ""
+		cNroNFs := IIf(!Empty(( cQAlSQL )->( VV0_NUMNFI )),Alltrim(( cQAlSQL )->( VV0_NUMNFI ))+"-"+Alltrim( FGX_UFSNF(( cQAlSQL )->( VV0_SERNFI ))),"")
+		If !Empty(cFAte+cNAte)
+			lFatDir := .f.
+			cQuery := "SELECT VV9.VV9_CODCLI , VV9.VV9_LOJA , VV9.VV9_NOMVIS , SA1.A1_NOME , VV0.VV0_TIPFAT "
+			cQuery += "FROM "+cNamVV9+" VV9 "
+			cQuery += "JOIN "+cNamVV0+" VV0 ON ( VV0.VV0_FILIAL=VV9.VV9_FILIAL AND VV0.VV0_NUMTRA=VV9.VV9_NUMATE AND VV0.D_E_L_E_T_=' ' ) "
+			cQuery += "LEFT JOIN "+cNamSA1+" SA1 ON ( SA1.A1_FILIAL='"+cFilSA1+"' AND SA1.A1_COD=VV9.VV9_CODCLI AND SA1.A1_LOJA=VV9.VV9_LOJA AND SA1.D_E_L_E_T_=' ' ) "
+			cQuery += "WHERE VV9.VV9_FILIAL='"+cFAte+"' AND VV9.VV9_NUMATE='"+cNAte+"' AND VV9.D_E_L_E_T_=' '"
+			dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlAux , .F., .T. )
+			If !( cQAlSQL )->( Eof() )
+				cCliNom := ( cQAlAux )->( VV9_CODCLI ) +"-"+ ( cQAlAux )->( VV9_LOJA ) +" "+ left(IIf(!Empty(( cQAlAux )->( VV9_CODCLI )),( cQAlAux )->( A1_NOME ),( cQAlAux )->( VV9_NOMVIS )),27)
+				lFatDir := ( ( cQAlAux )->( VV0_TIPFAT ) == "2" ) // Faturamento Direto
+			EndIf
+			( cQAlAux )->( DbCloseArea() )
+			If !Empty(cCodCli)
+				If substr(cCliNom,1,len(cCodCli)) <> cCodCli
+					( cQAlSQL )->( DbSkip() )
+					Loop
+				EndIf
+			EndIf
+			If !Empty(cLojCli)
+				If substr(cCliNom,len(cCodCli)+2,len(cLojCli)) <> cLojCli
+					( cQAlSQL )->( DbSkip() )
+					Loop
+				EndIf
+			EndIf
+			If lFatDir // Quando Faturamento Direto, mostrar NFs de comissao
+				cNroNFs := ""
+				cQuery  := "SELECT VQ2_NUMNFI , VQ2_SERNFI FROM "+cNamVQ2+" WHERE VQ2_FILIAL IN ("+cFilVQ2+") AND VQ2_FILATE='"+cFAte+"' AND VQ2_NUMATE='"+cNAte+"' AND VQ2_NUMNFI<>' ' AND D_E_L_E_T_=' '"
+				dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlAux , .F., .T. )
+				While !( cQAlAux )->( Eof() )
+					cNroNFs += Alltrim(( cQAlAux )->( VQ2_NUMNFI ))+"-"+FGX_UFSNF(( cQAlAux )->( VQ2_SERNFI )) + " / "
+					( cQAlAux )->( DbSkip() )
+				EndDo
+				( cQAlAux )->( DbCloseArea() )
+				If !Empty(cNroNFs)
+					cNroNFs := left(cNroNFs,len(cNroNFs)-3)
+				EndIf
+			EndIf
+		Else
+			If !Empty(cCodCli+cLojCli)
+				( cQAlSQL )->( DbSkip() )
+				Loop
+			EndIf
+		EndIf
+		If !Empty(cFatDir) // Filtrar Faturamento Direto - combo invertido ( 0=Sim / 1=Nao )
+			If ( cFatDir <> "1" .and. ( cQAlSQL )->( VQ0_FATDIR ) == "0" ) .or. ( cFatDir == "1" .and. ( cQAlSQL )->( VQ0_FATDIR ) <> "0" )
+				( cQAlSQL )->( DbSkip() )
+				Loop
+			EndIf
+		EndIf
+		If !Empty(cNFGera) // Verificar se esta concluido ( NF Gerada )
+			If ( cNFGera == "0" .and. !Empty(cNroNFs) ) .or. ( cNFGera <> "0" .and. Empty(cNroNFs) )
+				( cQAlSQL )->( DbSkip() )
+				Loop
+			EndIf
+		EndIf
+		If !Empty(Alltrim(cNumNFI)+Alltrim(cSerNFI)) // Filtrou a NF/Serie
+			If !( Alltrim(cNumNFI)+"-"+Alltrim(cSerNFI) $ cNroNFs )
+				( cQAlSQL )->( DbSkip() )
+				Loop
+			EndIf
+		EndIf
+		cVQ0Chassi := ( cQAlSQL )->( VQ0_CHASSI )
+		DbSelectArea("VQ0")
+		DbGoto(( cQAlSQL )->( RECVQ0 ))
+		If Empty(cVQ0Chassi) .and. !Empty(( cQAlSQL )->( VV1_CHASSI ))
+			cVQ0Chassi := ( cQAlSQL )->( VV1_CHASSI )
+			RecLock("VQ0",.f.)
+			VQ0->VQ0_CHASSI := cVQ0Chassi
+			MsUnLock()
+		EndIf
+		If lVQ0_ITETRA .and. !Empty(VQ0->VQ0_FILATE+VQ0->VQ0_NUMATE)
+			If !Empty(cIAte) .and. Empty(VQ0->VQ0_ITETRA)
+				RecLock("VQ0",.f.)
+				VQ0->VQ0_ITETRA := cIAte
+				MsUnLock()
+			EndIf
+		EndIf
+		//
+		cFilAtu := ""
+		If ( cQAlSQL )->( VV1_SITVEI ) == "0" // Em Estoque
+			cFilAtu := ( cQAlSQL )->( VV1_FILENT )
+		Endif
+		aAdd(aPedid,{ 	( cQAlSQL )->( VQ0_NUMPED ) ,;
+						( cQAlSQL )->( VQ0_DATPED ) ,;
+						cVQ0Chassi ,;
+						( cQAlSQL )->( VQ0_CODMAR ) ,;
+						( cQAlSQL )->( VQ0_MODVEI ) ,;
+						( cQAlSQL )->( VQ0_CORVEI ) ,;
+						IIf(( cQAlSQL )->( VQ0_FATDIR )=="0",STR0084,STR0085) ,; // Sim / Nao
+						( cQAlSQL )->( VQ0_VALCUS ) ,;
+						( cQAlSQL )->( VQ0_VALINI ) ,;
+						( cQAlSQL )->( VQ0_DESNEG ) ,;
+						( cQAlSQL )->( VQ0_DATVEN ) ,;
+						( cQAlSQL )->( VQ0_DATENT ) ,;
+						cFAte ,;
+						cNAte ,;
+						( cQAlSQL )->( VQ0_DATFDD ) ,;
+						( cQAlSQL )->( VQ0_CONFIG ) ,;
+						( cQAlSQL )->( RECVQ0 ) ,;
+						cNroNFs ,;
+						( cQAlSQL )->( VQ0_FILPED ) ,;
+						cCliNom ,;
+						VQ0->VQ0_OBSMEM ,;
+						cFilAtu ,;
+						IIf(lVQ0_BASCFD,VQ0->VQ0_BASCFD,0) ,;
+						( cQAlSQL )->( VQ0_DATPRE ) ,;
+						cIAte ,;
+						( cQAlSQL )->( VQ0_CHAINT ) ,;
+						IIf(lVQ0_FLUXO.and.!Empty(( cQAlSQL )->( VQ0_FLUXO )),( cQAlSQL )->( VQ0_FLUXO ),"N") ,;
+						IIf(lVQ0_FLUXO,stod(( cQAlSQL )->( VQ0_DATFLU )),ctod("")) })
+		( cQAlSQL )->( DbSkip() )
+	EndDo
+	( cQAlSQL )->( DbCloseArea() )
+	DbSelectArea("VQ0")
+	//
+	If len(aPedid) <= 0
+		aAdd(aPedid,{ space(TamSX3("VQ0_NUMPED")[1]) , "" , space(TamSX3("VQ0_CHASSI")[1]) , space(TamSX3("VQ0_CODMAR")[1]) , space(TamSX3("VQ0_MODVEI")[1]) , space(TamSX3("VQ0_CORVEI")[1]) , "" , 0 , 0 , 0 , "" , "" , space(TamSX3("VQ0_FILATE")[1]) , space(TamSX3("VQ0_NUMATE")[1]) , "" , space(TamSX3("VQ0_CONFIG")[1]) , 0 , "" , space(TamSX3("VQ0_FILPED")[1]) , "" , space(TamSX3("VQ0_OBSMEM")[1]) , space(TamSX3("VV1_FILENT")[1]) , 0 , "" , "" , "" , "N" , ctod("") })
+	EndIf
+	//
+	If lRefresh
+		oLbPedid:nAt := 1
+		oLbPedid:SetArray(aPedid)
+		oLbPedid:bLine := { || { 	aPedid[oLbPedid:nAt,19] ,;
+									aPedid[oLbPedid:nAt,01] ,;
+									Transform(stod(aPedid[oLbPedid:nAt,02]),"@D") ,;
+									aPedid[oLbPedid:nAt,03] ,;
+									aPedid[oLbPedid:nAt,04] ,;
+									aPedid[oLbPedid:nAt,05] ,;
+									aPedid[oLbPedid:nAt,06] ,;
+									Transform(stod(aPedid[oLbPedid:nAt,11]),"@D") ,;
+									Transform(stod(aPedid[oLbPedid:nAt,24]),"@D") ,;
+									Transform(stod(aPedid[oLbPedid:nAt,12]),"@D") ,;
+									aPedid[oLbPedid:nAt,22] ,;
+									aPedid[oLbPedid:nAt,13] ,;
+									aPedid[oLbPedid:nAt,14] ,;
+									aPedid[oLbPedid:nAt,25] ,;
+									aPedid[oLbPedid:nAt,20] ,;
+									aPedid[oLbPedid:nAt,18] ,;
+									aPedid[oLbPedid:nAt,07] ,;
+									FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,08],"@E 999,999,999.99")),;
+									FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,09],"@E 999,999,999.99")),;
+									Transform(stod(aPedid[oLbPedid:nAt,15]),"@D") ,;
+									FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,10],"@E 999.99")),;
+									aPedid[oLbPedid:nAt,16]}}
+		oLbPedid:Refresh()
+	EndIf
+	//
+Else
+	//
+	If nTp == 1 // Levanta VQ1
+		//
+		aBonus  := {}
+		nVlrIni := 0
+		//
+		If aPedid[oLbPedid:nAt,17] > 0
+			DbSelectArea("VQ0")
+			DbGoTo(aPedid[oLbPedid:nAt,17])
+			
+			If !Empty(aPedid[oLbPedid:nAt,25])
+				cIteTra := aPedid[oLbPedid:nAt,25]
+			Else
+				cQuery := "SELECT VVA.VVA_ITETRA FROM "+RetSqlName("VVA")+" "
+				cQuery += "VVA WHERE VVA.VVA_FILIAL='"+aPedid[oLbPedid:nAt,13]+"' AND "
+				cQuery += "VVA.VVA_NUMTRA='"+aPedid[oLbPedid:nAt,14]+"' "
+				cQuery += "AND VVA.VVA_CHASSI='"+Alltrim(aPedid[oLbPedid:nAt,3])+"' AND VVA.D_E_L_E_T_=' '""
+				cIteTra := FM_SQL(cQuery)
+			EndIf
+			
+			cQuery := "SELECT VQ1_STATUS , VQ1_CODBON , VQ1_VLRINI , VQ1_DESCON , VQ1_DESTRI , "
+			cQuery += "VQ1_DESCDC , VQ1_DESTAT , VQ1_VLRBAS , VQ1_PERVLR , VQ1_VLRTOT , "
+			cQuery += "VQ1_NUMNFI , VQ1_SERNFI , VQ1_PERIMP , VQ1_VLRLIQ , R_E_C_N_O_ RECVQ1 "
+			cQuery += "FROM "+cNamVQ1+" "
+			cQuery += "WHERE VQ1_FILIAL='"+cFilVQ1+"' AND VQ1_CODIGO='"+VQ0->VQ0_CODIGO+"' AND D_E_L_E_T_=' '"
+			dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+			If !( cQAlSQL )->( Eof() )
+				While !( cQAlSQL )->( Eof() )
+					cTitPag := ""
+					If !Empty(( cQAlSQL )->( VQ1_NUMNFI )) .and. ( cQAlSQL )->( VQ1_STATUS ) <> "4"
+						cQuery := "SELECT SUM(SE1.E1_SALDO) FROM "+cNamSF2+" SF2 "
+						cQuery += "JOIN	"+cNamSE1+" SE1 ON ( SE1.E1_FILIAL='"+cFilSE1+"' AND SE1.E1_PREFIXO=SF2.F2_PREFIXO AND SE1.E1_NUM=SF2.F2_DOC AND SE1.D_E_L_E_T_=' ' ) "
+						cQuery += "WHERE SF2.F2_FILIAL='"+cFilSF2+"' AND SF2.F2_DOC='"+( cQAlSQL )->( VQ1_NUMNFI )+"' AND SF2.F2_SERIE='"+( cQAlSQL )->( VQ1_SERNFI )+"' AND SF2.D_E_L_E_T_=' '"
+						nSE1Sal := FM_SQL(cQuery)
+						If nSE1Sal == 0
+							cTitPag := STR0047 // Total
+						Else
+							cQuery := "SELECT SUM(SE1.E1_VALOR) FROM "+cNamSF2+" SF2 "
+							cQuery += "JOIN	"+cNamSE1+" SE1 ON ( SE1.E1_FILIAL='"+cFilSE1+"' AND SE1.E1_PREFIXO=SF2.F2_PREFIXO AND SE1.E1_NUM=SF2.F2_DOC AND SE1.D_E_L_E_T_=' ' ) "
+							cQuery += "WHERE SF2.F2_FILIAL='"+cFilSF2+"' AND SF2.F2_DOC='"+( cQAlSQL )->( VQ1_NUMNFI )+"' AND SF2.F2_SERIE='"+( cQAlSQL )->( VQ1_SERNFI )+"' AND SF2.D_E_L_E_T_=' '"
+							nSE1Tot := FM_SQL(cQuery)
+							If nSE1Sal <> nSE1Tot
+								cTitPag := STR0048 // Parcial
+							EndIf
+						EndIf
+					EndIf
+					if VQ0->VQ0_VALINI > 0
+						nValIni := VQ0->VQ0_VALINI
+					Else
+						nValIni := ( cQAlSQL )->( VQ1_VLRINI )
+					Endif
+					
+					cQuery := "SELECT VZS.R_E_C_N_O_ AS RECVZS FROM "+RetSqlName("VZS")+" "
+					cQuery += "VZS WHERE VZS.VZS_FILIAL='"+xFilial("VZS")+"' AND "
+					cQuery += "VZS.VZS_CODBON='"+( cQAlSQL )->( VQ1_CODBON ) +"' AND "
+					If lVZS_FILATE
+						cQuery += "VZS.VZS_FILATE='"+aPedid[oLbPedid:nAt,13]+"' AND "
+					EndIf
+					cQuery += "VZS.VZS_NUMATE='"+aPedid[oLbPedid:nAt,14]+"' AND "
+					If lVZS_ITETRA
+						cQuery += "VZS.VZS_ITETRA='"+cIteTra+"' AND "
+					EndIf
+					cQuery += "VZS.D_E_L_E_T_ = ' ' "
+					nRecVZS := FM_SQL(cQuery)
+					If nRecVZS > 0 // Existe registro no VZS
+						lSelAten := .t. // Esta selecionado no Atendimento
+					Else
+						lSelAten := .f. // Nao Esta selecionado no Atendimento
+					EndIf
+					
+					aAdd(aBonus,{ 	"oS"+( cQAlSQL )->( VQ1_STATUS ) ,;
+					( cQAlSQL )->( VQ1_CODBON ) ,;
+					nValIni ,;
+					( cQAlSQL )->( VQ1_DESCON ) ,;
+					( cQAlSQL )->( VQ1_DESTRI ) ,;
+					( cQAlSQL )->( VQ1_DESCDC ) ,;
+					( cQAlSQL )->( VQ1_DESTAT ) ,;
+					( cQAlSQL )->( VQ1_VLRBAS ) ,;
+					( cQAlSQL )->( VQ1_PERVLR ) ,;
+					( cQAlSQL )->( VQ1_VLRTOT ) ,;
+					( cQAlSQL )->( VQ1_NUMNFI ) ,;
+					( cQAlSQL )->( VQ1_SERNFI ) ,;
+					cTitPag ,;
+					( cQAlSQL )->( RECVQ1 ) ,;
+					.f. ,;
+					( cQAlSQL )->( VQ1_PERIMP ) ,;
+					( cQAlSQL )->( VQ1_VLRLIQ ) ,;
+					FM_SQL("SELECT VZQ_DESCRI FROM "+cNamVZQ+" WHERE VZQ_FILIAL='"+cFilVZQ+"' AND VZQ_CODBON='"+( cQAlSQL )->( VQ1_CODBON )+"' AND D_E_L_E_T_=' '"),;
+					lSelAten })
+					nVlrIni := ( cQAlSQL )->( VQ1_VLRINI )
+					( cQAlSQL )->( DbSkip() )
+				EndDo
+			Else
+				nVlrIni := FS_VLRVEI(oLbPedid:nAt)
+			EndIf
+			( cQAlSQL )->( DbCloseArea() )
+			DbSelectArea("VQ1")
+		EndIf
+		//
+		lBotAtu := FS_ATUATE(0,oLbPedid:nAt,nMaxDias)
+		oBotAtu:Refresh()
+		oBotAtu:SetFocus()
+		oLbPedid:SetFocus()
+		//
+		//
+	ElseIf nTp == 2 // Levanta Bonus do Veiculo em questao
+		//
+		DbSelectArea("VQ0")
+		DbGoto(aPedid[oLbPedid:nAt,17])
+		
+		If !Empty(aPedid[oLbPedid:nAt,25])
+			cIteTra := aPedid[oLbPedid:nAt,25]
+		Else
+			cQuery := "SELECT VVA.VVA_ITETRA FROM "+RetSqlName("VVA")+" "
+			cQuery += "VVA WHERE VVA.VVA_FILIAL='"+aPedid[oLbPedid:nAt,13]+"' AND "
+			cQuery += "VVA.VVA_NUMTRA='"+aPedid[oLbPedid:nAt,14]+"' "
+			cQuery += "AND VVA.VVA_CHAINT='"+aPedid[oLbPedid:nAt,26]+"' AND VVA.D_E_L_E_T_=' '""
+			cIteTra := FM_SQL(cQuery)
+		EndIf
+		
+		For ni := 1 to len(aBonus) // Verificar se ja existe NF para o Bonus.
+			If aBonus[ni,14] > 0
+				If !Empty(aBonus[ni,11]) .and. ( aBonus[ni,1] == "oS3" )
+					lNF := .t.
+					lOk := .f.
+					If MsgNoYes(STR0049,STR0050) // Ja existe NF de comissao para os bonus. Deseja levantar todos os bonus novamente? / Atencao
+						lOk  := .t.
+						lDel := .t.
+					EndIf
+					Exit
+				EndIf
+			EndIf
+		Next
+		If lOk .and. !lNF
+			For ni := 1 to len(aBonus) // Verificar se ja existe bonus para o Pedido.
+				If aBonus[ni,14] > 0
+					lOk := .f.
+					If MsgNoYes(STR0051,STR0050) // Ja existem bonus cadastrados para este pedido. Deseja levantar todos os bonus novamente? / Atencao
+						lOk  := .t.
+						lDel := .t.
+					EndIf
+					Exit
+				EndIf
+			Next
+		EndIf
+		If lOk
+			If lDel // Deletar todos os bonus ja gravados, serao levantados os bonus novamente
+				DbSelectArea("VQ1")
+				For ni := 1 to len(aBonus) // Verificar se ja existe bonus para o Pedido.
+					If aBonus[ni,14] > 0 .and. ( Empty(aBonus[ni,11]) .or. ( aBonus[ni,1] <> "oS3" ) )
+						DbGoTo(aBonus[ni,14])
+						RecLock("VQ1",.F.,.T.)
+						dbDelete()
+						MsUnLock()
+					EndIf
+				Next
+				nVlrIni := FS_VLRVEI(oLbPedid:nAt)
+			EndIf
+			//
+			aBonAux := aClone(aBonus)
+			aBonus  := {}
+			//
+			For ni := 1 to len(aBonAux)
+				If aBonAux[ni,14] > 0 .and. !Empty(aBonAux[ni,11]) .and. ( aBonAux[ni,1] == "oS3" )
+					aAdd(aBonus,aClone(aBonAux[ni])) // Incluir registro com NF gerada
+				EndIf
+			Next
+			//
+			VV1->(DbSetOrder(1))
+			VV1->(DbSeek(xFilial("VV1")+VQ0->VQ0_CHAINT))
+			VV2->(DbSetOrder(1))
+			VV2->(DbSeek(xFilial("VV2")+VQ0->VQ0_CODMAR+VQ0->VQ0_MODVEI))
+			//
+			aBonVei := FS_VM190BON()
+			//
+			If len(aBonus) > 0 // Tem NF's geradas
+				For ni := 1 to len(aBonVei) // Retirar linha que ja existe NF gerada
+					If ascan(aBonus,{|x| x[2] == aBonVei[ni,1] }) > 0
+						aAdd(aBonDel,ni)
+					EndIf
+				Next
+			Endif
+			aSort(aBonDel,,,{|x,y| x > y}) // Ordenacao em ordem decrescente dos registro deletados do vetor
+			For ni := 1 to len(aBonDel) // Deleta Bonus
+				aDel(aBonVei,aBonDel[ni])
+				aSize(aBonVei,Len(aBonVei)-1)
+			Next
+			//
+			If len(aBonVei) > 0
+				//
+				If VQ0->VQ0_VALINI > 0
+					nVlrIni := VQ0->VQ0_VALINI
+				EndIf
+				//
+				nVlrDef := nVlrIni // Valor Defult da variavel nVlrIni
+				//
+				For ni := 1 to len(aBonVei)
+					//
+					nVlrIni := nVlrDef // Volta conteudo padrao da variavel nVlrIni
+					//
+					If aExiste:ExistTable(RetSqlName("VR3"))
+					
+						cQuery := "SELECT * FROM "+RetSqlName("VR3")+" VR3 "
+						cQuery += "WHERE VR3.VR3_FILIAL = '"+xFilial("VR3")+"' AND VR3.VR3_CODMAR = '"+VQ0->VQ0_CODMAR+"' AND "
+						cQuery += "VR3.VR3_MODVEI = '"+VQ0->VQ0_MODVEI+"' AND VR3.D_E_L_E_T_ = ' '"
+						TcQuery cQuery New Alias "TMPVR3"
+						If !TMPVR3->(Eof())
+							nPerDCc := TMPVR3->(VR3_DESCON)
+							nPerDCd := TMPVR3->(VR3_DESCDC)
+							nPerDTr := TMPVR3->(VR3_DESTRI)
+							nPerDTa := TMPVR3->(VR3_DESTAT)
+							nPerImp := TMPVR3->(VR3_PERIMP)
+							nPerBon := TMPVR3->(VR3_PERBON)
+						Else
+							nPerDCc := nPDcCon
+							nPerDCd := nPDcCdc
+							nPerDTr := nPDcTri
+							nPerDTa := nPDcTat
+							nPerImp := nPImpos
+							nPerBon := nPBonus
+						EndIf
+						TMPVR3->(DbCloseArea())
+					Else
+						nPerDCc := nPDcCon
+						nPerDCd := nPDcCdc
+						nPerDTr := nPDcTri
+						nPerDTa := nPDcTat
+						nPerImp := nPImpos
+						nPerBon := nPBonus
+					EndIf
+
+					nVlrBas := nVlrIni
+					nVlrBas := ( nVlrBas - ( ( nPerDCc * nVlrIni ) / 100 ) )
+					nVlrBas := ( nVlrBas - ( ( nPerDCd * nVlrIni ) / 100 ) )
+					//
+					If aBonVei[ni,3] > 0 // Valor Fixo do Bonus
+						nVlrBon := aBonVei[ni,3]
+						nVlrLiq := aBonVei[ni,3]
+						nVlrIni := aBonVei[ni,3]
+						nPerBon := 100
+						nPerDCc := 0
+						nPerDCd := 0
+						nPerDTr := 0
+						nPerDTa := 0
+						nPerImp := 0
+					Else // Calcular o Valor do Bonus pelo Percentual
+						If aBonVei[ni,2] > 0
+							nPerBon := aBonVei[ni,2]
+						EndIf
+						nVlrBon := round(( ( nVlrBas * nPerBon ) / 100 ),2)
+						nVlrLiq := round( nVlrBon - ( ( nVlrBon * nPerImp ) / 100 ),2)
+					EndIf
+					//
+					
+					cQuery := "SELECT VZS.R_E_C_N_O_ AS RECVZS FROM "+RetSqlName("VZS")+" "
+					cQuery += "VZS WHERE VZS.VZS_FILIAL='"+xFilial("VZS")+"' AND "
+					cQuery += "VZS.VZS_CODBON='"+aBonVei[ni,1]+"' AND "
+					If lVZS_FILATE
+						cQuery += "VZS.VZS_FILATE='"+aPedid[oLbPedid:nAt,13]+"' AND "
+					EndIf
+					cQuery += "VZS.VZS_NUMATE='"+aPedid[oLbPedid:nAt,14]+"' AND "
+					If lVZS_ITETRA
+						cQuery += "VZS.VZS_ITETRA='"+cIteTra+"' AND "
+					EndIf
+					cQuery += "VZS.D_E_L_E_T_ = ' ' "
+					nRecVZS := FM_SQL(cQuery)
+					If nRecVZS > 0 // Existe registro no VZS
+						lSelAten := .t. // Esta selecionado no Atendimento
+					Else
+						lSelAten := .f. // Nao Esta selecionado no Atendimento
+					EndIf
+					aAdd(aBonus,{ "oS1" , aBonVei[ni,1] , nVlrIni , nPerDCc , nPerDTr , nPerDCd , nPerDTa , nVlrBas , nPerBon , nVlrBon , "" , "" , "" , 0 , .f. , nPerImp , nVlrLiq , "" , lSelAten })					//
+					aBonus[len(aBonus),18] := FM_SQL("SELECT VZQ_DESCRI FROM "+cNamVZQ+" WHERE VZQ_FILIAL='"+cFilVZQ+"' AND VZQ_CODBON='"+aBonVei[ni,1]+"' AND D_E_L_E_T_=' '")
+					//
+					cProxSeq := FM_SQL("SELECT MAX(VQ1_SEQUEN) FROM "+cNamVQ1+" WHERE VQ1_FILIAL='"+cFilVQ1+"' AND VQ1_CODIGO='"+VQ0->VQ0_CODIGO+"'")
+					If Empty(cProxSeq)
+						cProxSeq := "000"
+					EndIf
+					cProxSeq := Soma1(cProxSeq)
+					//
+					DbSelectArea("VQ1")
+					RecLock("VQ1",.t.)
+					VQ1->VQ1_FILIAL := cFilVQ1
+					VQ1->VQ1_CODIGO := VQ0->VQ0_CODIGO
+					VQ1->VQ1_SEQUEN := cProxSeq
+					VQ1->VQ1_STATUS := "1"
+					VQ1->VQ1_CODBON := aBonVei[ni,1]
+					VQ1->VQ1_VLRINI := nVlrIni
+					VQ1->VQ1_DESCON := nPerDCc
+					VQ1->VQ1_DESTRI := nPerDTr
+					VQ1->VQ1_DESCDC := nPerDCd
+					VQ1->VQ1_DESTAT := nPerDTa
+					VQ1->VQ1_VLRBAS := nVlrBas
+					VQ1->VQ1_PERVLR := nPerBon
+					VQ1->VQ1_VLRTOT := nVlrBon
+					VQ1->VQ1_PERIMP := nPerImp
+					VQ1->VQ1_VLRLIQ := nVlrLiq
+					MsUnLock()
+					aBonus[len(aBonus),14] := VQ1->(RecNo())
+				Next
+			EndIf
+		EndIf
+		//
+	EndIf
+	//
+	If len(aBonus) <= 0
+		aAdd(aBonus,{ "oNada" , space(TamSX3("VQ1_CODBON")[1]) , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , "" , "" , "" , 0 , .f. , 0 , 0 , "" , .f. })
+	EndIf
+	//
+	If lRefresh
+		oLbBonus:nAt := 1
+		oLbBonus:SetArray(aBonus)
+		oLbBonus:bLine := { || { 	IIf(aBonus[oLbBonus:nAt,15],oLBTIK,oLBNO) ,;
+		IIf(aBonus[oLbBonus:nAt,19],oLBAten,oNada) ,;
+		&(aBonus[oLbBonus:nAt,01]) ,;
+		aBonus[oLbBonus:nAt,02] ,;
+		aBonus[oLbBonus:nAt,18] ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,03],"@E 999,999,999.99")) ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,04],"@E 999.99")+" %") ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,05],"@E 999.99")+" %") ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,06],"@E 999.99")+" %") ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,07],"@E 999.99")+" %") ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,08],"@E 999,999,999.99")) ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,09],"@E 999.99")+" %") ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,10],"@E 999,999,999.99")) ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,16],"@E 999.99")+" %") ,;
+		FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,17],"@E 999,999,999.99")) ,;
+		IIf(!Empty(aBonus[oLbBonus:nAt,11]),aBonus[oLbBonus:nAt,11]+"-"+aBonus[oLbBonus:nAt,12],"") ,;
+		aBonus[oLbBonus:nAt,13]}}
+		oLbBonus:Refresh()
+	EndIf
+	//
+EndIf
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³FS_DBLCLICK³ Autor ³ Andre Luis Almeida    ³ Data ³ 06/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Duplo Clik no ListBox ( seleciona e altera valores )        ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_DBLCLICK(nLinVet,nColVet)
+If aBonus[nLinVet,14] > 0
+	If right(aBonus[nLinVet,1],1) $ "12" // Alterar Valores
+		If nColVet <= 1 // Tik
+			aBonus[nLinVet,15] := !aBonus[nLinVet,15]
+		ElseIf right(aBonus[nLinVet,1],1) == "1" // Gravado
+			FS_VQ1(4,nLinVet,STR0022) // Alterar
+		EndIf
+	ElseIf !Empty(aBonus[nLinVet,11])
+		DbSelectArea("SF2")
+		DbSetOrder(1)
+		If DbSeek(xFilial("SF2")+aBonus[nLinVet,11]+aBonus[nLinVet,12])
+			cAlias := "SF2"
+			nReg   := SF2->(Recno())
+			nOpc   := 2
+			Mc090Visual(cAlias,nReg,nOpc)
+		EndIf
+		DbSelectArea("VQ0")
+	EndIf
+EndIf
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_VQ0   ³ Autor ³ Andre Luis Almeida     ³ Data ³ 15/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Manutencao no Pedido VQ0                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_VQ0(nOpcVQ0,nLinVQ0,cTitVQ0)
+Local aArquivos := {}
+Local aAux      := {}
+Local aRet      := {}
+Local aParamBox := {}
+Local lOkParam  := .f.
+Local ni        := 0
+Local lAlt      := .t.
+Local lExc      := .t.
+Local lChassi   := .t.
+Local lVQ0_BASCFD  := ( VQ0->(FieldPos("VQ0_BASCFD")) > 0 )
+Local lVQ0_FLUXO   := ( VQ0->(FieldPos("VQ0_FLUXO")) > 0 )
+Private cFilCodMar := "   "
+aAdd(aAux,{ space(TamSX3("VQ0_NUMPED")[1]) , "" , space(TamSX3("VQ0_CHASSI")[1]) , space(TamSX3("VQ0_CODMAR")[1]) , space(TamSX3("VQ0_MODVEI")[1]) , space(TamSX3("VQ0_CORVEI")[1]) , "" , 0 , 0 , 0 , "" , "" , space(TamSX3("VQ0_FILATE")[1]) , space(TamSX3("VQ0_NUMATE")[1]) , "" , space(TamSX3("VQ0_CONFIG")[1]) , 0 , "" , space(TamSX3("VQ0_FILPED")[1]) , "" , space(TamSX3("VQ0_OBSMEM")[1]) , space(TamSX3("VV1_FILENT")[1]) , 0 , "" , "" , "" , "N" , ctod("") })
+If nOpcVQ0 <> 3
+	DbSelectArea("VQ0")
+	If Empty(aPedid[nLinVQ0,1]) // Caso esteja vazio o listbox
+		Return()
+	EndIf
+	DbGoto(aPedid[nLinVQ0,17])
+	If !Empty(VQ0->VQ0_CHASSI)
+		lChassi := .f.
+	EndIf
+	If nOpcVQ0 == 5
+		For ni := 1 to len(aBonus)
+			If !Empty(aBonus[ni,11]) .and. ( aBonus[ni,1] == "oS3" )
+				lExc := .f.
+				Exit
+			EndIf
+		Next
+		If !lExc
+			MsgStop(STR0052,STR0050) // NF referente ao bonus ja esta gerada. Sera necessario cancelar a NF antes! / Atencao
+			Return()
+		EndIf
+	EndIf
+	For ni := 1 to len(aAux[1])
+		aAux[1,ni] := aPedid[nLinVQ0,ni]
+	Next
+	cFilCodMar := aAux[1,05]
+	For ni := 1 to len(aBonus)
+		If !Empty(aBonus[ni,11])
+			lAlt := .f.
+			Exit
+		EndIf
+	Next
+	DbSelectArea("VV1")
+	DbSetOrder(1)
+	If DbSeek(xFilial("VV1")+VQ0->VQ0_CHAINT)
+		aAux[1,22] := VV1->VV1_FILENT
+	EndIf
+Else
+	aAux[1,19] := xFilial("VV9")
+	aAux[1,22] := space(TamSX3("VV1_FILENT")[1])
+EndIf
+
+AADD(aParamBox,{1,STR0003,aAux[1,01]      ,"@!",""         ,""   ,IIf(nOpcVQ0<>3.or.!lAlt,".F.",""), 50,IIf(nOpcVQ0<5,.t.,.f.)}) // Nro Pedido
+AADD(aParamBox,{1,STR0004,stod(aAux[1,02]),"@D",""         ,""   ,IIf(nOpcVQ0>=5.or.!lAlt,".F.",""), 50,IIf(nOpcVQ0<5,.t.,.f.)}) // Data Pedido
+AADD(aParamBox,{1,STR0011,aAux[1,03]      ,"@!","Empty(MV_PAR03) .or. VM190CHASSI("+strzero(nOpcVQ0,1)+",MV_PAR03)"  ,""   ,IIf(!lChassi.or.nOpcVQ0>=5.or.!lAlt,".F.",""),100,.f.}) // Chassi
+AADD(aParamBox,{1,STR0012,aAux[1,04]      ,"@!","Empty(MV_PAR04) .or. ( FG_Seek('VE1','MV_PAR04',1) .and. (cFilCodMar:=MV_PAR04))","VE1",IIf(nOpcVQ0>=5.or.!lAlt,".F.",""), 30,IIf(nOpcVQ0<5,.t.,.f.)}) // Marca
+AADD(aParamBox,{1,STR0013,aAux[1,05]      ,"@!","Empty(MV_PAR05) .or. FG_Seek('VV2','MV_PAR04+MV_PAR05',1)","VV2SQL",IIf(nOpcVQ0>=5.or.!lAlt,".F.",""), 80,IIf(nOpcVQ0<5,.t.,.f.)}) // Modelo
+AADD(aParamBox,{1,STR0014,aAux[1,06]      ,"@!","Empty(MV_PAR06) .or. FG_Seek('VVC','MV_PAR04+MV_PAR06',1)","VVC",IIf(nOpcVQ0>=5.or.!lAlt,".F.",""), 50,IIf(nOpcVQ0<5,.t.,.f.)}) // Cor
+If nOpcVQ0>=5 // Excluir
+	AADD(aParamBox,{2,STR0086,aAux[1,07],{aAux[1,07]},80,"",.F.}) // Faturamento Direto
+Else
+	AADD(aParamBox,{2,STR0086,aAux[1,07],{STR0084,STR0085},80,"",.F.}) // Faturamento Direto
+EndIf
+AADD(aParamBox,{1,STR0079,aAux[1,08]      ,"@E 999,999,999.99",""         ,""   ,IIf(nOpcVQ0>=5,".F.",""), 80,.F.})
+AADD(aParamBox,{1,STR0080,aAux[1,09]      ,"@E 999,999,999.99",""         ,""   ,IIf(nOpcVQ0>=5,".F.",""), 80,.F.})
+AADD(aParamBox,{1,STR0087,aAux[1,10]      ,"@E 999.99",""         ,""   ,IIf(nOpcVQ0>=5,".F.",""), 40,.F.})
+AADD(aParamBox,{1,STR0019,stod(aAux[1,11]),"@D",""      ,""   ,IIf(nOpcVQ0>=5,".F.",""), 50,.f.}) // Data Vendido
+AADD(aParamBox,{1,STR0020,stod(aAux[1,12]),"@D",""      ,""   ,IIf(nOpcVQ0>=5,".F.",""), 50,.f.}) // Data Entregue
+AADD(aParamBox,{1,STR0017,aAux[1,13]      ,"@!","",""   ,".F.", 50,.f.}) // Filial
+AADD(aParamBox,{1,STR0018,aAux[1,14]      ,"@!","",""   ,".F.", 50,.f.}) // Atendimento
+AADD(aParamBox,{1,STR0081,stod(aAux[1,15]),"@D","",""   ,IIf(nOpcVQ0>=5,".F.","")   , 50,.F.})
+AADD(aParamBox,{1,STR0088,aAux[1,16] ,"@!",""           ,""   ,IIf(nOpcVQ0>=5,".F.",""), 100,.F.})  // Configuracao Basica
+AADD(aParamBox,{1,STR0077,aAux[1,19] ,"@!",""           ,"SM0_01"   ,IIf(nOpcVQ0>=5,".F.",""), 50,.F.}) // Filial Pedido
+AADD(aParamBox,{1,STR0101,aAux[1,22] ,"@!","NAOVAZIO()" ,"SM0_01"   ,IIf(nOpcVQ0<>3,".F.",""), 50,IIf(nOpcVQ0==3,.t.,.f.)}) // Filial Maquina
+AADD(aParamBox,{1,STR0114,aAux[1,23]      ,"@E 999,999,999.99",""         ,""   ,IIf(!lVQ0_BASCFD.or.nOpcVQ0>=5,".F.",""), 80,.F.})  // Vlr.Inicial Base Comissão FD
+AADD(aParamBox,{11,RetTitle("VQ0_OBSMEM"),aAux[1,21] ,"",IIf(nOpcVQ0>=5,".F.",""),.f.}) // Observação 
+AADD(aParamBox,{1,STR0118,stod(aAux[1,24]),"@D","","",IIf(nOpcVQ0>=5,".F.",""), 50,.F.})  // Data Previsão de Entrega
+If lVQ0_FLUXO
+	If nOpcVQ0>=5 // Excluir
+		AADD(aParamBox,{2,RetTitle("VQ0_FLUXO") ,aAux[1,27],{aAux[1,27]+"="+X3CBOXDESC("VQ0_FLUXO",aAux[1,27])},50,"",.F.}) // Fluxo de Caixa
+	Else
+		AADD(aParamBox,{2,RetTitle("VQ0_FLUXO") ,aAux[1,27],X3CBOXAVET("VQ0_FLUXO","0"),50,"",.F.}) // Fluxo de Caixa
+	EndIf
+	AADD(aParamBox,{1,RetTitle("VQ0_DATFLU"),aAux[1,28],"@D","","",IIf(nOpcVQ0>=5,".F.",""), 50,.F.})  // Data Fluxo Caixa
+EndIf
+If ExistBlock("VM190CPO")
+	aParamBox := ExecBlock("VM190CPO",.f.,.f.,{aParamBox,nOpcVQ0})
+EndIf
+//
+While .t.
+	If ParamBox(aParamBox,cTitVQ0,@aRet,,,,,,,,.f.)  // Incluir / Alterar / Excluir
+		If VM190CHASSI(nOpcVQ0,ltrim(aRet[03]))
+			If lVQ0_FLUXO .and. aRet[22] == "S" .and. Empty(aRet[23])
+				MsgStop(STR0127,STR0050) // Data que devera constar no Fluxo de Caixa nao informada! / Atencao
+			Else
+				lOkParam := .t.
+				Exit
+			EndIf
+		EndIf
+	Else
+		Exit
+	EndIf
+EndDo
+//
+If lOkParam
+	If nOpcVQ0 < 5 // 3 = Incluir / 4 = Alterar
+		//
+		aRet[03] := ltrim(aRet[03]) // CHASSI - retirar espacos em branco do inicio da string
+		//
+		Begin Transaction
+		//
+		If nOpcVQ0 == 3 // Incluir
+			If len(aPedid) == 1 .and. aPedid[1,17] == 0
+				aPedid := {}
+			EndIf
+			//
+			Inclui := .t.
+			//
+			DbSelectArea("VV1")
+			RegToMemory( "VV1" , .t. , .f. , .t. )
+			ConfirmSX8()
+			DbSelectArea("VV1")
+			RecLock("VV1",.t.)
+			FG_GRAVAR("VV1")
+			VV1->VV1_FILIAL := xFilial("VV1")
+			VV1->VV1_CHASSI := ltrim(aRet[03])
+			VV1->VV1_CODMAR := aRet[04]
+			VV1->VV1_MODVEI := aRet[05]
+			VV1->VV1_CORVEI := aRet[06]
+			VV1->VV1_SITVEI := "8" // Pedido
+			VV1->VV1_ESTVEI := "0" // Novo
+			If FieldPos('VV1_CFGBAS') > 0
+				VV1->VV1_CFGBAS := aRet[16]
+			EndIf
+			VV1->VV1_FILENT := aRet[18]
+			MsUnlock()			
+			//
+			If !Empty(VV1->VV1_CHASSI)
+				VM190ALTVVA(VV1->VV1_CHAINT,VV1->VV1_CHASSI) // ALTERA TODOS VVA_CHASSI DO VEICULO
+			EndIf
+			//
+			aAdd(aPedid,{ space(TamSX3("VQ0_NUMPED")[1]) , "" , space(TamSX3("VQ0_CHASSI")[1]) , space(TamSX3("VQ0_CODMAR")[1]) , space(TamSX3("VQ0_MODVEI")[1]) , space(TamSX3("VQ0_CORVEI")[1]) , "" , 0 , 0 , 0 , "" , "" , space(TamSX3("VQ0_FILATE")[1]) , space(TamSX3("VQ0_NUMATE")[1]) , "" , space(TamSX3("VQ0_CONFIG")[1]) , 0 , "" , space(TamSX3("VQ0_FILPED")[1]) , "" , space(TamSX3("VQ0_OBSMEM")[1]) , space(TamSX3("VV1_FILENT")[1]) , 0 , "" , "" , "" , "N" , ctod("") })
+			nLinVQ0 := len(aPedid)
+			DbSelectArea("VQ0")
+			RecLock("VQ0",.t.)
+			VQ0->VQ0_FILIAL := xFilial("VQ0")
+			VQ0->VQ0_CODIGO := GetSXENum("VQ0","VQ0_CODIGO")
+			ConfirmSX8()
+			MsUnLock()
+			aPedid[nLinVQ0,17] := VQ0->(RecNo())
+			DbSelectArea("VQ0")
+		Else
+			//
+			Inclui := .f.
+			//
+			DbSelectArea("VQ0")
+			M->VV1_CHAINT := VQ0->VQ0_CHAINT
+			DbSelectArea("VV1")
+			DbSetOrder(1)
+			If DbSeek(xFilial("VV1")+M->VV1_CHAINT)
+				RecLock("VV1",.f.)
+				VV1->VV1_CHASSI := ltrim(aRet[03])
+				VV1->VV1_CODMAR := aRet[04]
+				VV1->VV1_MODVEI := aRet[05]
+				VV1->VV1_CORVEI := aRet[06]
+				If FieldPos('VV1_CFGBAS') > 0
+					VV1->VV1_CFGBAS := aRet[16]
+				EndIf
+				MsUnLock()				
+				//
+				If !Empty(VV1->VV1_CHASSI)
+					VM190ALTVVA(VV1->VV1_CHAINT,VV1->VV1_CHASSI) // ALTERA TODOS VVA_CHASSI DO VEICULO
+				EndIf
+				//
+			EndIf
+			DbSelectArea("VQ0")
+		EndIf
+		
+		If ExistBlock("VM190VV1") // PE inclusao/alteracao de informacoes na tabela VV1
+			ExecBlock("VM190VV1",.f.,.f.,{nOpcVQ0,VV1->VV1_FILIAL,VV1->VV1_CHAINT})
+		EndIf
+		
+		//
+		RecLock("VQ0",.f.)
+		VQ0->VQ0_NUMPED := aRet[01]
+		VQ0->VQ0_DATPED := aRet[02]
+		VQ0->VQ0_CHAINT := VV1->VV1_CHAINT
+		VQ0->VQ0_CHASSI := ltrim(aRet[03])
+		VQ0->VQ0_CODMAR := aRet[04]
+		VQ0->VQ0_MODVEI := aRet[05]
+		VQ0->VQ0_CORVEI := aRet[06]
+		VQ0->VQ0_FATDIR := IIf(aRet[07]==STR0084,"0","1") // Sim
+		VQ0->VQ0_VALCUS := aRet[08]
+		VQ0->VQ0_VALINI := aRet[09]
+		VQ0->VQ0_DESNEG := aRet[10]
+		VQ0->VQ0_DATVEN := aRet[11]
+		VQ0->VQ0_DATENT := aRet[12]
+		VQ0->VQ0_DATFDD := aRet[15]
+		VQ0->VQ0_CONFIG := aRet[16]
+		VQ0->VQ0_FILPED := aRet[17]
+		VQ0->VQ0_DATPRE := aRet[21]
+		If lVQ0_BASCFD
+			VQ0->VQ0_BASCFD := aRet[19]
+		EndIf
+		VQ0->VQ0_OBSMEM := aRet[20]
+		If lVQ0_FLUXO
+			VQ0->VQ0_FLUXO  := aRet[22]
+			VQ0->VQ0_DATFLU := aRet[23]
+		EndIf
+		MsUnLock()
+		
+		If ExistBlock("VM190GRV") // PE para gravacao dos campos da VQ0 apartir da parambox
+			ExecBlock("VM190GRV",.f.,.f.,{aRet})
+		EndIf
+		
+		//
+		End Transaction
+		//
+		aRet[02] := dtos(aRet[02]) // Data Pedido
+		aRet[11] := dtos(aRet[11]) // Data Vendido
+		aRet[12] := dtos(aRet[12]) // Data Entregue
+		aRet[15] := dtos(aRet[15]) // Data FDD
+		For ni := 1 to 16
+			aPedid[nLinVQ0,ni] := aRet[ni]
+		Next
+		aPedid[nLinVQ0,19] := aRet[17] // Filial Pedido
+		aPedid[nLinVQ0,22] := aRet[18] // Filial Veiculo
+		aPedid[nLinVQ0,21] := aRet[20] // Observacao
+		aPedid[nLinVQ0,23] := aRet[19] // Vlr.Base Comissao Faturamento Direto
+		aPedid[nLinVQ0,24] := dtos(aRet[21]) // Previsao Entrega
+		aPedid[nLinVQ0,26] := VV1->VV1_CHAINT
+		If lVQ0_FLUXO
+			aPedid[nLinVQ0,27] := aRet[22] // Fluxo de Caixa
+			aPedid[nLinVQ0,28] := aRet[23] // Data Fluxo de Caixa
+		EndIf
+		//
+		nVlrIni := FS_VLRVEI(nLinVQ0)
+	ElseIf nOpcVQ0 == 5 // Excluir
+		DbSelectArea("VQ0")
+		If !Empty(VQ0->VQ0_NUMATE)
+			MsgStop(STR0070+CHR(13)+CHR(10)+CHR(13)+CHR(10)+STR0017+": "+VQ0->VQ0_FILATE+CHR(13)+CHR(10)+STR0018+": "+VQ0->VQ0_NUMATE,STR0050) // O PEDIDO esta relacionado em um Atendimento. Impossível continuar! / Filial / Atendimento / Atencao
+		Else
+			aadd(aArquivos,{"VVG",2,VQ0->VQ0_CHAINT ,})
+			aadd(aArquivos,{"VVA",3,VQ0->VQ0_CHAINT ,})
+			aadd(aArquivos,{"VO1",4,VQ0->VQ0_CHAINT ,})
+			If FG_DELETA(aArquivos)
+				//
+				Begin Transaction
+				//
+				DbSelectArea("VV1")
+				DbSetOrder(1)
+				If DbSeek(xFilial("VV1")+VQ0->VQ0_CHAINT)
+					RecLock("VV1",.F.,.T.)
+					dbDelete()
+					MsUnLock()
+				EndIf
+				DbSelectArea("VQ0")
+				RecLock("VQ0",.F.,.T.)
+				dbDelete()
+				MsUnLock()
+				//
+				DbSelectArea("VQ1")
+				For ni := 1 to len(aBonus)
+					If aBonus[ni,14] > 0
+						DbGoTo(aBonus[ni,14])
+						RecLock("VQ1",.F.,.T.)
+						dbDelete()
+						MsUnLock()
+					EndIf
+				Next
+				aAux := {}
+				For ni := 1 to len(aPedid)
+					If ni <> nLinVQ0
+						aAdd(aAux,aClone(aPedid[ni]))
+					EndIf
+				Next
+				aPedid := aClone(aAux)
+				If len(aPedid) <= 0
+					aAdd(aPedid,{ space(TamSX3("VQ0_NUMPED")[1]) , "" , space(TamSX3("VQ0_CHASSI")[1]) , space(TamSX3("VQ0_CODMAR")[1]) , space(TamSX3("VQ0_MODVEI")[1]) , space(TamSX3("VQ0_CORVEI")[1]) , "" , 0 , 0 , 0 , "" , "" , space(TamSX3("VQ0_FILATE")[1]) , space(TamSX3("VQ0_NUMATE")[1]) , "" , space(TamSX3("VQ0_CONFIG")[1]) , 0 , "" , space(TamSX3("VQ0_FILPED")[1]) , "" , space(TamSX3("VQ0_OBSMEM")[1]) , space(TamSX3("VV1_FILENT")[1]) , 0 , "" , "" , "" , "N" , ctod("") })
+				EndIf
+				If len(aPedid) < nLinVQ0
+					nLinVQ0 := len(aPedid)
+				EndIf
+				//
+				End Transaction
+				//
+				oLbPedid:nAt := nLinVQ0
+				oLbPedid:SetArray(aPedid)
+				oLbPedid:bLine := { || { 	aPedid[oLbPedid:nAt,19] ,;
+											aPedid[oLbPedid:nAt,01] ,;
+											Transform(stod(aPedid[oLbPedid:nAt,02]),"@D") ,;
+											aPedid[oLbPedid:nAt,03] ,;
+											aPedid[oLbPedid:nAt,04] ,;
+											aPedid[oLbPedid:nAt,05] ,;
+											aPedid[oLbPedid:nAt,06] ,;
+											Transform(stod(aPedid[oLbPedid:nAt,11]),"@D") ,;
+											Transform(stod(aPedid[oLbPedid:nAt,24]),"@D") ,;
+											Transform(stod(aPedid[oLbPedid:nAt,12]),"@D") ,;
+											aPedid[oLbPedid:nAt,22] ,;
+											aPedid[oLbPedid:nAt,13] ,;
+											aPedid[oLbPedid:nAt,14] ,;
+											aPedid[oLbPedid:nAt,25] ,;
+											aPedid[oLbPedid:nAt,20] ,;
+											aPedid[oLbPedid:nAt,18] ,;
+											aPedid[oLbPedid:nAt,07] ,;
+											FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,08],"@E 999,999,999.99")),;
+											FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,09],"@E 999,999,999.99")),;
+											Transform(stod(aPedid[oLbPedid:nAt,15]),"@D") ,;
+											FG_AlinVlrs(Transform(aPedid[oLbPedid:nAt,10],"@E 999.99")),;
+											aPedid[oLbPedid:nAt,16]}}
+				oLbPedid:Refresh()
+			EndIf
+		EndIf
+	EndIf
+EndIf
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³VM190ALTVVA³ Autor ³ Andre Luis Almeida    ³ Data ³ 28/04/15 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Altera Chassi dos VVAs                                      ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function VM190ALTVVA(cChaInt,cChassi)
+Local aFilAtu   := FWArrFilAtu()
+Local aSM0      := FWAllFilial( aFilAtu[3] , aFilAtu[4] , aFilAtu[1] , .f. )
+Local cBkpFilAnt:= cFilAnt
+Local nCont     := 0
+Local cFilVVA   := "("
+Local lVV1Comp  := .t.
+Local cFilVV1   := xFilial("VV1")
+Local cQuery    := ""
+Local cQAlSQL   := "SQLVVA"
+For nCont := 1 to Len(aSM0)
+	cFilAnt := aSM0[nCont]
+	If lVV1Comp .and. cFilVV1 <> xFilial("VV1") // Verifica se o VV1 nao eh compartilhado
+		lVV1Comp := .f.
+	EndIf
+	cFilVVA += "'"+xFilial("VVA")+"',"
+Next
+cFilAnt := cBkpFilAnt
+cFilVVA := left(cFilVVA,len(cFilVVA)-1)+")"
+cQuery := "SELECT R_E_C_N_O_ RECVVA FROM "+RetSqlName("VVA")+" WHERE "
+If lVV1Comp // VV1 Compartilhado
+	cQuery += "VVA_FILIAL IN "+cFilVVA+" AND "
+Else // VV1 Exclusivo
+	cQuery += "VVA_FILIAL='"+xFilial("VVA")+"' AND "
+EndIf
+cQuery += "VVA_CHAINT='"+cChaInt+"' AND ( VVA_CHASSI=' ' "
+If !Empty(cChassi)
+	cQuery += "OR VVA_CHASSI<>'"+Alltrim(cChassi)+"' "
+Else
+	cQuery += "OR VVA_CHASSI<>'"+cChassi+"' "
+EndIf
+cQuery += ") AND D_E_L_E_T_=' '"
+dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+While !( cQAlSQL )->( Eof() )
+	DbSelectArea("VVA")
+	DbGoTo(( cQAlSQL )->( RECVVA ))
+	RecLock("VVA",.f.)
+	VVA->VVA_CHASSI := cChassi
+	MsUnLock()
+	( cQAlSQL )->( DbSkip() )
+EndDo
+( cQAlSQL )->( DbCloseArea() )
+dbSelectArea("VQ0")
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³VM190CHASSI³ Autor ³ Andre Luis Almeida    ³ Data ³ 26/12/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Validacao do Chassi                                         ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function VM190CHASSI(nOpcVQ0,cChassiPesq)
+Local nAux := 0
+Local lRet := .t.
+If nOpcVQ0 == 3 .or. nOpcVQ0 == 4 // Incluir ou Alterar
+	If !Empty(cChassiPesq)
+		nAux := FM_SQL("SELECT R_E_C_N_O_ FROM "+RetSQLName("VV1")+" WHERE VV1_FILIAL='"+xFilial("VV1")+"' AND VV1_CHASSI='"+Alltrim(cChassiPesq)+"' AND "+IIf(nOpcVQ0==4,"VV1_CHAINT<>'"+VQ0->VQ0_CHAINT+"' AND ","")+"D_E_L_E_T_=' '")
+		If nAux > 0
+			MsgStop(STR0096,STR0050) // Veiculo ja cadastrado. Impossivel continuar! / Atencao
+			lRet := .f.
+		EndIf
+	EndIf
+EndIf
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_VQ1   ³ Autor ³ Andre Luis Almeida     ³ Data ³ 19/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Manutencao no Bonus VQ1                                     ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_VQ1(nOpcVQ1,nLinVQ1,cTitVQ1)
+Local aAux      := {}
+Local aRet      := {}
+Local aParamBox := {}
+Local ni        := 0
+If aPedid[oLbPedid:nAt,17] == 0
+	Return()
+EndIf
+DbSelectArea("VQ1")
+aAdd(aAux,{ "oNada" , space(TamSX3("VQ1_CODBON")[1]) , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , "" , "" , "" , 0 , .f. , 0 , 0 , "" , .f. })
+If nOpcVQ1 <> 3
+	If !Empty(aBonus[nLinVQ1,11])
+		MsgAlert(STR0052,STR0050) // NF referente ao bonus ja esta gerada. Sera necessario cancelar a NF antes! / Atencao
+		Return()
+	EndIf
+	If aBonus[nLinVQ1,14] <= 0 // Caso esteja vazio o listbox
+		MsgAlert(STR0054,STR0050) // Sera necessario incluir o Bonus antes. / Atencao
+		Return()
+	EndIf
+	For ni := 1 to len(aAux[1])
+		aAux[1,ni] := aBonus[nLinVQ1,ni]
+	Next
+Else
+	aAux[1,03] := nVlrIni
+EndIf
+AADD(aParamBox,{1,STR0029     ,aAux[1,02],"@!"               ,""            ,"",IIf(nOpcVQ1<>3,".F.",""),95,IIf(nOpcVQ1<5,.t.,.f.)}) // Bonus
+AADD(aParamBox,{1,STR0031     ,aAux[1,03],"@E 999,999,999.99","VM190VLDP(2)","",IIf(nOpcVQ1>=5,".F.",""),70,IIf(nOpcVQ1<5,.t.,.f.)}) // Vlr.Inicial
+AADD(aParamBox,{1,"% "+STR0025,aAux[1,04],"@E 9999.99"       ,"VM190VLDP(3)","",IIf(nOpcVQ1>=5,".F.",""),50,.f.}) // Desc.Concessão
+AADD(aParamBox,{1,"% "+STR0026,aAux[1,05],"@E 9999.99"       ,"VM190VLDP(4)","",IIf(nOpcVQ1>=5,".F.",""),50,.f.}) // Desc.Tributação
+AADD(aParamBox,{1,"% "+STR0027,aAux[1,06],"@E 9999.99"       ,"VM190VLDP(5)","",IIf(nOpcVQ1>=5,".F.",""),50,.f.}) // Desc.Condição
+AADD(aParamBox,{1,"% "+STR0028,aAux[1,07],"@E 9999.99"       ,"VM190VLDP(6)","",IIf(nOpcVQ1>=5,".F.",""),50,.f.}) // Desc.Tatico
+AADD(aParamBox,{1,STR0032     ,aAux[1,08],"@E 999,999,999.99",""            ,"",".F."                    ,70,IIf(nOpcVQ1<5,.t.,.f.)}) // Vlr.Base
+AADD(aParamBox,{1,"% "+STR0029,aAux[1,09],"@E 9999.99"       ,"VM190VLDP(8)","",IIf(nOpcVQ1>=5,".F.",""),50,IIf(nOpcVQ1<5,.t.,.f.)}) // Bonus
+AADD(aParamBox,{1,STR0033     ,aAux[1,10],"@E 999,999,999.99","VM190VLDP(9)","",IIf(nOpcVQ1>=5,".F.",""),70,IIf(nOpcVQ1<5,.t.,.f.)}) // Vlr.Bonus
+AADD(aParamBox,{1,"% "+STR0074,aAux[1,16],"@E 9999.99"       ,"VM190VLDP(10)","",IIf(nOpcVQ1>=5,".F.",""),50,.f.}) // Prev.Impostos
+AADD(aParamBox,{1,STR0075     ,aAux[1,17],"@E 999,999,999.99","VM190VLDP(11)","",IIf(nOpcVQ1>=5,".F.",""),70,.f.}) // Vlr.Prev.Liquido
+If ParamBox(aParamBox,cTitVQ1,@aRet,,,,,,,,.f.) // Incluir / Alterar / Excluir
+	If nOpcVQ1 < 5 // 3 = Incluir / 4 = Alterar
+		//
+		Begin Transaction
+		//
+		DbSelectArea("VQ0")
+		DbGoto(aPedid[oLbPedid:nAt,17])
+		If nOpcVQ1 == 3 // Incluir
+			If len(aBonus) == 1 .and. aBonus[1,14] == 0
+				aBonus := {}
+			EndIf
+			aAdd(aBonus,{ "oS1" , space(TamSX3("VQ1_CODBON")[1]) , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , "" , "" , "" , 0 , .f. , 0 , 0 , "" , .f. })
+			nLinVQ1 := len(aBonus)
+			DbSelectArea("VQ1")
+			RecLock("VQ1",.t.)
+			VQ1->VQ1_FILIAL := xFilial("VQ1")
+			VQ1->VQ1_CODIGO := VQ0->VQ0_CODIGO
+			VQ1->VQ1_SEQUEN := strzero(val(FM_SQL("SELECT MAX(VQ1_SEQUEN) FROM "+RetSQLName("VQ1")+" WHERE VQ1_FILIAL='"+xFilial("VQ1")+"' AND VQ1_CODIGO='"+VQ0->VQ0_CODIGO+"' AND D_E_L_E_T_=' '"))+1,3)
+			MsUnLock()
+			aBonus[nLinVQ1,14] := VQ1->(RecNo())
+			FS_GRAVAR(5,nLinVQ1,"1")
+		EndIf
+		DbSelectArea("VQ1")
+		DbGoto(aBonus[nLinVQ1,14])
+		RecLock("VQ1",.f.)
+		VQ1->VQ1_CODBON := aBonus[nLinVQ1,02] := aRet[01]
+		VQ1->VQ1_VLRINI := aBonus[nLinVQ1,03] := aRet[02]
+		VQ1->VQ1_DESCON := aBonus[nLinVQ1,04] := aRet[03]
+		VQ1->VQ1_DESTRI := aBonus[nLinVQ1,05] := aRet[04]
+		VQ1->VQ1_DESCDC := aBonus[nLinVQ1,06] := aRet[05]
+		VQ1->VQ1_DESTAT := aBonus[nLinVQ1,07] := aRet[06]
+		VQ1->VQ1_VLRBAS := aBonus[nLinVQ1,08] := aRet[07]
+		VQ1->VQ1_PERVLR := aBonus[nLinVQ1,09] := aRet[08]
+		VQ1->VQ1_VLRTOT := aBonus[nLinVQ1,10] := aRet[09]
+		VQ1->VQ1_PERIMP := aBonus[nLinVQ1,16] := aRet[10]
+		VQ1->VQ1_VLRLIQ := aBonus[nLinVQ1,17] := aRet[11]
+		MsUnLock()
+		//
+		aBonus[nLinVQ1,18] := FM_SQL("SELECT VZQ_DESCRI FROM "+RetSQLName("VZQ")+" WHERE VZQ_FILIAL='"+xFilial("VQ1")+"' AND VZQ_CODBON='"+aRet[01]+"' AND D_E_L_E_T_=' '")
+		//
+		End Transaction
+		//
+	ElseIf nOpcVQ1 == 5 // Excluir
+		DbSelectArea("VQ1")
+		DbGoto(aBonus[nLinVQ1,14])
+		RecLock("VQ1",.F.,.T.)
+		dbDelete()
+		MsUnLock()
+		aAux := {}
+		For ni := 1 to len(aBonus)
+			If ni <> nLinVQ1
+				aAdd(aAux,aClone(aBonus[ni]))
+			EndIf
+		Next
+		aBonus := aClone(aAux)
+		If len(aBonus) <= 0
+			aAdd(aBonus,{ "oNada" , space(TamSX3("VQ1_CODBON")[1]) , 0 , 0 , 0 , 0 , 0 , 0 , 0 , 0 , "" , "" , "" , 0 , .f. , 0 , 0 , "" , .f. })
+			nVlrIni := FS_VLRVEI(oLbPedid:nAt)
+		EndIf
+		If len(aBonus) < nLinVQ1
+			nLinVQ1 := len(aBonus)
+		EndIf
+	EndIf
+	oLbBonus:nAt := nLinVQ1
+	oLbBonus:SetArray(aBonus)
+	oLbBonus:bLine := { || { 	IIf(aBonus[oLbBonus:nAt,15],oLBTIK,oLBNO) ,;
+	IIf(aBonus[oLbBonus:nAt,19],oLBAten,oNada) ,;
+	&(aBonus[oLbBonus:nAt,01]) ,;
+	aBonus[oLbBonus:nAt,02] ,;
+	aBonus[oLbBonus:nAt,18] ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,03],"@E 999,999,999.99")) ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,04],"@E 999.99")+" %") ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,05],"@E 999.99")+" %") ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,06],"@E 999.99")+" %") ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,07],"@E 999.99")+" %") ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,08],"@E 999,999,999.99")) ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,09],"@E 999.99")+" %") ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,10],"@E 999,999,999.99")) ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,16],"@E 999.99")+" %") ,;
+	FG_AlinVlrs(Transform(aBonus[oLbBonus:nAt,17],"@E 999,999,999.99")) ,;
+	IIf(!Empty(aBonus[oLbBonus:nAt,11]),aBonus[oLbBonus:nAt,11]+"-"+aBonus[oLbBonus:nAt,12],"") ,;
+	aBonus[oLbBonus:nAt,13]}}
+	oLbBonus:Refresh()
+EndIf
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ VM190VLDP ³ Autor ³ Andre Luis Almeida    ³ Data ³ 19/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Validacao dos campos da Parambox                            ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function VM190VLDP(nTp)
+Local nVlrAux := &("MV_PAR"+strzero(nTp,2))
+If nVlrAux < 0 .or. ( ( nTp >= 3 .and. nTp <= 8 ) .and. nVlrAux > 100 ) .or. ( nTp == 10 .and. nVlrAux > 100 )
+	Return(.f.)
+EndIf
+If nTp == 11
+	MV_PAR10 := round( ( ( ( MV_PAR09 - MV_PAR11 ) / MV_PAR09 ) * 100 ) , 2 )
+ElseIf nTp == 10
+	MV_PAR11 := round( MV_PAR09 - ( ( MV_PAR09 * MV_PAR10 ) / 100 ) , 2 )
+ElseIf nTp == 9
+	MV_PAR08 := round( ( ( MV_PAR09 / MV_PAR07 ) * 100 ) , 2 )
+	MV_PAR11 := round( MV_PAR09 - ( ( MV_PAR09 * MV_PAR10 ) / 100 ) , 2 )
+ElseIf nTp < 9
+	nVlrAux  := MV_PAR02
+	nVlrAux  := ( nVlrAux - ( ( MV_PAR03 * MV_PAR02 ) / 100 ) )
+	MV_PAR07 := ( nVlrAux - ( ( MV_PAR05 * MV_PAR02 ) / 100 ) )
+	MV_PAR09 := round( ( ( MV_PAR07 * MV_PAR08 ) / 100 ) , 2 )
+	MV_PAR11 := round( MV_PAR09 - ( ( MV_PAR09 * MV_PAR10 ) / 100 ) , 2 )
+EndIf
+Return(.t.)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_GRAVAR ³ Autor ³ Andre Luis Almeida    ³ Data ³ 20/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Gravacoes / Cancelamentos / Geracao de NF                   ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_GRAVAR(nTp,nLinVet,cStatus)
+Local cQuery    := ""
+Local cQAlSQL   := "ALIASSQL"
+Local cAliasVDT := "SQLVDT"
+Local ni        := 0
+Local lOk       := .f.
+Local aVQ4RecNo := {}
+
+If aBonus[1,1] == "oNada"
+	MsgAlert(STR0054,STR0050) // Sera necessario incluir o Bonus antes. / Atencao
+	Return()
+EndIf
+
+Do Case
+	
+	Case nTp == 2 // Liberar para geracao de NF
+		For ni := 1 to len(aBonus)
+			If aBonus[ni,15]
+				lOk := .t.
+				Exit
+			EndIf
+		Next
+		If !lOk
+			MsgInfo(STR0053,STR0050) // Necessario selecionar os registros! / Atencao
+		ElseIf MsgYesNo(STR0055,STR0050) // Deseja liberar para geracao de NF os registros selecionados? / Atencao
+			//
+			Begin Transaction
+			//
+			For ni := 1 to len(aBonus)
+				If aBonus[ni,15]
+					FS_GRAVAR(5,ni,"2")
+				EndIf
+			Next
+			//
+			End Transaction
+			//
+		EndIf
+		
+	Case nTp == 4 // Cancelamento
+		If right(aBonus[nLinVet,01],1) $ "12" // Levantados / Gravados / Liberados para faturar
+			If MsgYesNo(STR0064,STR0050) // Deseja Cancelar o bonus selecionado? / Atencao
+				DbSelectArea("VQ1")
+				DbGoTo(aBonus[nLinVet,14])
+				aMotCancel := OFA210MOT("000014","8",VQ1->VQ1_FILIAL,VQ1->VQ1_CODIGO,.T.) // Filtro da consulta do motivo
+				If Len(aMotCancel) > 0
+					FS_GRAVAR(5,nLinVet,"4")
+					aBonus[nLinVet,15] := .f.
+					dbSelectArea("VQ1")
+					RecLock("VQ1",.f.)
+					VQ1->VQ1_MOTIVO := aMotCancel[1]
+					MsUnlock()
+				Endif
+			EndIf
+		ElseIf right(aBonus[nLinVet,01],1) == "3" // NF gerada
+			DbSelectArea("VQ1")
+			DbGoTo(aBonus[nLinVet,14])
+			cQuery := "SELECT VQ4.R_E_C_N_O_ RECVQ4 FROM "+RetSQLName("VQ4")+" VQ4 WHERE VQ4.VQ4_FILIAL='"+xFilial("VQ4")+"' AND "
+			cQuery += "VQ4.VQ4_FILNFI='"+VQ1->VQ1_FILNFI+"' AND VQ4.VQ4_NUMNFI='"+VQ1->VQ1_NUMNFI+"' AND VQ4.VQ4_SERNFI='"+VQ1->VQ1_SERNFI+"' AND VQ4.D_E_L_E_T_=' ' "
+			dbUseArea( .T., "TOPCONN", TcGenQry(,,cQuery), cQAlSQL, .T., .T. )
+			Do While !( cQAlSQL )->( Eof() )
+			   aAdd(aVQ4RecNo,( cQAlSQL )->(RECVQ4)) // Levantar os VQ4 da NF a ser cancelada
+				( cQAlSQL )->(dbSkip())
+			Enddo
+			( cQAlSQL )->( dbCloseArea() )
+			DbSelectArea("VQ4")
+			// Se a NF ja foi transmitida e nao tem os campos com os NOMES do XML ( nome atual / nome anterior ) nao deixa continuar
+			If len(aVQ4RecNo) > 0 .and. VQ4->(FieldPos("VQ4_NXMLAT")) <= 0
+				MsgStop(STR0067,STR0050) // NF de Bonus ja esta transmitida! / Atencao
+				Return()
+			EndIf
+			//
+			DbSelectArea("VQ1")
+			If MsgYesNo(IIf(len(aVQ4RecNo)>0,STR0067,"")+" "+STR0063+CHR(13)+CHR(10)+CHR(13)+CHR(10)+STR0034+": "+aBonus[nLinVet,11]+"-"+aBonus[nLinVet,12],STR0050) // NF de Bonus ja esta transmitida! Deseja Cancelar a NF ? / Atencao
+				aMotCancel := OFA210MOT("000014","8",VQ1->VQ1_FILIAL,VQ1->VQ1_CODIGO,.T.) // Filtro da consulta do motivo
+				If Len(aMotCancel) > 0
+					If FMX_EXCNFS(aBonus[nLinVet,11],aBonus[nLinVet,12],.t.)
+						cQuery := "SELECT R_E_C_N_O_ RECVQ1 "
+						cQuery += "FROM "+RetSQLName("VQ1")+" "
+						cQuery += "WHERE VQ1_FILIAL='"+xFilial("VQ1")+"' AND VQ1_NUMNFI='"+aBonus[nLinVet,11]+"' AND VQ1_SERNFI='"+aBonus[nLinVet,12]+"' AND D_E_L_E_T_=' '"
+						dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+						While !( cQAlSQL )->( Eof() )
+							DbSelectArea("VQ1")
+							DbGoTo(( cQAlSQL )->( RECVQ1 ))
+							RecLock("VQ1",.f.)
+							VQ1->VQ1_STATUS := "4" // Cancelada
+							VQ1->VQ1_MOTIVO := aMotCancel[1]
+							VQ1->VQ1_RETUID := ""
+							MsUnLock()
+							( cQAlSQL )->( DbSkip() )
+						EndDo
+						( cQAlSQL )->( DbCloseArea() )
+						If len(aVQ4RecNo) > 0
+							DbSelectArea("VQ4")
+							For ni := 1 to len(aVQ4RecNo)
+								DbSelectArea("VQ4")
+								DbGoTo(aVQ4RecNo[ni])
+								RecLock("VQ4",.F.,.T.)
+								dbdelete() // Apagar VQ4 correspondente
+								MsUnlock()
+							Next
+						EndIf
+					EndIf
+					dbSelectArea("VQ1")
+				Endif
+			EndIf
+		ElseIf right(aBonus[nLinVet,01],1) == "4" // Cancelado
+			If MsgYesNo(STR0065,STR0050) // Deseja recuperar o registro selecionado? / Atencao
+				DbSelectArea("VQ1")
+				DbGoTo(aBonus[nLinVet,14])
+				RecLock("VQ1",.f.)
+				If !Empty(aBonus[nLinVet,11]+aBonus[nLinVet,12])
+					VQ1->VQ1_FILNFI := ""
+					VQ1->VQ1_NUMNFI := ""
+					VQ1->VQ1_SERNFI := ""
+					VQ1->VQ1_DATNFI := ctod("")
+					VQ1->VQ1_OBSNFC := ""
+				EndIf
+				VQ1->VQ1_MOTIVO := ""
+				MsUnLock()
+				// Exclui registro do questionario
+				cQuery := "SELECT VDT.R_E_C_N_O_ RECVDT "
+				cQuery += "FROM "
+				cQuery += RetSqlName( "VDT" ) + " VDT "
+				cQuery += "WHERE "
+				cQuery += "VDT.VDT_FILIAL='"+ xFilial("VDT")+ "' AND VDT.VDT_TIPASS ='000014' AND VDT.VDT_CODMOT = '"+VQ1->VQ1_MOTIVO+"' AND VDT.VDT_CODORI = '"+VQ1->VQ1_CODIGO+"' AND VDT.D_E_L_E_T_ = ' '"
+				dbUseArea( .T., "TOPCONN", TcGenQry(,,cQuery), cAliasVDT, .T., .T. )
+				Do While !( cAliasVDT )->( Eof() )
+					VDT->(dbGoTo(( cAliasVDT )->(RECVDT)))
+					RecLock("VDT",.F.,.T.)
+					dbdelete()
+					MsUnlock()
+					dbSelectArea(cAliasVDT)
+					( cAliasVDT )->(dbSkip())
+				Enddo
+				( cAliasVDT )->( dbCloseArea() )
+				DbSelectArea("VQ1")
+				FS_GRAVAR(5,nLinVet,"1")
+			EndIf
+		EndIf
+		
+		
+	Case nTp == 5 // Grava Status
+		aBonus[nLinVet,01] := "oS"+cStatus
+		DbSelectArea("VQ1")
+		DbGoTo(aBonus[nLinVet,14])
+		RecLock("VQ1",.f.)
+		VQ1->VQ1_STATUS := cStatus
+		MsUnLock()
+		
+EndCase
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³FS_VM190BON³ Autor ³ Andre Luis Almeida    ³ Data ³ 21/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Levanta Bonus do Veiculo / Marca / Modelo                   ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_VM190BON()
+Local cQuery   := ""
+Local cQAlSQL  := "SQLVZQVZT"
+Local ni       := 0
+Local cOpcSel  := ""
+Local dDtRefV  := VQ0->VQ0_DATVEN
+Local dDtRefC  := VQ0->VQ0_DATPED
+Local aVetBon  := {}
+Local nPerBon  := 0
+Local nVlrBon  := 0
+Local lVZQ_CHASSI := ( VZQ->(FieldPos("VZQ_CHASSI")) > 0 )
+Local lVZQ_BONPOR := ( VZQ->(FieldPos("VZQ_BONPOR")) > 0 )
+//
+Local cUF        := ""
+Local aUF        := {"AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"}
+Local aFilAtu    := {}
+Local nRecSM0    := SM0->(RecNo())
+Local cSlvFilAnt := cFilAnt
+//
+If lVZQ_BONPOR // Bonus por ( 1= Geral(Normal) / 2=Por UF )
+	cFilAnt := VV1->VV1_FILENT
+	aFilAtu := FWArrFilAtu()
+	If SM0_RECNO > 0 .and. aFilAtu[SM0_RECNO] > 0
+		DbSelectArea("SM0")
+		DbGoTo(aFilAtu[SM0_RECNO])
+	EndIf
+	cUF := IIf(!Empty(SM0->M0_ESTCOB),SM0->M0_ESTCOB,SM0->M0_ESTENT) // Pegar UF da Filial de Entrada do Veiculo ( VV1_FILENT )
+	DbGoTo(nRecSM0)
+	cFilAnt := cSlvFilAnt
+	If !Empty(cUF) .and. aScan(aUF,cUF) <= 0
+		MsgStop(STR0113+" "+VV1->VV1_FILENT,STR0050) // UF não encontrada da Filial / Atencao
+		Return(aVetBon)
+	EndIf
+EndIf
+//
+If Empty(dDtRefV)
+	dDtRefV := dDataBase
+EndIf
+If Empty(dDtRefC)
+	dDtRefC := dDataBase
+EndIf
+cQuery := "SELECT VZQ.VZQ_CODBON , VZQ.VZQ_PERBON , VZQ.VZQ_VALBON , VZT.VZT_PERBON , VZT.VZT_VALBON , VZT.VZT_OPCION "
+If lVZQ_BONPOR
+	cQuery += ", VZQ.VZQ_BONPOR , VZQ.VZQ_VALBUF , VZQ.VZQ_PERBUF , VZT.VZT_VALBUF , VZT.VZT_PERBUF "
+EndIf
+cQuery += "FROM "+RetSqlName("VZQ")+" VZQ "
+cQuery += "INNER JOIN "+RetSqlName("VZT")+" VZT ON (VZT.VZT_FILIAL='"+xFilial("VZT")+"' AND VZT.VZT_CODBON=VZQ.VZQ_CODBON AND VZT.D_E_L_E_T_=' ') "
+cQuery += "WHERE VZQ.VZQ_FILIAL='"+xFilial("VZQ")+	"' AND ("
+cQuery += "(VZT.VZT_CODMAR='"+VV1->VV1_CODMAR+"' AND VZT.VZT_GRUMOD='"+VV2->VV2_GRUMOD+"' AND VZT.VZT_MODVEI='"+VV1->VV1_MODVEI+"' ) OR "
+cQuery += "(VZT.VZT_CODMAR='"+VV1->VV1_CODMAR+"' AND VZT.VZT_GRUMOD='"+VV2->VV2_GRUMOD+"' AND VZT.VZT_MODVEI=' ' ) OR "
+cQuery += "(VZT.VZT_CODMAR='"+VV1->VV1_CODMAR+"' AND VZT.VZT_GRUMOD=' ' AND VZT.VZT_MODVEI=' ' ) ) AND "
+If !Empty(VV1->VV1_FABMOD)
+	cQuery += "( VZT.VZT_FABMOD='"+VV1->VV1_FABMOD+"' OR VZT.VZT_FABMOD=' ') AND "
+EndIf
+cQuery += "VZQ.VZQ_COMVEN IN ('1',' ') AND " // Bonus de Venda
+If lVZQ_CHASSI
+	If !Empty(VV1->VV1_CHASSI) // Bonus por Chassi
+		cQuery += "( VZQ.VZQ_CHASSI=' ' OR VZQ.VZQ_CHASSI='"+VV1->VV1_CHASSI+"' ) AND "
+	Else
+		cQuery += "VZQ.VZQ_CHASSI=' ' AND "
+	EndIf
+EndIf
+cQuery += "( "
+cQuery += "( VZQ.VZQ_DATVER='0' AND VZQ.VZQ_DATINI<='"+dtos(dDtRefV) +"' AND VZQ.VZQ_DATFIN>='"+dtos(dDtRefV) +"' ) OR " // Filtra Venda
+cQuery += "( VZQ.VZQ_DATVER='1' AND VZQ.VZQ_DINCPA<='"+dtos(dDtRefC) +"' AND VZQ.VZQ_DFICPA>='"+dtos(dDtRefC) +"' ) OR " // Filtra Compra
+cQuery += "( VZQ.VZQ_DATVER='2' AND VZQ.VZQ_DATINI<='"+dtos(dDtRefV) +"' AND VZQ.VZQ_DATFIN>='"+dtos(dDtRefV) +"' AND VZQ.VZQ_DINCPA<='"+dtos(dDtRefC) +"' AND VZQ.VZQ_DFICPA>='"+dtos(dDtRefC) +"' ) " // Filtra Venda e Compra
+cQuery += ") "
+cQuery += "AND ( VZT.VZT_ESTVEI='0' OR VZT.VZT_ESTVEI=' ' ) AND VZQ.D_E_L_E_T_=' ' ORDER BY VZQ.VZQ_CODBON" // Veiculo Novo
+dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+While !( cQAlSQL )->( Eof() )
+	If !Empty(VV1->VV1_OPCFAB)
+		For ni := 1 to 5
+			cOpcSel := ""
+			If !Empty(Substr(( cQAlSQL )->( VZT_OPCION ),(ni*3+1)-3,3))
+				cOpcSel := Substr(( cQAlSQL )->( VZT_OPCION ),(ni*3+1)-3,3)
+				If !( cOpcSel $ VV1->VV1_OPCFAB )
+					( cQAlSQL )->( DbSkip() )//desconsidera o veiculo
+					Loop
+				EndIf
+			EndIf
+		Next
+	EndIf
+	//verificar se o veiculo eh uma excessao do bonus se for nao adicionar no array.
+	If !Empty(VV1->VV1_CHASSI)
+		VZR->(DbSetOrder(1))
+		If VZR->(DbSeek(xFilial("VZR") + ( cQAlSQL )->( VZQ_CODBON ) + VV1->VV1_CHASSI ))
+			( cQAlSQL )->( DbSkip() )
+			Loop
+		EndIf
+	EndIf
+	If !lVZQ_BONPOR .or. ( cQAlSQL )->( VZQ_BONPOR ) <> "2" // Nao tem Bonus por UF ou se trata de Bonus Normal
+		nPerBon := 0
+		nVlrBon := ( cQAlSQL )->( VZT_VALBON ) // 1o. Valor VZT
+		If nVlrBon == 0
+			nPerBon := ( cQAlSQL )->( VZT_PERBON ) // 2o. % VZT
+			If nPerBon == 0
+				nVlrBon := ( cQAlSQL )->( VZQ_VALBON ) // 3o. Valor VZQ
+				If nVlrBon == 0
+					nPerBon := ( cQAlSQL )->( VZQ_PERBON ) // 4o. % VZQ
+				EndIf
+			EndIf
+		EndIf
+	Else // Bonus por UF
+		nPerBon := 0
+		nVlrBon := FS_BUSCAUF("1",cUF,( cQAlSQL )->( VZT_VALBUF )) // 1o. Valor VZT
+		If nVlrBon == 0
+			nPerBon := FS_BUSCAUF("2",cUF,( cQAlSQL )->( VZT_PERBUF )) // 2o. % VZT
+			If nPerBon == 0
+				nVlrBon := FS_BUSCAUF("1",cUF,( cQAlSQL )->( VZQ_VALBUF )) // 3o. Valor VZQ
+				If nVlrBon == 0
+					nPerBon := FS_BUSCAUF("2",cUF,( cQAlSQL )->( VZQ_PERBUF )) // 4o. % VZQ
+				EndIf
+			EndIf
+		EndIf
+	EndIf
+	aAdd(aVetBon,{( cQAlSQL )->( VZQ_CODBON ),nPerBon,nVlrBon})
+	( cQAlSQL )->( DbSkip() )
+EndDo
+( cQAlSQL )->( dbCloseArea() )
+DbSelectArea("VZQ")
+Return(aVetBon)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_BUSCAUF³ Autor ³ Andre Luis Almeida    ³ Data ³ 13/03/15 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Busca na String o Valor ou Percentual por UF                ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_BUSCAUF(cTp,cUF,cString)
+Local nX   := ( AT(cUF,cString) + 2 )
+Local nRet := 0
+Local nDiv := 0
+If nX > 2
+	If cTp == "1" // Valor
+		nDiv := 100
+	ElseIf cTp == "2" // %
+		nDiv := 10000
+	EndIf
+	nRet := (val(substr(cString,nX,7))/nDiv)
+EndIf
+Return(nRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_VLRVEI ³ Autor ³ Andre Luis Almeida    ³ Data ³ 03/09/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Levanta Valor do Veiculo                                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_VLRVEI(nLinha)
+VV1->(DbSetOrder(2))
+If !Empty(aPedid[nLinha,3]) .and. VV1->(DbSeek(xFilial("VV1")+aPedid[nLinha,3]))
+	VV1->(DbSetOrder(1))
+	nVlrIni := FGX_VLRSUGV( VV1->VV1_CHAINT , VV1->VV1_CODMAR , VV1->VV1_MODVEI , VV1->VV1_SEGMOD , VV1->VV1_CORVEI , .t. )
+Else
+	VV1->(DbSetOrder(1))
+	VV2->(DbSetOrder(1))
+	VV2->(DbSeek(xFilial("VV2")+aPedid[nLinha,4]+aPedid[nLinha,5]))
+	nVlrIni := FGX_VLRSUGV( "" , aPedid[nLinha,4] , aPedid[nLinha,5] , VV2->VV2_SEGMOD , aPedid[nLinha,6] , .t. )
+EndIf
+Return(nVlrIni)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_GERARNF³ Autor ³ Andre Luis Almeida    ³ Data ³ 19/09/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Gerar NF de Bonus                                           ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_GERARNF()
+Local cQuery    := ""
+Local cNamVQ1   := RetSQLName("VQ1")
+Local cFilVQ1   := xFilial("VQ1")
+Local cFilSF2   := xFilial("SF2")
+Local cQAlSQL   := "ALIASSQL"
+Local cNamVZQ   := RetSQLName("VZQ")
+Local cFilVZQ   := xFilial("VZQ")
+Local cNUMNFI   := ""
+Local aBonusTot := {}
+Local aReturTot := {}
+Local ni        := 0
+Local aVetCb    := {}
+Local aVetIt    := {}
+Local aNF       := {}
+Local aRet      := {}
+Local aParamBox := {}
+Local cOBSNFC   := ""
+Local lOk       := .f.
+//
+Local aTipCli   := X3CBOXAVET("A1_TIPO","0")
+Local aIndPre   := X3CBOXAVET("VV0_INDPRE","0")
+//
+Local nSelBon   := 0 // Bonus selecionados
+Local nSelRet   := 0 // Retornos selecionados
+Local nSelDiv   := 0 // Divergencia dos selecionados
+//
+Local cRetAux   := "INICIAL"
+Local cNFSAux   := ""
+//
+Local aBON      := {}
+Local nCntFor   := 0
+Local aObjects  := {} , aPos := {} , aInfo := {}
+Local aSizeHalf := MsAdvSize(.t.)  // Tamanho Maximo da Janela (.t.=TOOLBAR,.f.=SEM TOOLBAR)
+//
+Private	cObserv	:= "" // Observacao da NF
+//
+DbSelectArea("VQ0")
+For ni := 1 to len(aPedid)
+	If aPedid[ni,17] > 0
+		DbGoTo(aPedid[ni,17])
+		cNUMNFI := ""
+		If !Empty(VQ0->VQ0_FILATE+VQ0->VQ0_NUMATE)
+			DbSelectArea("VV0")
+			DbSetOrder(1)
+			If DbSeek(VQ0->VQ0_FILATE+VQ0->VQ0_NUMATE) .and. !Empty(VV0->VV0_NUMNFI+VV0->VV0_SERNFI)
+				cNUMNFI := VV0->VV0_NUMNFI+"-"+ FGX_UFSNF(VV0->VV0_SERNFI)
+			EndIf
+		EndIf
+		cQuery := "SELECT VQ1_STATUS , VQ1_CODBON , VQ1_VLRINI , VQ1_DESCON , VQ1_DESTRI , "
+		cQuery += "VQ1_DESCDC , VQ1_DESTAT , VQ1_VLRBAS , VQ1_PERVLR , VQ1_VLRTOT , "
+		cQuery += "VQ1_NUMNFI , VQ1_SERNFI , R_E_C_N_O_ RECVQ1 "
+		cQuery += "FROM "+cNamVQ1+" "
+		cQuery += "WHERE VQ1_FILIAL='"+xFilial("VQ1")+"' AND VQ1_CODIGO='"+VQ0->VQ0_CODIGO+"' AND VQ1_NUMNFI=' ' AND VQ1_STATUS='2' AND D_E_L_E_T_=' '"
+		dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+		While !( cQAlSQL )->( Eof() )
+			aAdd(aBonusTot,{ .f. ,;
+			"oS"+( cQAlSQL )->( VQ1_STATUS ) ,;
+			( cQAlSQL )->( VQ1_CODBON ) ,;
+			( cQAlSQL )->( VQ1_VLRTOT ) ,;
+			VQ0->VQ0_NUMPED ,;
+			VQ0->VQ0_DATPED ,;
+			VQ0->VQ0_CHASSI ,;
+			VQ0->VQ0_CODMAR ,;
+			VQ0->VQ0_MODVEI ,;
+			VQ0->VQ0_CORVEI ,;
+			VQ0->VQ0_FILATE ,;
+			VQ0->VQ0_NUMATE ,;
+			cNUMNFI ,;
+			( cQAlSQL )->( RECVQ1 ) })
+			( cQAlSQL )->( DbSkip() )
+		EndDo
+		( cQAlSQL )->( DbCloseArea() )
+		DbSelectArea("VQ0")
+	EndIf
+Next
+If len(aBonusTot) <= 0
+	MsgStop(STR0056,STR0050) // Para gerar NF, antes sera necessario incluir Bonus e/ou liberalo(s) os registros desejados! / Atencao
+	Return()
+EndIf
+//
+cQuery := "SELECT VQ4.VQ4_RETUID , VQ4.VQ4_VLRTOT , VQ4.VQ4_NUMNFI , VQ4.VQ4_SERNFI , VQ4.VQ4_CIACGC "
+cQuery += "FROM "+RetSQLName("VQ4")+" VQ4 "
+cQuery += "WHERE VQ4.VQ4_FILIAL='"+xFilial("VQ4")+"' AND VQ4.VQ4_TIPREG='2' AND VQ4.VQ4_TIPNFI='2' AND VQ4.D_E_L_E_T_=' ' ORDER BY VQ4.VQ4_RETUID , VQ4.VQ4_NUMNFI , VQ4.VQ4_SERNFI "
+dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+While !( cQAlSQL )->( Eof() )
+	If FM_SQL("SELECT R_E_C_N_O_ FROM "+cNamVQ1+" WHERE VQ1_FILIAL='"+cFilVQ1+"' AND VQ1_RETUID='"+( cQAlSQL )->( VQ4_RETUID )+"' AND D_E_L_E_T_=' '") <= 0
+		If cRetAux <> ( cQAlSQL )->( VQ4_RETUID )
+			cRetAux := ( cQAlSQL )->( VQ4_RETUID )
+			aAdd(aReturTot,{ .f. , cRetAux , ( cQAlSQL )->( VQ4_VLRTOT ) , "" , ( cQAlSQL )->( VQ4_CIACGC ) })
+		EndIf
+		cNFSAux := Alltrim(( cQAlSQL )->( VQ4_NUMNFI ))+"-"+ FGX_UFSNF(( cQAlSQL )->( VQ4_SERNFI ))
+		If ( cNFSAux <> "-" ) .and. !( cNFSAux $ aReturTot[len(aReturTot),4] )
+			aReturTot[len(aReturTot),4] += IIf(!Empty(aReturTot[len(aReturTot),4]),", ","")+cNFSAux
+		EndIf
+	EndIf
+	( cQAlSQL )->( DbSkip() )
+EndDo
+( cQAlSQL )->( DbCloseArea() )
+If len(aReturTot) <= 0
+	aAdd(aReturTot,{ .f. , "" , 0 , "" , "" })
+EndIf
+//
+// TELA SELECIONAR BONUS LIBERADOS
+For nCntFor := 1 to Len(aSizeHalf)
+	aSizeHalf[nCntFor] := INT(aSizeHalf[nCntFor] * 0.9)
+Next
+//
+aInfo := { aSizeHalf[ 1 ], aSizeHalf[ 2 ],aSizeHalf[ 3 ] ,aSizeHalf[ 4 ], 3, 3 } // Tamanho total da tela
+AAdd( aObjects, { 0 , 50 , .T. , .T. } ) // ListBox Bonus
+AAdd( aObjects, { 0 , 50 , .T. , .T. } ) // ListBox Retornos ( Liberacao de Bonus )
+AAdd( aObjects, { 0 , 12 , .T. , .F. } ) // Totalizadores
+aPos := MsObjSize( aInfo, aObjects )
+//
+DEFINE MSDIALOG oVM190BON TITLE STR0076 FROM aSizeHalf[7],0 TO aSizeHalf[6],aSizeHalf[5] OF oMainWnd PIXEL // Selecao de Bonus para Geracao de NF
+//
+@ aPos[1,1]+000,aPos[1,2]+000 LISTBOX oLbBONTOT FIELDS HEADER "","",STR0029,STR0062,STR0009,STR0010,STR0011,STR0012,STR0013,STR0014,STR0017,STR0018,STR0034 COLSIZES 10,10,70,40,35,35,80,30,50,40,50,45,50 SIZE aPos[1,4],aPos[1,3]-aPos[1,1] OF oVM190BON PIXEL ;
+ON DBLCLICK ( aBonusTot[oLbBONTOT:nAt,1] := !aBonusTot[oLbBONTOT:nAt,1] , nSelBon := 0 , aEval( aBonusTot , {|x| nSelBon += IIF( x[1] , x[4] , 0 ) } ) , oSelBon:Refresh() , nSelDiv := ( nSelRet - nSelBon ) , oSelDiv:Refresh() )
+oLbBONTOT:SetArray(aBonusTot)
+oLbBONTOT:bLine := { || { IIf(aBonusTot[oLbBONTOT:nAt,01],oLBTIK,oLBNO) ,;
+&(aBonusTot[oLbBONTOT:nAt,02]) ,;
+aBonusTot[oLbBONTOT:nAt,03] +" - "+ FM_SQL("SELECT VZQ_DESCRI FROM "+cNamVZQ+" WHERE VZQ_FILIAL='"+cFilVZQ+"' AND VZQ_CODBON='"+aBonusTot[oLbBONTOT:nAt,03]+"' AND D_E_L_E_T_=' '") ,;
+FG_AlinVlrs(Transform(aBonusTot[oLbBONTOT:nAt,04],"@E 999,999,999.99")) ,;
+aBonusTot[oLbBONTOT:nAt,05] ,;
+Transform(aBonusTot[oLbBONTOT:nAt,06],"@D") ,;
+aBonusTot[oLbBONTOT:nAt,07] ,;
+aBonusTot[oLbBONTOT:nAt,08] ,;
+aBonusTot[oLbBONTOT:nAt,09] ,;
+aBonusTot[oLbBONTOT:nAt,10] ,;
+aBonusTot[oLbBONTOT:nAt,11] ,;
+aBonusTot[oLbBONTOT:nAt,12] ,;
+aBonusTot[oLbBONTOT:nAt,13] }}
+//
+@ aPos[2,1]+000,aPos[2,2]+000 LISTBOX oLbRETTOT FIELDS HEADER "",STR0089,STR0090,STR0091 COLSIZES 10,50,40,400 SIZE aPos[2,4],aPos[2,3]-aPos[2,1] OF oVM190BON PIXEL ;
+ON DBLCLICK ( aEval( aReturTot , {|x| x[1] := .f. } ) , aReturTot[oLbRETTOT:nAt,1] := .t. , nSelRet := aReturTot[oLbRETTOT:nAt,3] , oSelRet:Refresh() , nSelDiv := ( nSelRet - nSelBon ) , oSelDiv:Refresh() , oLbRETTOT:Refresh() )
+oLbRETTOT:SetArray(aReturTot)
+oLbRETTOT:bLine := { || { IIf(aReturTot[oLbRETTOT:nAt,01],oLBTIK,oLBNO) ,;
+aReturTot[oLbRETTOT:nAt,02] ,;
+FG_AlinVlrs(Transform(aReturTot[oLbRETTOT:nAt,03],"@E 999,999,999.99")) ,;
+aReturTot[oLbRETTOT:nAt,04] }}
+//
+ni := ( aPos[3,4] / 14 )
+@ aPos[3,1]+001,(ni*00)+004 SAY (STR0092+": ") OF oVM190BON PIXEL COLOR CLR_BLUE // Bonus selecionados
+@ aPos[3,1]+000,(ni*02)+004 MSGET oSelBon VAR nSelBon PICTURE "@E 999,999,999.99" SIZE (ni*2),08 OF oVM190BON PIXEL HASBUTTON WHEN .f.
+@ aPos[3,1]+001,(ni*05)+004 SAY (STR0093+": ") OF oVM190BON PIXEL COLOR CLR_BLUE // Retorno selecionado
+@ aPos[3,1]+000,(ni*07)+004 MSGET oSelRet VAR nSelRet PICTURE "@E 999,999,999.99" SIZE (ni*2),08 OF oVM190BON PIXEL HASBUTTON WHEN .f.
+@ aPos[3,1]+001,(ni*10)+004 SAY (STR0094+": ") OF oVM190BON PIXEL COLOR CLR_BLUE // Divergencia
+@ aPos[3,1]+000,(ni*12)+004 MSGET oSelDiv VAR nSelDiv PICTURE "@E 999,999,999.99" SIZE (ni*2),08 OF oVM190BON PIXEL HASBUTTON WHEN .f.
+//
+ACTIVATE MSDIALOG oVM190BON CENTER ON INIT EnchoiceBar(oVM190BON,{|| IIf(FS_VALOK(nSelBon,nSelRet,nSelDiv),(lOk:=.t.,oVM190BON:End()),.t.) },{|| oVM190BON:End() } ,, {{"PMSCOLOR",{|| FS_LEGVM190() },(STR0042)}}) // Legenda
+//
+If lOk
+	//
+	aNF := {space(TamSX3("A1_COD")[1]),space(TamSX3("A1_LOJA")[1]),space(TamSX3("A3_COD")[1]),space(TamSX3("E4_CODIGO")[1]),space(TamSX3("B1_COD")[1]),space(TamSX3("E1_NATUREZ")[1]),space(TamSX3("E1_PORTADO")[1]),"",""}
+	cQuery := "SELECT SF2.F2_CLIENTE , SF2.F2_LOJA , SF2.F2_VEND1 , SF2.F2_COND , SD2.D2_COD FROM "+RetSQLName("VQ1")+" VQ1 "
+	cQuery += "JOIN "+RetSQLName("SF2")+" SF2 ON ( SF2.F2_FILIAL=VQ1.VQ1_FILNFI AND SF2.F2_DOC=VQ1.VQ1_NUMNFI AND SF2.F2_SERIE=VQ1.VQ1_SERNFI AND SF2.D_E_L_E_T_=' ' ) "
+	cQuery += "JOIN "+RetSQLName("SD2")+" SD2 ON ( SD2.D2_FILIAL=VQ1.VQ1_FILNFI AND SD2.D2_DOC=VQ1.VQ1_NUMNFI AND SD2.D2_SERIE=VQ1.VQ1_SERNFI AND SD2.D_E_L_E_T_=' ' ) "
+	cQuery += "WHERE VQ1.VQ1_FILIAL='"+cFilVQ1+"' AND VQ1.VQ1_NUMNFI<>' ' AND VQ1.D_E_L_E_T_=' ' "
+	cQuery += "ORDER BY VQ1.VQ1_CODIGO DESC"
+	dbUseArea( .T., "TOPCONN", TcGenQry( ,, cQuery ), cQAlSQL , .F., .T. )
+	If !( cQAlSQL )->( Eof() )
+		aNF[1] := ( cQAlSQL )->( F2_CLIENTE )
+		aNF[2] := ( cQAlSQL )->( F2_LOJA )
+		aNF[3] := ( cQAlSQL )->( F2_VEND1 )
+		aNF[4] := ( cQAlSQL )->( F2_COND )
+		aNF[5] := ( cQAlSQL )->( D2_COD )
+	EndIf
+	( cQAlSQL )->( DbCloseArea() )
+	// CARREGAR CLIENTE / LOJA  -> CNPJ DO RETORNO
+	For ni := 1 to len(aReturTot)
+		If aReturTot[ni,1]
+			cRetAux := aReturTot[ni,2] // Nro do ReturnID ( VQ4_RETUID / VQ1_RETUID )
+			If !Empty(aReturTot[ni,5])
+				SA1->(DbSetOrder(3))
+				If SA1->(DbSeek(xFilial("SA1")+aReturTot[ni,5]))
+					aNF[1] := SA1->A1_COD
+					aNF[2] := SA1->A1_LOJA
+				EndIf
+				SA1->(DbSetOrder(1))
+			EndIf
+		EndIf
+	Next
+	//
+	If !Empty(aNF[1])
+		aNF[8] := FM_SQL("SELECT A1_TIPO FROM "+RetSQLName("SA1")+" WHERE A1_FILIAL='"+xFilial("SA1")+"' AND A1_COD='"+aNF[1]+"' AND A1_LOJA='"+aNF[2]+"' AND D_E_L_E_T_=' '")
+	EndIf
+	// 
+	M->C5_ESTPRES := ""
+	DbSelectArea("VQ1")
+	AADD(aParamBox,{ 1,STR0057,aNF[1],"@!",'VM190CLI(1)'                                              ,"SA1","",45,.t.}) // Cliente
+	AADD(aParamBox,{ 1,STR0058,aNF[2],"@!",'VM190CLI(2)'                                              ,""   ,"",25,.t.}) // Loja
+	AADD(aParamBox,{ 1,STR0059,aNF[3],"@!",'Empty(MV_PAR03) .or. FG_Seek("SA3","MV_PAR03",1)'         ,"SA3","",45,.t.}) // Vendedor
+	AADD(aParamBox,{ 1,STR0060,aNF[4],"@!",'Empty(MV_PAR04) .or. FG_Seek("SE4","MV_PAR04",1)'         ,"SE4","",35,.t.}) // Cond.Pagamento
+	AADD(aParamBox,{ 1,STR0061,aNF[5],"@!",'Empty(MV_PAR05) .or. FG_Seek("SB1","MV_PAR05",1)'         ,"SB1","",70,.t.}) // Servico - Produto
+	AADD(aParamBox,{ 1,STR0062,nSelBon,"@E 999,999,999.99",""                                         ,"",".f.",70,.t.}) // Vlr
+	AADD(aParamBox,{ 1,STR0071,aNF[6],"@!",'vazio().or.FG_Seek("SED","MV_PAR07",1,.f.)',"SED","",45,.f.}) // Natureza
+	AADD(aParamBox,{ 1,STR0072,aNF[7],"@!",'',"","",30,.f.}) // Banco
+	aAdd(aParamBox,{ 2,STR0116,aNF[8],aTipCli,110,"",.f.}) // Tipo de Cliente
+	aAdd(aParamBox,{ 2,STR0117,aNF[9],aIndPre,110,"",.f.}) // Indicador de Presenca
+	AADD(aParamBox,{ 1,STR0121,space(TamSx3('C5_MENPAD')[1]),"@!","texto().Or.Vazio()","SM4","",  30,.F.}) // Observação Nota
+	AADD(aParamBox,{ 1,STR0122,space(TamSx3('C5_MENNOTA')[1]),"@!",""                 ,   "","", 100,.F.}) // Cliente // Observacao Padrão
+	AADD(aParamBox,{11,STR0073,"","","",.f.}) // Observacao NF
+	AADD(aParamBox,{ 1,STR0123,space(TamSx3('C5_ESTPRES')[1]),"@!","(M->C5_ESTPRES := MV_PAR14)","12","", 20,.F.}) // UF Prestacao
+	AADD(aParamBox,{ 1,STR0124,space(TamSx3('C5_MUNPRES')[1]),"@!",'vazio().or.FG_SEEK("CC2","MV_PAR14+MV_PAR15",1,.F.,"MV_PAR16","CC2_MUN")',"CC2SC5","", 50,.F.}) // Mun.Prest.  
+	AADD(aParamBox,{ 1,RetTitle("C5_DESCMUN"),"","@!","","",".f.", 100,.F.}) // Mun.Prest.
+	If ParamBox(aParamBox,STR0040,@aRet,{ |x| FS_VLDGERNF() },,,,,,,.f.) // Gerar NF          
+		aVetCb := {aRet[1],aRet[2],aRet[3],aRet[4],aRet[7],aRet[8], aRet[13], aRet[12] /*obs padrao*/, aRet[11] /*obs nota*/ }
+		aAdd(aVetIt,{aRet[5],aRet[6]})
+		cObserv := aRet[13]
+		aNF := FMX_GERNFS(aVetCb,aVetIt,.t.,cPrefOri,,aRet[9],aRet[10],aRet[14],aRet[15])
+		If len(aNF) > 0 .and. !Empty(aNF[1])
+			Begin Transaction
+			DbSelectArea("VQ1")
+			For ni := 1 to len(aBonusTot)
+				If aBonusTot[ni,1]
+					DbGoTo(aBonusTot[ni,14])
+					RecLock("VQ1",.f.)
+					VQ1->VQ1_FILNFI := cFilSF2
+					VQ1->VQ1_NUMNFI := aNF[1]
+					VQ1->VQ1_SERNFI := aNF[2]
+					if FieldPos("VQ1_SDOC") > 0
+						VQ1->VQ1_SDOC := FGX_UFSNF(aNF[2])
+					Endif
+					VQ1->VQ1_DATNFI := dDataBase
+					VQ1->VQ1_STATUS := "3" // NF Gerada
+					VQ1->VQ1_OBSNFC := cOBSNFC
+					VQ1->VQ1_RETUID := cRetAux
+					MsUnLock()
+					If Empty(cOBSNFC) .and. !Empty(aRet[13])
+						MSMM(VQ1->VQ1_OBSNFC,TamSx3("VQ1_OBSNFM")[1],,aRet[13],1,,,"VQ1","VQ1_OBSNFC")
+						cOBSNFC := VQ1->VQ1_OBSNFC
+					EndIf
+				EndIf
+			Next
+			End Transaction
+		EndIf
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³ TEMPORARIO - Desbloqueia SX6 pois a MAPVLNFS esta na dentro da Transacao ³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		dbSelectArea("SX6")
+		MsRUnLock()
+		//
+		MsUnlockAll()
+		//
+	EndIf
+EndIf
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³FS_VLDGERNF³ Autor ³ Andre Luis Almeida    ³ Data ³ 20/01/17 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Validacao da Parambox para geração de NF                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_VLDGERNF()
+Local lRet := .t.
+Local cMsg := STR0125+CHR(13)+CHR(10) // Necessario preencher o(s) campo(s) abaixo:
+If Empty(MV_PAR15) .and. !Empty(MV_PAR14)
+	lRet := .f.
+	cMsg += CHR(13)+CHR(10)+STR0124
+EndIf
+If !lRet
+	MsgStop(cMsg,STR0050) // Atencao
+EndIf
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ VM190CLI  ³ Autor ³ Andre Luis Almeida    ³ Data ³ 01/04/15 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Validacao do Cliente                                        ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function VM190CLI(nTp)
+Local lRet := .t.
+If nTp == 1 // Codigo Cliente
+	If !Empty(MV_PAR01)
+		If !(MV_PAR01 == SA1->A1_COD )
+			DbSelectArea("SA1")
+			DbSetOrder(1)
+			If DbSeek(xFilial("SA1")+MV_PAR01)
+				MV_PAR02 := SA1->A1_LOJA
+				MV_PAR09 := SA1->A1_TIPO
+			Else
+				lRet := .f.
+			EndIf
+		Else
+			MV_PAR02 := SA1->A1_LOJA
+			MV_PAR09 := SA1->A1_TIPO
+		EndIf
+	EndIf
+ElseIf nTp == 2 // Codigo/Loja Cliente
+	If !Empty(MV_PAR01+MV_PAR02)
+		DbSelectArea("SA1")
+		DbSetOrder(1)
+		If DbSeek(xFilial("SA1")+MV_PAR01+MV_PAR02)
+			MV_PAR09 := SA1->A1_TIPO
+		Else
+			lRet := .f.
+		EndIf
+	EndIf
+EndIf
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_VALOK  ³ Autor ³ Andre Luis Almeida    ³ Data ³ 12/11/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Validacao do OK da Tela                                     ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_VALOK(nSelBon,nSelRet,nSelDiv)
+Local lRet := .t.
+If nSelBon == 0 .or. nSelRet == 0 // Nao selecionou o Bonus
+	MsgInfo(STR0053,STR0050) // Necessario selecionar os registros! / Atencao
+	lRet := .f.
+Else
+	lRet := .f.
+	If nSelDiv == 0 // Nao ha divergencia
+		lRet := .t.
+	Else // com divergencia entre Retorno e Bonus selecionados
+		If MsgYesNo(STR0095,STR0050) // Ha divergencia entre o Retorno e os Bonus selecionados. NF sera gerada no valor total dos Bonus selecionados. Deseja continuar? / Atencao
+			lRet := .t.
+		EndIf
+	EndIf
+EndIf
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_ATUATE ³ Autor ³ Andre Luis Almeida    ³ Data ³ 17/07/14 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Botao de Atualiza Atendimento ( 0 = When / 1 = Atualiza )   ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_ATUATE(nTp,nLinha,nMaxDias)
+Local lRet    := .f.
+Local cQuery  := ""
+Local cNamVV9 := RetSQLName("VV9")
+Local cNamVVA := RetSQLName("VVA")
+Local nRecVVA := 0
+If !Empty(aPedid[nLinha,13]+aPedid[nLinha,14])
+	If nTp == 0  // WHEN do botao [ Atualiza Atendimento ]
+		If Empty(aPedid[nLinha,18])
+			lRet := .t.
+		Else
+			VV0->(DbSetOrder(1))
+			If VV0->(MsSeek(aPedid[nLinha,13]+aPedid[nLinha,14]))
+				If VV0->VV0_TIPFAT <> "2"
+					SF2->(DbSetOrder(1))
+					If SF2->(MsSeek(VV0->VV0_FILIAL+VV0->VV0_NUMNFI+VV0->VV0_SERNFI))
+						cDia := "01"
+						cMes := Alltrim(str(val(substr(dtoc(dDataBase),4,2))-nMaxDias))
+						if cMes == "01"
+							cMes := "12"
+						Endif
+						cAno := substr(dtoc(dDataBase),7,4)
+						dData := ctod(cDia+"/"+cMes+"/"+cAno)
+						If SF2->F2_EMISSAO >= dData .and. SF2->F2_EMISSAO <= dDataBase
+							lRet := .t.
+						EndIf
+					Else
+						lRet := .t.
+					EndIf
+				Else
+					lRet := .t.
+				EndIf
+			EndIf
+		EndIf
+	Else // Atualizacao do Atendimento ( execucao do botao )
+		VV9->(DbSetOrder(1))
+		If VV9->(DbSeek(aPedid[nLinha,13]+aPedid[nLinha,14]))
+			If !Softlock("VV9")
+				Return .f.
+			EndIf
+			VV0->(DbSetOrder(1))
+			If VV0->(DbSeek(aPedid[nLinha,13]+aPedid[nLinha,14]))
+				VQ0->(DbGoTo(aPedid[nLinha,17]))
+				cQuery  := "SELECT VVA.R_E_C_N_O_ FROM "+cNamVVA+" VVA "
+				cQuery  += "JOIN "+cNamVV9+" VV9 ON ( VV9.VV9_FILIAL=VVA.VVA_FILIAL AND VV9.VV9_NUMATE=VVA.VVA_NUMTRA AND VV9.VV9_STATUS<>'C' AND VV9.D_E_L_E_T_=' ' ) "
+				cQuery  += "WHERE VVA.VVA_FILIAL='"+aPedid[nLinha,13]+"' AND VVA.VVA_NUMTRA='"+aPedid[nLinha,14]+"' AND VVA.VVA_CHAINT='"+VQ0->VQ0_CHAINT+"' AND VVA.D_E_L_E_T_=' '"
+				nRecVVA := FM_SQL(cQuery)
+				VVA->(DbGoTo(nRecVVA))
+				VV2->(DbSetOrder(1))
+				VV2->(DbSeek(xFilial("VV2")+VVA->VVA_CODMAR+VVA->VVA_MODVEI))
+				VEIXX014(aPedid[nLinha,14],VVA->VVA_CODMAR,VV2->VV2_GRUMOD,VVA->VVA_MODVEI,4,.t.,"0",nRecVVA,.t.)
+			EndIf
+			MsUnlockAll()
+		EndIf
+	EndIf
+EndIf
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³FS_LEGVM190³ Autor ³ Andre Luis Almeida    ³ Data ³ 20/08/13 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Legenda                                                     ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_LEGVM190()
+Local aLegenda := {	{"BR_AMARELO" , STR0043 },; // Gravados
+{"BR_VERDE"   , STR0044 },; // Liberados para faturar
+{"BR_AZUL"    , STR0045 },; // NF gerada
+{"BR_VERMELHO", STR0046 },; // Cancelado
+{'',"----------------------------------------------"},;
+{"PMSEDT4"    , STR0102 }}  // Bonus selecionado no Atendimento
+
+BrwLegenda(STR0042,STR0029,aLegenda) // Legenda / Bonus
+Return()
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao ³  FS_GERCFG ³ Autor ³ Andre Vinicius Gati    ³ Data ³ 26/11/14 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Escolhe cnofiguração do veículo para pedido                 ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_GERCFG()
+Local aCfgs := {}
+nRecnoVQ0 :=  oLbPedid:aArray[oLbPedid:nAt][17] // RECVQ0
+If nRecnoVQ0 > 0
+	VQ0->(DbGoto(nRecnoVQ0))
+	VV1->(DbSetOrder(1))
+	VV1->(DbSeek( xFilial('VV1') + VQ0->VQ0_CHAINT ))
+	
+	VV2->(DbSeek( xFilial('VV2') + VV1->VV1_CODMAR + VV1->VV1_MODVEI ))
+	aAux := VA380CONFIG(VV1->VV1_CHAINT, VV1->VV1_CODMAR,  VV2->VV2_GRUMOD, @aCfgs)
+	if aAux == nil
+		return
+	else
+		aCfgs := aAux[1]
+		VA380GRVCFG( VV1->VV1_CHAINT, aCfgs, aAux[2] )
+	end
+Else
+	MsgInfo(STR0106,STR0050) // Nenhum pedido selecionado, por favor selecione um pedido ou inclua um novo (Atencão)
+EndIf
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_RELCHA³ Autor ³ Andre Luis Almeida     ³ Data ³ 05/02/15 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Verifica permissao do usuario.                              ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_RELCHA(nLinVQ0)
+Local cGruVei    := PadR(AllTrim(GetMv("MV_GRUVEI")),TamSx3("B1_GRUPO")[1]," ") // Grupo do Veiculo
+Local lRet       := .f.
+Local cChaInt    := ""
+Local cSQL       := ""
+Local cQAlVV1    := "SQLVV1"
+Local aVV1       := {}
+Local aFilAtu    := FWArrFilAtu()
+Local aSM0       := FWAllFilial( aFilAtu[3] , aFilAtu[4] , aFilAtu[1] , .f. )
+Local cBkpFilAnt := cFilAnt
+Local nCont      := 0
+Local cFilVVA    := "("
+Local cFilVVG    := "("
+Local lVV1Comp   := .t.
+Local cFilVV1    := xFilial("VV1")
+Local nRecNo     := 0
+Local lVerVV1Mov := ( GetNewPar("MV_MIL0061","N") $ "S/1" ) // Pedido deixar relacionamento com Veiculos que ja possuem Movimentacoes Entrada/Saida
+For nCont := 1 to Len(aSM0)
+	cFilAnt := aSM0[nCont]
+	If lVV1Comp .and. cFilVV1 <> xFilial("VV1") // Verifica se o VV1 nao eh compartilhado
+		lVV1Comp := .f.
+	EndIf
+	cFilVVA += "'"+xFilial("VVA")+"',"
+	cFilVVG += "'"+xFilial("VVG")+"',"
+Next
+cFilAnt := cBkpFilAnt
+cFilVVA := left(cFilVVA,len(cFilVVA)-1)+")"
+cFilVVG := left(cFilVVG,len(cFilVVG)-1)+")"
+DbSelectArea("VQ0")
+If Empty(aPedid[nLinVQ0,1]) // Caso esteja vazio o listbox
+	Return(lRet)
+EndIf
+DbGoto(aPedid[nLinVQ0,17])
+cChaInt := VQ0->VQ0_CHAINT
+If !Empty(VQ0->VQ0_CHASSI)
+	MsgInfo(STR0107,STR0050) // Chassi ja relacionado para esse Pedido! / Atencao
+	Return(lRet)
+EndIf
+If lVV1Comp // VV1 Compartilhado
+	cSQL := "SELECT R_E_C_N_O_ FROM "+RetSqlName("VVA")+" WHERE VVA_FILIAL IN "+cFilVVA+" AND VVA_CHAINT='"+VQ0->VQ0_CHAINT+"' AND D_E_L_E_T_=' '"
+Else // VV1 Exclusivo
+	cSQL := "SELECT R_E_C_N_O_ FROM "+RetSqlName("VVA")+" WHERE VVA_FILIAL='"+xFilial("VVA")+"' AND VVA_CHAINT='"+VQ0->VQ0_CHAINT+"' AND D_E_L_E_T_=' '"
+EndIf
+nRecNo := FM_SQL(cSQL)
+If nRecNo > 0
+	DbSelectArea("VVA")
+	DbGoTo(nRecNo)
+	MsgInfo(STR0110+CHR(13)+CHR(10)+CHR(13)+CHR(10)+STR0017+": "+VVA->VVA_FILIAL+CHR(13)+CHR(10)+STR0018+": "+VVA->VVA_NUMTRA,STR0050) // Ja existe Atendimento para esse Pedido! / Filial Atend. / Atendimento / Atencao
+	Return(lRet)
+EndIf
+DbSelectArea("VV1")
+DbSetOrder(1)
+DbSeek(xFilial("VV1")+VQ0->VQ0_CHAINT)
+cSQL := "SELECT DISTINCT VV1.VV1_CHASSI , VV1.VV1_CHAINT , VV1.VV1_PLAVEI , VV1.VV1_FABMOD , VV1.VV1_CODFRO , VV1.VV1_SERMOT , VV1.VV1_SITVEI , "
+cSQL += "VV1.VV1_CODMAR , VV1.VV1_MODVEI , VV2.VV2_DESMOD , VV1.VV1_CORVEI , VVC.VVC_DESCRI , VV1.VV1_PROATU , VV1.VV1_LJPATU , SA1.A1_NOME "
+cSQL += "FROM "+RetSqlName("VV1")+" VV1 "
+cSQL += "LEFT JOIN "+RetSqlName("VV2")+" VV2 ON ( VV2.VV2_FILIAL='"+xFilial("VV2")+"' AND VV2.VV2_CODMAR=VV1.VV1_CODMAR AND VV2.VV2_MODVEI=VV1.VV1_MODVEI AND VV2.VV2_SEGMOD=VV1.VV1_SEGMOD AND VV2.D_E_L_E_T_=' ' ) "
+cSQL += "LEFT JOIN "+RetSqlName("SA1")+" SA1 ON ( SA1.A1_FILIAL='"+xFilial("SA1")+"' AND SA1.A1_COD=VV1.VV1_PROATU AND SA1.A1_LOJA=VV1.VV1_LJPATU AND SA1.D_E_L_E_T_=' ' ) "
+cSQL += "LEFT JOIN "+RetSqlName("VVC")+" VVC ON ( VVC.VVC_FILIAL='"+xFilial("VVC")+"' AND VVC.VVC_CODMAR=VV1.VV1_CODMAR AND VVC.VVC_CORVEI=VV1.VV1_CORVEI AND VVC.D_E_L_E_T_=' ' ) "
+cSQL += "LEFT JOIN "+RetSqlName("VQ0")+" VQ0 ON ( VQ0.VQ0_FILIAL='"+xFilial("VQ0")+"' AND VQ0.VQ0_CHAINT=VV1.VV1_CHAINT AND VQ0.D_E_L_E_T_=' ' ) "
+cSQL += "WHERE VV1.VV1_FILIAL='"+xFilial("VV1")+"' AND VV1.VV1_CODMAR='"+VV1->VV1_CODMAR+"' AND VV1.VV1_MODVEI='"+VV1->VV1_MODVEI+"' AND VV1.VV1_SEGMOD='"+VV1->VV1_SEGMOD+"' AND VV1.VV1_CORVEI='"+VV1->VV1_CORVEI+"' AND VV1.VV1_CHASSI<>' ' AND VQ0.VQ0_CHAINT IS NULL AND VV1.D_E_L_E_T_=' '"
+dbUseArea( .T., "TOPCONN", TcGenQry( ,, cSQL ), cQAlVV1, .F., .T. )
+Do While !( cQAlVV1 )->( Eof())
+	nRecNo := 0
+	// Verificar Movimentacao de Entrada/Saida //
+	If !lVerVV1Mov // Nao Mostra Veiculos com Movimentacoes
+		If lVV1Comp // VV1 Compartilhado
+			cSQL := "SELECT R_E_C_N_O_ RECNO FROM "+RetSqlName("VVG")+" WHERE VVG_FILIAL IN "+cFilVVG+" AND VVG_CHAINT='"+( cQAlVV1 )->( VV1_CHAINT )+"' AND D_E_L_E_T_=' '"
+			cSQL += " UNION ALL "
+			cSQL += "SELECT R_E_C_N_O_ RECNO FROM "+RetSqlName("VVA")+" WHERE VVA_FILIAL IN "+cFilVVA+" AND VVA_CHAINT='"+( cQAlVV1 )->( VV1_CHAINT )+"' AND D_E_L_E_T_=' '"
+		Else // VV1 Exclusivo
+			cSQL := "SELECT R_E_C_N_O_ FROM "+RetSqlName("VVG")+" WHERE VVG_FILIAL='"+xFilial("VVG")+"' AND VVG_CHAINT='"+( cQAlVV1 )->( VV1_CHAINT )+"' AND D_E_L_E_T_=' '"
+			cSQL += " UNION ALL "
+			cSQL += "SELECT R_E_C_N_O_ FROM "+RetSqlName("VVA")+" WHERE VVA_FILIAL='"+xFilial("VVA")+"' AND VVA_CHAINT='"+( cQAlVV1 )->( VV1_CHAINT )+"' AND D_E_L_E_T_=' '"
+		EndIf
+		nRecNo := FM_SQL(cSQL)
+	EndIf
+	If nRecNo <= 0
+		Aadd(aVV1,{	( cQAlVV1 )->( VV1_CHAINT ),;
+		( cQAlVV1 )->( VV1_PLAVEI ),;
+		( cQAlVV1 )->( VV1_CHASSI ),;
+		( cQAlVV1 )->( VV1_CODMAR )+" "+IIf(!Empty(( cQAlVV1 )->( VV2_DESMOD )),( cQAlVV1 )->( VV2_DESMOD ),( cQAlVV1 )->( VV1_MODVEI )),;
+		left(IIf(!Empty(( cQAlVV1 )->( VVC_DESCRI )),( cQAlVV1 )->( VVC_DESCRI ),( cQAlVV1 )->( VV1_CORVEI )),12),;
+		( cQAlVV1 )->( VV1_FABMOD ),;
+		X3CBOXDESC("VV1_SITVEI",( cQAlVV1 )->( VV1_SITVEI )),;
+		( cQAlVV1 )->( VV1_CODFRO ),;
+		( cQAlVV1 )->( VV1_SERMOT ),;
+		( cQAlVV1 )->( VV1_PROATU )+"-"+( cQAlVV1 )->( VV1_LJPATU )+" "+left(( cQAlVV1 )->( A1_NOME ),25)})
+	EndIf
+	( cQAlVV1 )->( DbSkip() )
+EndDo
+( cQAlVV1 )->( dbCloseArea() )
+If len(aVV1) > 0
+	If FG_POSVV1(aVV1) // Selecionar o Veiculo
+		DbSelectArea("VQ0")
+		DbGoto(aPedid[nLinVQ0,17])
+		If VQ0->VQ0_CHAINT <> VV1->VV1_CHAINT
+			RecLock("VQ0",.F.)
+			VQ0->VQ0_CHAINT := VV1->VV1_CHAINT
+			VQ0->VQ0_CHASSI := VV1->VV1_CHASSI
+			MsUnLock()
+			DbSelectArea("VV1")
+			DbSetOrder(1)
+			If DbSeek(xFilial("VV1")+cChaInt) .and. Empty(VV1->VV1_CHASSI)
+				RecLock("VV1",.F.,.T.)
+				DbDelete()
+				MsUnLock()
+				DbSelectArea("SB1")
+				DbSetOrder(7)
+				If DbSeek(xFilial("SB1")+cGruVei+cChaInt)
+					RecLock("SB1",.F.,.T.)
+					DbDelete()
+					MsUnLock()
+				EndIf
+				DbSetOrder(1)
+			EndIf
+		Else
+			RecLock("VQ0",.F.)
+			VQ0->VQ0_CHASSI := VV1->VV1_CHASSI
+			MsUnLock()
+		EndIf
+		MsgAlert(STR0112,STR0050) // Pedido alterado com sucesso! / Atencao
+		lRet := .t.
+	EndIf
+Else
+	MsgInfo(STR0111,STR0050) // Nenhum Chassi pode ser relacionado para este Pedido! / Atencao
+	Return(lRet)
+EndIf
+DbSelectArea("VQ0")
+Return(lRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³FS_ATENDTO³ Autor ³ Thiago				    ³ Data ³ 10/03/15 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Visualizar Atendimento  		                              ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_ATENDTO(cFAtend,cNAtend)
+Local cSlvFilAnt := cFilAnt
+DbSelectArea("VV9")
+DbSetOrder(1)
+If DbSeek( cFAtend + left(cNAtend,TamSx3("VV9_NUMATE")[1]) )
+	cFilAnt := cFAtend
+	VEIXX002(NIL,NIL,NIL,2,)
+	cFilAnt := cSlvFilAnt
+EndIf
+Return(.t.)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao   ³ FS_OBSVV1³ Autor ³ Andre Luis Alemida     ³ Data ³ 27/02/17 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao³ Altera a Descricao e Observação do Veiculo VV1              ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Static Function FS_OBSVV1(cChaInt)
+Local aRet      := {}
+Local aParamBox := {}
+If VV1->(FieldPos("VV1_DESVEI")) > 0 .and. VV1->(FieldPos("VV1_OBSVEI")) > 0
+	VV1->(DbSetOrder(1))
+	If VV1->(DbSeek(xFilial("VV1")+cChaInt))
+		AADD(aParamBox,{ 1,RetTitle("VV1_DESVEI"),VV1->VV1_DESVEI,"@!","","","",100,.f.}) // Descricao
+		AADD(aParamBox,{11,RetTitle("VV1_OBSVEI"),VV1->VV1_OBSVEI,"","",.f.}) // Observacao
+		If ParamBox(aParamBox,STR0126,@aRet,,,,,,,,.f.,.f.) // Obs.Máq./Equip.
+			DbSelectArea("VV1")
+			RecLock("VV1",.f.)
+				VV1->VV1_DESVEI := aRet[1] // Descricao
+				VV1->VV1_OBSVEI := aRet[2] // Observacao
+			MsUnLock()
+		EndIf
+	EndIf
+EndIf
+Return()

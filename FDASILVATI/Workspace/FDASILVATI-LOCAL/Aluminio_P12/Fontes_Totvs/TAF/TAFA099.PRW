@@ -1,0 +1,260 @@
+#include 'protheus.ch'
+#include 'TAFA099.CH'
+#INCLUDE "FWMVCDEF.CH"
+//------------------------------------------------------------------------------
+/*/	{Protheus.doc} TAFA099
+Rotina responsável por agrupar todas as tabelas dinâmicas do Sistema
+
+@author Gustavo G. Rueda
+@since 05/02/2016
+@version 1.0
+/*/
+//------------------------------------------------------------------------------
+Function TAFA099()
+Local oMBrowse	:=	nil
+Local oTableAtt	:=	nil
+Local nX		:=	0
+Local aCores	:=	{}
+
+If !TAFAlsInDic("T2U")
+	
+	cTitulo :=  "Dicionário Incompatível"
+	cMensagem := TafAmbInvMsg()
+	
+	Aviso( cTitulo, cMensagem, { "Encerrar" }, 3 ) // #"Encerrar"
+
+Else
+
+	oTableAtt 			:= 	TableAttDef()
+	aCores  			:= 	{ { "T2U->T2U_ESCOPO == '1'", "BR_AZUL"  	, STR0001  	} ,;	//Tabelas dinâmicas do escopo Fiscal
+							  { "T2U->T2U_ESCOPO == '2'", "BR_VERMELHO" , STR0002		} ,;	//'Tabelas dinâmicas do escopo eSocial'
+		   					  { "T2U->T2U_ESCOPO == '3'", "BR_VERDE"	, STR0003	} }	//'Tabelas dinâmicas do escopo Contábil'
+	
+	//----------------
+	// Cria o Browse 
+	//----------------
+	oMBrowse := FWMBrowse():New()
+	oMBrowse:SetMenuDef( 'TAFA099' )
+	oMBrowse:SetAlias( "T2U" )
+	oMBrowse:SetDescription( STR0004 )	//"Tabelas dinâmicas"
+	For nX := 1 To Len( aCores )
+		oMBrowse:AddLegend( aCores[nX][1], aCores[nX][2], aCores[nX][3] )
+	Next nX
+	
+	oMBrowse:SetAttach( .T. )
+	
+	If oTableAtt <> Nil
+		oMBrowse:SetViewsDefault( oTableAtt:aViews )
+		oMBrowse:SetChartsDefault( oTableAtt:aCharts )
+	
+		oMBrowse:SetIDChartDefault( "PorEsc" )
+	EndIf
+	//oMBrowse:SetOpenChart( .F. )
+	//oMBrowse:SetChgAll(.F.)	
+	//oMBrowse:SetSeeAll(.F.)
+	
+	oMBrowse:DisableDetails(.F.)
+	oMBrowse:SetTotalDefault('T2U_FILIAL','COUNT',STR0005)	//'Total de Registros'
+	oMBrowse:Activate()
+Endif
+	
+Return
+//------------------------------------------------------------------------------
+/*/	{Protheus.doc} TableAttDef
+Cria as visões e gráficos.
+
+@author Gustavo G. Rueda
+@since 05/02/2016
+@version 1.0
+/*/
+//------------------------------------------------------------------------------
+Static Function TableAttDef()
+Local oFiscal		:=	nil
+Local oeSocial		:=	nil
+Local oContabil		:=	nil
+Local oPorEscopo	:=	nil
+Local oTableAtt 	:=	nil
+
+oTableAtt			:= 	FWTableAtt():New()
+
+oTableAtt:SetAlias("T2U")
+
+//------------
+// Visões
+//------------
+oFiscal := FWDSView():New()
+oFiscal:SetName(STR0006)	//"Exibir Escopo Fiscal"
+oFiscal:SetID("Fiscal") 
+oFiscal:SetOrder(1)
+oFiscal:SetCollumns({"T2U_CODIGO","T2U_DESCRI","T2U_VERSAO"})
+oFiscal:SetPublic( .T. )
+oFiscal:AddFilter(STR0006, "T2U_ESCOPO = '1'")
+oTableAtt:AddView(oFiscal)
+
+oeSocial := FWDSView():New()
+oeSocial:SetName(STR0007)	//"Exibir Escopo eSocial"
+oeSocial:SetID("eSocial") 
+oeSocial:SetOrder(1)
+oeSocial:SetCollumns({"T2U_CODIGO","T2U_DESCRI","T2U_VERSAO"})
+oeSocial:SetPublic( .T. )
+oeSocial:AddFilter(STR0007, "T2U_ESCOPO = '2'")
+oTableAtt:AddView(oeSocial)
+
+oContabil := FWDSView():New()
+oContabil:SetName(STR0008)	//"Exibir Escopo Contábil"
+oContabil:SetID("Contabil") 
+oContabil:SetOrder(1)
+oContabil:SetCollumns({"T2U_CODIGO","T2U_DESCRI","T2U_VERSAO"})
+oContabil:SetPublic( .T. )
+oContabil:AddFilter(STR0008, "T2U_ESCOPO = '3'")
+oTableAtt:AddView(oContabil)
+
+//------------
+// Gráficos
+//------------	
+// Pizza:
+oPorEscopo := FWDSChart():New()
+oPorEscopo:SetName(STR0009) //"Tabelas por escopo"
+oPorEscopo:SetTitle(STR0009) //"Tabelas por escopo"
+oPorEscopo:SetID("PorEsc") 
+oPorEscopo:SetType("PIECHART")
+oPorEscopo:SetSeries({ {"T2U", "T2U_CODIGO", "COUNT"} })
+oPorEscopo:SetCategory( { {"T2U", "T2U_ESCOPO"} } )
+oPorEscopo:SetPublic( .T. )
+oPorEscopo:SetLegend( CONTROL_ALIGN_BOTTOM ) //Inferior
+oPorEscopo:SetTitleAlign( CONTROL_ALIGN_CENTER ) 		
+
+oTableAtt:AddChart(oPorEscopo)
+
+Return (oTableAtt)
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} MenuDef()
+Funcao generica MVC com as opcoes de menu
+
+@author Gustavo G. Rueda
+@since 05/02/2016
+@version 1.0
+/*/
+//------------------------------------------------------------------------------
+Static Function MenuDef()
+Local aRotina 	:=	{}
+
+aRotina	:=	{}
+
+ADD OPTION aRotina Title STR0010 Action "T099OpTDin()" OPERATION 4 ACCESS 0 //"Abrir Browse"
+
+Return aRotina
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ModelDef
+Funcao generica MVC do model
+
+@return oModel - Objeto do Modelo MVC
+
+@author Gustavo G. Rueda
+@since 05/02/2016
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ModelDef()
+Local oStruT2U 	:=	nil
+Local oModel 	:=	nil
+
+oStruT2U 		:= 	FWFormStruct( 1, 'T2U' )
+oModel 			:= 	MPFormModel():New( 'TAFA099' )
+
+oModel:AddFields('MODEL_T2U', /*cOwner*/, oStruT2U)
+
+Return oModel
+//-------------------------------------------------------------------
+/*/{Protheus.doc} ViewDef
+Funcao generica MVC do View
+
+@return oView - Objeto da View MVC
+
+@author Gustavo G. Rueda
+@since 05/02/2016
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Static Function ViewDef()
+Local 	oModel 		:=	nil
+Local 	oStruT2U 	:=	nil
+Local 	oView 		:=	nil
+
+oModel 				:= 	FWLoadModel( 'TAFA099' )
+oStruT2U		 	:= 	FWFormStruct( 2, 'T2U' )
+oView 				:= 	FWFormView():New()
+
+oView:SetModel( oModel )
+oView:AddField( 'VIEW_T2U', oStruT2U, 'MODEL_T2U' )
+
+oView:EnableTitleView( 'VIEW_T2U', STR0011 )	//'Cadastro de Tabelas Dinâmicas'
+oView:CreateHorizontalBox( 'FIELDST2U', 100 )
+oView:SetOwnerView( 'VIEW_T2U', 'FIELDST2U' )
+
+Return oView
+//-------------------------------------------------------------------
+/*/{Protheus.doc} OpenTblDin
+Funcao utilizada para abrir o Browse da linha marcada, utilizando a rotina owner cadastrado no SX2.
+
+@return Chamada de um alerta ou da função owner da tabela
+
+@author Gustavo G. Rueda
+@since 05/02/2016
+@version 1.0
+/*/
+//-------------------------------------------------------------------
+Function T099OpTDin(cfunc)
+
+If cfunc==Nil .Or. Empty(cfunc)
+	cfunc	:=	AllTrim(T2U->T2U_ROTINA)
+EndIf
+
+If Empty(cfunc)
+	Return MsgAlert(STR0012)	//'Rotina de consulta Cadastral inválida, entrar em contato com o Administrador do sistema.'
+Else	
+	Return &cFunc.()
+EndIf
+//-------------------------------------------------------------------
+/*/{Protheus.doc} T099GrvTbl
+
+Rotina para carga e atualização da tabela autocontida referencia para todas as outras tabelas dinamicas.
+
+@Param		cAliasTbl	-	Versão corrente na empresa
+			nVerAtu		-	Versão atual ( passado como referência )
+
+@Return	Nil
+
+@Author	Gustavo G. Rueda
+@Since		05/02/2016
+@Version	1.0
+/*/
+//-------------------------------------------------------------------
+Function T099GrvTbl( cAliasTbl, cRotina , nVerAtu )
+Local cEscopo	:=	''
+
+dbSelectArea('T2U')
+dbSetOrder(2)
+dbSelectArea("SX2")
+	
+cEscopo	:=	'1'	//Fiscal
+If cAliasTbl$'CFM,CAH,CFU,CH0,CGN,CW4,CW9,CFL,CW6,CH6,CZT,CZS,CZV,CZU,CH8,CHA,CHI,CHJ,CHK,T26'
+	cEscopo	:=	'3'	//Contabil
+ElseIf cAliasTbl$'CMM,C87,C88,C89,C8A,C8C,C8D,C8E,C8F,C8G,C8H,C8I,C8J,C8K,C8L,C8M,C8N,C8O,CML,C8P,C8T,C8U,C8Z,C8S,CMH,CMI,CUC,CUB,CMY,CUD,CUE,CUF,T12,CUN,CUR,CUV,T13,C88,CUA,CUM,CUQ,C94,C95,C96,C97,C98,T3E,LE7,T5G,T5H,LE5'
+	cEscopo	:=	'2'	//eSocial
+EndIf
+		
+If SX2->(MsSeek(cAliasTbl)) .And. !T2U->(MsSeek(xFilial("T2U")+cAliasTbl))
+	RecLock("T2U",.T.)
+	T2U->T2U_FILIAL	:=	xFilial("T2U")	
+	T2U->T2U_ID		:=	TAFGeraID()
+	T2U->T2U_ESCOPO	:=	cEscopo		//1=Fiscal, 2=eSocial, 3=Contábil
+	T2U->T2U_CODIGO	:=	cAliasTbl
+	T2U->T2U_DESCRI	:=	Upper(AllTrim(X2nome()))	
+	T2U->T2U_ROTINA	:=	cRotina
+	T2U->T2U_VERSAO	:=	AllTrim(Str(nVerAtu))		
+	T2U->(MsUnLockAll())
+	T2U->(dbCommit())
+EndIf
+
+Return

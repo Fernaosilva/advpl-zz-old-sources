@@ -1,0 +1,838 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "FWMVCDEF.CH"
+#INCLUDE "MNTA083.CH"
+
+#DEFINE _nVERSAO 3
+
+Static oST9 := Nil
+Static lWhenEst := .T.
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} MNTA083
+Cadastro de Pneus
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Nil
+/*/
+//------------------------------------------------------------------------------
+Function MNTA083()
+
+	Local aNGBeginPrm := NGBeginPrm( _nVERSAO )
+	Local oBrowse
+
+	// Validation
+	Local lValid	:= .T.
+	Local cError	:= ''
+	Local cSolution := ''
+
+	// View
+	Private cCadastro := STR0001 // "Cadastro de Pneus"
+	Private lFrota	  := ( GetNewPar('MV_NGMNTFR','N') == 'S' )
+	Private nOptRot   := 3
+
+	//Initial Validations
+	If !lFrota
+		lValid    := .F.
+		cError    := STR0002 //'Para cadastro de pneus, precisa integração com frotas através do parâmetro MV_NGMNTFR.'
+		cSolution := STR0003 //'Acessar o módulo configurador SIGACFG e efetuar a alteração do parâmetro.'
+	ElseIf GetNewPar('MV_NGPNEUS','N') <> 'S'
+		lValid    := .F.
+		cError    := STR0004 //'Para cadastro de pneus, precisa integração com pneus através do parâmetro MV_NGPNEUS.'
+		cSolution := STR0005 //'Acessar o módulo configurador SIGACFG e efetuar a alteração do parâmetro.'
+	EndIf
+
+	If !NGCADICBASE('T6_CATBEM','A','ST6',.F.)//!NGCHKDIC( 2,, "T6_CATBEM" )
+		lValid    := .F.
+		cError    := STR0025 //'Para cadastro de veículos, precisa da ultima release 12.1.7.'
+		cSolution := STR0026 //'Atualizar o ambiente.'
+	EndIf
+
+	If lValid
+		//Initializes Browse
+		oBrowse := FWMBrowse():New()
+		oBrowse:SetAlias( 'ST9' )
+		oBrowse:SetDescription( cCadastro )
+		oBrowse:SetFilterDefault( "ST9->T9_CATBEM == '3'" )
+		StaticCall( MNTA080 , fAddLegend , oBrowse )
+		oBrowse:Activate()
+	ElseIf !Empty( cError )
+		//Show error
+		Help( " ",1,STR0006,,cError + CRLF + cSolution,3,1 ) // "NAO CONFORMIDADE"
+	EndIf
+
+	NGReturnPrm( aNGBeginPrm )
+
+Return
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} MenuDef
+Options Menu
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Array
+/*/
+//------------------------------------------------------------------------------
+Static Function MenuDef()
+
+	Local aRotina := {} //FWMVCMenu( "MNTA083" )
+
+	ADD OPTION aRotina Title STR0028 Action 'MNTA080CAD("ST9",ST9->(Recno()),2,"3")' OPERATION 2 ACCESS 0   // 'Visualizar'
+	ADD OPTION aRotina Title STR0029 Action 'MNTA080CAD("ST9",,3,"3")'               OPERATION 3 ACCESS 0   // 'Incluir'
+	ADD OPTION aRotina Title STR0030 Action 'MNTA080CAD("ST9",ST9->(Recno()),4,"3")' OPERATION 4 ACCESS 0   // 'Alterar'
+	ADD OPTION aRotina Title STR0031 Action 'MNTA080CAD("ST9",ST9->(Recno()),5,"3")' OPERATION 5 ACCESS 141 // 'Excluir'
+	ADD OPTION aRotina Title STR0007 Action 'MNTA080INA()'                           OPERATION 6 ACCESS 0   //'Inativar'
+	ADD OPTION aRotina Title STR0032 Action 'VIEWDEF.MNTA083'                        OPERATION 8 ACCESS 0   // 'Imprimir'
+	ADD OPTION aRotina Title STR0033 Action 'MNTA080CAD("ST9",ST9->(Recno()),9,"3")' OPERATION 9 ACCESS 0   // 'Copiar'
+
+	If Type("__lPyme") == "U" .Or. !__lPyme
+		ADD OPTION aRotina Title STR0008 Action 'MsDocument' OPERATION 4 ACCESS 0 //"Conhecimento"
+	EndIf
+
+Return aRotina
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} ModelDef
+Data model
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return oModel
+/*/
+//------------------------------------------------------------------------------
+Static Function ModelDef
+
+	Local oModel
+	Local bPreValid	 := {|oModel| PreValida(oModel)	}  // Validação inicial
+	Local bPosValid	 := {|oModel| ValidInfo(oModel)	}  // Validação final
+	Local bCommit	 := {|oModel| CommitInfo(oModel) } // Gravação do formulario
+
+	// Creates the data model of the object
+	oModel := MPFormModel():New('MNTA083', , bPosValid , bCommit  )
+
+	// Validate model activation
+	oModel:SetVldActivate( bPreValid )
+
+	// Adds the description of the Data Model
+	oModel:SetDescription( STR0001 ) // "Cadastro de Pneus"
+
+	// Asset
+	ModelST9( oModel )
+
+	// Details
+	StaticCall( MNTA080 , ModelSTB , oModel )
+
+	// Tire
+	ModelTQS( oModel )
+
+	// Second Counter
+	StaticCall( MNTA080 , ModelTPE , oModel )
+
+Return oModel
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} ModelST9
+Data Model from ST9
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Nil
+/*/
+//------------------------------------------------------------------------------
+Static Function ModelST9( oModel )
+
+	Local oModelAux
+	Local aFldNoCopy := {}
+	Local cAlias := 'ST9'
+	Local cModelId := oModel:cId + '_' + cAlias
+
+	// Cria a estrutura a ser usada no Modelo de Dados
+	Local oStructAux := FWFormStruct( 1, cAlias )
+
+	oStructAux:SetProperty( 'T9_CATBEM' , MODEL_FIELD_INIT, FwBuildFeature( STRUCT_FEATURE_INIPAD,'"3"' ) )
+
+	// Remove campos de Veiculos
+	oStructAux:RemoveField("T9_CODTMS")
+	oStructAux:RemoveField("T9_PLACA")
+	oStructAux:RemoveField("T9_CAPMAX")
+	oStructAux:RemoveField("T9_MEDIA")
+	oStructAux:RemoveField("T9_TIPVEI")
+	oStructAux:RemoveField("T9_CHASSI")
+	oStructAux:RemoveField("T9_CORVEI")
+	oStructAux:RemoveField("T9_DESCOR")
+	oStructAux:RemoveField("T9_CIDEMPL")
+	oStructAux:RemoveField("T9_UFEMPLA")
+	oStructAux:RemoveField("T9_RENAVAM")
+	oStructAux:RemoveField("T9_NRMOTOR")
+	oStructAux:RemoveField("T9_CEREVEI")
+	oStructAux:RemoveField("T9_MEDMIN")
+
+	// Define campos que não podem ser copiados
+	aAdd(aFldNoCopy,'T9_CODIMOB')
+	aAdd(aFldNoCopy,'T9_POSCONT')
+	aAdd(aFldNoCopy,'T9_DTULTAC')
+	aAdd(aFldNoCopy,'T9_CONTACU')
+	aAdd(aFldNoCopy,'T9_VARDIA' )
+	aAdd(aFldNoCopy,'T9_LIMICON')
+	aAdd(aFldNoCopy,'T9_ESTRUTU')
+	aAdd(aFldNoCopy,'T9_STATUS' )
+
+	// Adiciona ao modelo uma estrutura de formulário de edição por campo
+	oModel:AddFields( cModelId , , oStructAux )
+
+	// Retorna componente especifico
+	oModelAux := oModel:GetModel( cModelId )
+
+	// Adiciona lista de campos ao modelo
+	oModelAux:SetFldNoCopy( aFldNoCopy )
+
+	// Adiciona a descricao do Componente do Modelo de Dados
+	oModelAux:SetDescription( NgSX2Nome( cAlias ) )
+
+Return
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} ModelTQS
+Modelo de dados da TQS
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Nil
+/*/
+//------------------------------------------------------------------------------
+Static Function ModelTQS( oModel )
+
+	Local oModelAux
+	Local aRelation := {}
+	Local cAlias := 'TQS'
+	Local cModelId := oModel:cId + '_' + cAlias
+
+	// Cria a estrutura a ser usada no Modelo de Dados
+	Local oStructAux := FWFormStruct( 1, cAlias )
+
+	// Altera para não-obrigatórios os campos do relacionamento
+	oStructAux:SetProperty( 'TQS_CODBEM' , MODEL_FIELD_OBRIGAT, .F. )
+
+	// Define relacionamento entre ST9 e STB
+	aAdd( aRelation , { 'TQS_FILIAL' , 'xFilial( "TQS" )' } )
+	aAdd( aRelation , { 'TQS_CODBEM' , 'T9_CODBEM' } )
+
+	// Adiciona ao modelo uma estrutura de formulário de edição por campo
+	oModel:AddFields( cModelId , oModel:cId + '_ST9' , oStructAux )
+
+	oModelAux := oModel:GetModel( cModelId )
+
+	// Faz relaciomaneto entre os compomentes do model
+	oModelAux:SetRelation( aRelation , ( cAlias )->( IndexKey( 1 ) ) )
+
+	// Adiciona a descricao do Componente do Modelo de Dados
+	oModelAux:SetDescription( NgSX2Nome( cAlias ) )
+
+Return
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} ViewDef
+Interface da rotina
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return oView
+/*/
+//------------------------------------------------------------------------------
+Static Function ViewDef
+
+	Local oView, aWhenBtn
+	Local oModel := FWLoadModel( 'MNTA083' )
+
+	// Cria o objeto de View
+	oView := FWFormView():New()
+
+	// Define qual o Modelo de dados será utilizado
+	oView:SetModel( oModel )
+
+	// Cria Box na view
+	oView:CreateHorizontalBox( 'MAIN', 100 )
+
+	// Cria Folder na view
+	oView:CreateFolder( 'MAIN_FOLDER' , 'MAIN' )
+
+	// Asset
+	ViewST9( oView , oModel )
+
+	// Details
+	StaticCall( MNTA080 , ViewSTB , oView , oModel )
+
+	// Tire
+	ViewTQS( oView , oModel )
+
+	// Counter
+	StaticCall( MNTA080 , ViewCounter , oView , oModel )
+
+	// Complementos
+	aWhenBtn := StaticCall( MNTA080 , fWhenBtn )
+
+	//Inclusão de itens no Ações Relacionadas de acordo com o NGRightClick
+	NGMVCUserBtn(oView , , , aWhenBtn )
+
+Return oView
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} ViewST9
+View from ST9
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Nil
+/*/
+//------------------------------------------------------------------------------
+Static Function ViewST9( oView , oModel )
+
+	Local cAlias := 'ST9'
+
+	// Cria a estrutura a ser usada no Modelo de Dados
+	Local oStructAux := FWFormStruct( 2 , cAlias )
+
+	oStructAux:SetProperty( 'T9_CODBEM'	, MVC_VIEW_TITULO , STR0009 ) // 'Pneu'
+	oStructAux:SetProperty( 'T9_NOME'	, MVC_VIEW_TITULO , STR0010 ) // 'Nome Pneu'
+
+	oStructAux:RemoveField("T9_CODTMS")
+	oStructAux:RemoveField("T9_PLACA")
+	oStructAux:RemoveField("T9_CAPMAX")
+	oStructAux:RemoveField("T9_MEDIA")
+	oStructAux:RemoveField("T9_TIPVEI")
+	oStructAux:RemoveField("T9_CHASSI")
+	oStructAux:RemoveField("T9_CORVEI")
+	oStructAux:RemoveField("T9_DESCOR")
+	oStructAux:RemoveField("T9_CIDEMPL")
+	oStructAux:RemoveField("T9_UFEMPLA")
+	oStructAux:RemoveField("T9_RENAVAM")
+	oStructAux:RemoveField("T9_NRMOTOR")
+	oStructAux:RemoveField("T9_CEREVEI")
+	oStructAux:RemoveField("T9_MEDMIN")
+	oStructAux:RemoveField("T9_CATBEM")
+
+	// Remove todos os campos do agrupamento de contador
+	StaticCall( MNTA080 , FilterField, oStructAux , '004' , .T. )
+
+	//Adiciona no nosso View um controle do tipo FormFields(antiga enchoice)
+	oView:AddField( 'VIEW_' + cAlias , oStructAux , oModel:cId + '_' + cAlias )
+
+	// Cria pastas nas folders
+	oView:AddSheet( 'MAIN_FOLDER', 'ABA_' + cAlias , STR0011 ) //'Bem'
+
+	// Criar "box" horizontal para receber algum elemento da view
+	oView:CreateHorizontalBox( 'BOX_' + cAlias , 100,,, 'MAIN_FOLDER', 'ABA_' + cAlias )
+
+	// Relaciona o identificador (ID) da View com o "box" para exibição
+	oView:SetOwnerView( 'VIEW_' + cAlias , 'BOX_' + cAlias )
+
+	SetKey(VK_F4, {|| fShowSB2() })
+
+
+
+Return
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} fShowSB2
+Consulta de estoque
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Nil
+/*/
+//------------------------------------------------------------------------------
+Static Function fShowSB2()
+
+	Local oView := FwViewActive()
+
+	If ValType( oView ) == 'O' .And. oView:GetFolderActive( "MAIN_FOLDER" , 2 )[2] == STR0011
+		MntViewSB2( 'P' , M->T9_CODESTO )
+	EndIf
+
+Return
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} ViewTQS
+View from TQS
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Nil
+/*/
+//------------------------------------------------------------------------------
+Static Function ViewTQS( oView , oModel )
+
+	Local cAlias := 'TQS'
+
+	// Cria a estrutura a ser usada no Modelo de Dados
+	Local oStructAux := FWFormStruct( 2 , cAlias )
+
+	oStructAux:RemoveField("TQS_CODBEM")
+	oStructAux:RemoveField("TQS_DESBEM")
+
+	//Adiciona no nosso View um controle do tipo FormFields(antiga enchoice)
+	oView:AddField( 'VIEW_' + cAlias , oStructAux , oModel:cId + '_' + cAlias )
+
+	// Cria pastas nas folde
+	oView:AddSheet( 'MAIN_FOLDER', 'ABA_' + cAlias , STR0009 ) //'Pneu'
+
+	// Criar "box" horizontal para receber algum elemento da view
+	oView:CreateHorizontalBox( 'BOX_' + cAlias , 100,,, 'MAIN_FOLDER', 'ABA_' + cAlias )
+
+	// Relaciona o identificador (ID) da View com o "box" para exibição
+	oView:SetOwnerView( 'VIEW_' + cAlias , 'BOX_' + cAlias )
+
+Return
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} PreValida
+Pre validação para abertura do cadastro
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Bool
+/*/
+//------------------------------------------------------------------------------
+Static Function PreValida( oModel )
+
+	lWhenEst := .T.
+
+	//Indica que controla hist. do estoque dos pneus
+	If oModel:GetOperation() == 4
+
+		cQryAlias := GetNextAlias()
+		cQuery := " SELECT COUNT(*) AS TOTAL FROM " + RetSqlName("TQZ")
+		cQuery += " WHERE  TQZ_CODBEM = '" + ST9->T9_CODBEM + "' "
+		cQuery += " AND TQZ_PRODUT <> ' ' "
+		cQuery += " AND TQZ_ALMOX <> ' ' "
+		cQuery += " AND D_E_L_E_T_ = ' ' "
+		cQuery := ChangeQuery(cQuery)
+		dbUseArea( .T., "TOPCONN", TCGenQry(,,cQuery), cQryAlias, .F., .T.)
+		dbSelectArea(cQryAlias)
+		If (cQryAlias)->TOTAL > 1
+			lWhenEst := .F.
+		EndIf
+		(cQryAlias)->(dbCloseArea())
+	EndIf
+
+Return .T.
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} ValidInfo
+Validação ao confirmar tela
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Bool
+/*/
+//------------------------------------------------------------------------------
+Static Function ValidInfo( oModel )
+
+	// Inicializa classe
+	oST9 := MntPneu():New
+
+	// Carrega a classe com modelo de dados
+	oST9:ModelToClass( oModel )
+
+	// Executa validação final
+	oST9:Valid()
+
+	// Se houver, apresenta erro
+	oST9:ShowHelp()
+
+Return oST9:IsValid()
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} CommitInfo
+Grava todas as informações
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Bool
+/*/
+//------------------------------------------------------------------------------
+Static Function CommitInfo()
+
+	Do Case
+		// Upsert - Executa inclusão ou alteração do cadastro
+		Case oST9:IsUpsert()
+			oST9:Upsert()
+
+		// Delete - Executa exclusão do cadastro
+		Case oST9:IsDelete()
+			oST9:Delete()
+	Endcase
+
+	// Se houver, apresenta erro
+	oST9:ShowHelp()
+
+	// Limpa classe
+	oST9:Free()
+
+Return .T.
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} MNT083WHEN
+Define modo de edição de Campos
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return lOpenField - Indica se campo ficará aberto
+/*/
+//------------------------------------------------------------------------------
+Function MNT083WHEN( cField )
+
+	Local lOpenField := .T.
+	Local lTemRI := .F.
+	Local nCharIni, nCharEnd
+
+	Default cField := ReadVar()
+
+	//--------------------------------------------------------------------------
+	// Tratamento do nome de campo
+	//--------------------------------------------------------------------------
+	If '>' $ cField
+		nCharIni	:= At( '>' , cField ) + 1
+		nCharEnd	:= Len( cField )
+		cField		:= SubStr( cField , nCharIni , nCharEnd )
+		cField		:= Upper( cField )
+		cField		:= Trim( cField )
+	EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_EIXO/TQS_TIPEIX/TQS_PLACA/TQS_POSIC
+	//--------------------------------------------------------------------------
+	If cField $ "TQS_EIXO/TQS_TIPEIX/TQS_PLACA/TQS_POSIC"
+
+		If .Not. Empty( M->T9_STATUS )
+			lTemRI := ( GetNewPar('MV_NGSTARI','') == M->T9_STATUS )
+		EndIf
+
+		lOpenField :=  ( lTemRI .Or. (M->T9_STATUS = GetNewPar('MV_NGSTAPL') .And. Inclui ) )
+
+	//--------------------------------------------------------------------------
+	// TQS_DTMEAT/TQS_HRMEAT/TQS_BANDAA
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_DTMEAT/TQS_HRMEAT/TQS_BANDAA"
+
+		If Altera
+			If Empty( M->T9_STATUS ) .Or. GetNewPar('MV_NGSTARI','') != M->T9_STATUS
+				lOpenField := .F.
+			EndIf
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_SULCAT - Sulco
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_SULCAT"
+
+		lOpenField := ( .Not. NGIfDBSeek( 'TQV' , M->T9_CODBEM , 1 ) )
+
+	//--------------------------------------------------------------------------
+	// TQS_DESENH - Desenho
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_DESENH"
+
+		lOpenField := ( M->TQS_BANDAA > '1' )
+
+	//--------------------------------------------------------------------------
+	// TQS_KMOR - Banda Original
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_KMOR"
+
+		lOpenField := ( .Not. Empty( M->TQS_BANDAA ) )
+
+	//--------------------------------------------------------------------------
+	// TQS_KMR1 - Banda 2
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_KMR1
+
+		lOpenField := ( M->TQS_BANDAA > '1' )
+
+	//--------------------------------------------------------------------------
+	// TQS_KMR2 - Banda 3
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_KMR2"
+
+		lOpenField := ( M->TQS_BANDAA > '2' )
+
+	//--------------------------------------------------------------------------
+	// TQS_KMR3 - Banda 4
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_KMR3"
+
+		lOpenField := ( M->TQS_BANDAA > '3' )
+
+	//--------------------------------------------------------------------------
+	// TQS_KMR4 - Banda 5
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "TQS_KMR4"
+
+		lOpenField := ( M->TQS_BANDAA > '4' )
+
+	//--------------------------------------------------------------------------
+	// Campos de estoque
+	//--------------------------------------------------------------------------
+	ElseIf cField $ "T9_CODESTO/T9_LOCPAD"
+
+		lOpenField := lWhenEst
+
+		cStatusTire := GetNewPar("MV_NGSTAEU")
+		cStatusTire += "/" + GetNewPar("MV_NGSTAER")
+		cStatusTire += "/" + GetNewPar("MV_NGSTARS")
+		cStatusTire += "/" + GetNewPar("MV_NGSTAEN")
+		cStatusTire += "/" + GetNewPar("MV_NGSTEST")
+
+		If lOpenField .And. M->T9_CATBEM == '3' .And. .Not. Empty( M->T9_STATUS )
+
+			If GetNewPar("MV_NGMNTES","N") == 'S' .And.;
+			GetNewPar("MV_NGPNEST","N") == 'S' .And.;
+			.Not. ( M->T9_STATUS $ cStatusTire )
+
+				lOpenField := .F.
+			ElseIf M->T9_STATUS $ GetNewPar("MV_NGSTAPL")
+				lOpenField := .F.
+			EndIf
+		EndIf
+	EndIf
+
+Return lOpenField
+
+//------------------------------------------------------------------------------
+/*/{Protheus.doc} MNTA083VLD
+Field Validation
+
+@author NG Informática Ltda.
+@since 01/01/2015
+@version P12
+@return Bool
+/*/
+//------------------------------------------------------------------------------
+Function MNTA083VLD( cField )
+
+	// Return variables
+	Local lValid := .T.
+	Local cError := ''
+	Local oModel := FwModelActive()
+
+	Local aTrigger := {}
+
+	// Campo a ser validado
+	Default cField := ReadVar()
+
+	//--------------------------------------------------------------------------
+	// Tratamento do nome de campo
+	//--------------------------------------------------------------------------
+	If '>' $ cField
+		nCharIni	:= At( '>' , cField ) + 1
+		nCharEnd	:= Len( cField )
+		cField		:= SubStr( cField , nCharIni , nCharEnd )
+		cField		:= Upper( cField )
+		cField		:= Trim( cField )
+	EndIf
+
+	//--------------------------------------------------------------------------
+	// T9_CODESTO - Stock
+	//--------------------------------------------------------------------------
+	If 'T9_CODESTO' $ cField
+
+		If .Not. Empty( M->T9_CODESTO )
+			lValid := ExistCpo( 'SB1' , M->T9_CODESTO )
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// T9_LOCPAD - WareHouse
+	//--------------------------------------------------------------------------
+	ElseIf 'T9_LOCPAD' $ cField
+
+		If Empty( M->T9_LOCPAD )
+		ElseIf .Not. ExistCpo( 'NNR' , M->T9_LOCPAD )
+			lValid := .F.
+/*		ElseIf GetNewPar("MV_NGPNEST","N") == "S" .And.;
+		GetNewPar("MV_ESTNEG","S") == "N"
+			DBSelectArea( "SB2" )
+			DBSetOrder( 1 )
+			If DBSeek( xFilial("SB2") + M->T9_CODESTO + M->T9_LOCPAD )
+				If AllTrim(GetNewPar("MV_NGINTER","N")) == "M"
+					If NGMUStoLvl(SB2->B2_COD, SB2->B2_LOCAL,.F.) <= 0
+						lValid := .F.
+						cError := "Almoxarifado com saldo em estoque insuficiente."
+					EndIf
+				//Retirada mensagem para que seja permitida a inclusão do Pneu, indiferente à situação do produto em estoque
+				Else
+					If Empty( SB2->B2_QATU )
+						lValid := .F.
+						cError := "Almoxarifado com saldo em estoque insuficiente."
+					EndIf
+				EndIf
+			EndIf*/
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_DTMEAT - Data Sulco Atual
+	//--------------------------------------------------------------------------
+	ElseIf 'TQS_DTMEAT' $ cField
+
+		lValid := VALDT( M->TQS_DTMEAT )
+
+		If dDataBase == M->TQS_DTMEAT .And. SubStr(Time(),1,5) < M->TQS_HRMEAT
+			aAdd( aTrigger , { 'TQS' , 'TQS_HRMEAT' , '  :  ' }  )
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_HRMEAT - Hora Medição Sulco
+	//--------------------------------------------------------------------------
+	ElseIf 'TQS_HRMEAT' $ cField
+
+		If .Not. NGVALHORA(M->TQS_HRMEAT,.T.)
+			lValid := .F.
+		ElseIf dDataBase == M->TQS_DTMEAT .And. SubStr(Time(),1,5) < M->TQS_HRMEAT
+			cError := STR0016 //"Hora informada deverá ser menor que a hora atual!"
+			lValid := .F.
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_BANDAA - Banda do Pneu
+	//--------------------------------------------------------------------------
+	ElseIf 'TQS_BANDAA' $ cField
+
+		If Altera .And. M->TQS_BANDAA < TQS->TQS_BANDAA
+			cError := STR0017 + Space(1) //"Banda deverá ser maior do que a"
+			cError += STR0018 + CRLF //"Banda atual"
+			cError += STR0018 + "..: " //"Banda atual"
+			cError += NGRETSX3BOX("TQS_BANDAA",TQS->TQS_BANDAA)
+			lValid := .F.
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_PLACA - Placa do Veiculo Pai
+	//--------------------------------------------------------------------------
+	ElseIf 'TQS_PLACA' $ cField
+
+		If !Empty(M->TQS_PLACA)
+
+			DBSelectArea( 'ST9' )
+			DBSetOrder( 14 )
+			DBSeek( M->TQS_PLACA + 'A' )
+			If .Not. Found()
+				lValid := .F.
+				cError := STR0019 //"Placa informada não existe no cadastro de Bens."
+			ElseIf ST9->T9_FILIAL <> xFilial("ST9")
+				lValid := .F.
+				cError := STR0027 //"Não é possível aplicar o pneu em um veículo de outra filial."
+			EndIf
+
+			If lValid .And. M->T9_TEMCONT == 'P'
+				aAdd( aTrigger , { 'ST9' , 'T9_POSCONT' , ST9->T9_POSCONT }  )
+			EndIf
+
+			NGDBAREAORDE("ST9",1)
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_DOT - Data de Fabricação
+	//--------------------------------------------------------------------------
+	ElseIf 'TQS_DOT' $ cField
+
+		cSemFab := Left(M->TQS_DOT,2) //semana de fabricacao
+		dAnoFab := CToD("01/01/"+Right(M->TQS_DOT,2)) //ano de fabricacao
+		cSemCor := StrZero(NGSEMANANO(dDataBase),2) //semana corrente
+		dAnoCor := CToD("01/01/"+Right(cValToChar(YEAR(dDataBase)),2))  //ano corrente
+
+		cDotM := AllTrim( M->TQS_DOT )
+		If Len( cDotM ) < Len( M->TQS_DOT )
+			lValid := .F.
+			cError := STR0020 + Space(1) //"Não foi preenchito corretamente o campo"
+			cError += NGRETTITULO("TQS_DOT")
+		EndIf
+
+		If lValid .And. !NGSOCARACTER(cSemFab,"D",.F.)[1]
+			lValid := .F.
+			cError := STR0021 //"Semana de fabricação é invalida."
+
+		EndIf
+
+		cAnoCor := Right( cDotM , 2 )
+		If lValid .And. !NGSOCARACTER(cAnoCor,"D",.F.)[1]
+			lValid := .F.
+			cError := STR0022 //"Ano de fabricação inválido."
+		EndIf
+
+		If lValid .And. Val(cSemFab) > 0 .AnD. Val(cSemFab) <= 53 //total de semanas por ano (365/7)
+			If dAnoFab == dAnoCor
+				If cSemFab > cSemCor
+					lValid := .F.
+					cError := STR0023 //"Semana de fabricação "
+					cError += "(" + cSemFab + ")" + Space(1)
+					cError += STR0024 + Space(1) //"deve ser igual ou menor à semana corrente"
+					cError += "(" + cSemCor + ")."
+				EndIf
+			ElseIf dAnoFab > dAnoCor
+				lValid := .F.
+				cError := STR0012 //"Ano de fabricação deve ser igual ou menor ao ano corrente."
+			EndIf
+		ElseIf lValid
+			lValid := .F.
+			If Val( cSemFab ) > 52
+				cError := STR0013 //"Semana de fabricação ultrapassa o limite de semanas por ano."
+			Else
+				cError := STR0014 //"Semana de fabricação inválida."
+			EndIf
+		EndIf
+
+	//--------------------------------------------------------------------------
+	// TQS_POSIC - Posição Pneu
+	//--------------------------------------------------------------------------
+	ElseIf 'TQS_POSIC' $ cField
+
+		If !ExistCpo('TPS',M->TQS_POSIC)
+			lValid := .F.
+		Else
+			aArea := GetArea()
+			DBSelectArea( 'ST9' )
+			DBSetOrder( 14 )
+			If !Empty(M->TQS_PLACA) .And.;
+					ST9->( DBSeek( M->TQS_PLACA + 'A' ) ) .And.;
+					NGIFdbSeek('STC',ST9->T9_CODBEM+ST9->T9_TIPMOD+"B"+M->TQS_POSIC,6) .And.;
+					M->TQS_CODBEM <> STC->TC_COMPONE
+
+				lValid := .F.
+				cError := STR0015 //"Localização já existe."
+			EndIf
+			dbSelectArea('ST9')
+			dbSetOrder(1)
+			RestArea(aArea)
+		EndIf
+	EndIf
+
+	//--------------------------------------------------------------------------
+	// Show error
+	//--------------------------------------------------------------------------
+	If .Not. Empty( cError )
+		Help( " ",1,STR0006,,cError,3,1 ) //"NAO CONFORMIDADE"
+	EndIf
+
+	//--------------------------------------------------------------------------
+	// Run trigger
+	//--------------------------------------------------------------------------
+	StaticCall( MNTA080 , ExecTrigger , aTrigger )
+
+	If lValid
+		StaticCall( MNTA080 , ExecTrig, cField )
+	EndIf
+
+Return lValid

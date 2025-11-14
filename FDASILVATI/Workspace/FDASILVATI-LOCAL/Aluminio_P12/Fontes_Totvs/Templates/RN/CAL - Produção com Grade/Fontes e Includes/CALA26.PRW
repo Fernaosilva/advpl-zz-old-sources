@@ -1,0 +1,59 @@
+#INCLUDE "CALA26.ch"
+#include "protheus.CH"
+#include "colors.CH"
+
+/*/
+Programa  : CALA26     Autor: Manoel              Data:  23/11/01
+Descricao : LINHAS DE REFERENCIA
+Uso       : TEMPLATE DE CALCADOS
+/*/
+
+Template Function CALA26()
+
+CHKTEMPLATE("CAL")
+
+Private cTab := "IR"
+Private cIndex
+Private cKey
+Private cCondicao
+Private cAlias := "SX5"
+Private cCadastro := STR0001 //"Linhas de Referencia"
+Private nOpc    := 0
+Private aRotina := {{OemToAnsi(STR0002) , "axPesqui"   , 0, 1}, ;    && Pesquisar // //"Pesquisar"
+{OemToAnsi(STR0003), 'U_CALA26LIN(2)', 0, 2}, ;    && Visualizar // //"Visualizar"
+{OemToAnsi(STR0004)   , 'U_CALA26LIN(3)', 0, 3}, ;    && Incluir // //"Incluir"
+{OemToAnsi(STR0005)   , 'U_CALA26LIN(4)', 0, 4, 2}, ; && Alterar // //"Alterar"
+{OemToAnsi(STR0006)   , 'U_CALA26LIN(5)', 0, 5, 1}}   && Excluir // //"Excluir"
+
+dbSelectArea(cAlias)
+dbSetOrder(1)
+
+cFiltro := 'X5_TABELA == "'+cTab+'"'
+U_GRD_AtvFilt(cAlias,cFiltro)
+mBrowse(06, 01, 22, 75, "SX5")
+U_GRD_DtvFilt(cAlias)
+
+Return
+
+/*
+Funcao:    CALA26LIN   Autor:  Manoel               Data:  23/11/01
+Descricao: Funcao de Inclusao/Alteracao/Visualizacao
+*/
+User Function CALA26LIN(nOpc)
+
+cSayCpo1 := STR0007 //"Codigo"
+cSayCpo2 := STR0008 //"Descricao"
+cSayCpo3 := STR0009 //"Descricao Espanhol"
+cSayCpo4 := STR0010 //"Descricao Ingles"
+
+U_GRD_TelSx5('U_GRD_Exc13()','U_LIN_Check13()',nOpc)
+
+Return
+
+User Function LIN_Check13()
+If DbSeek(xFilial("SX5") + "IR" + M->X5_CHAVE)
+	MsgStop(STR0011) //"Ja existe esta Linha de Referencia. Favor cadastrar outra!"
+	Return(.f.)
+EndIf
+Return(.t.)
+

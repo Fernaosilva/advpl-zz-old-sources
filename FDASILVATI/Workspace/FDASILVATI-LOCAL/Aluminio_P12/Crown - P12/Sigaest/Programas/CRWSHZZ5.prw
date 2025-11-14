@@ -1,0 +1,674 @@
+#include "rwmake.ch"        
+#include "Topconn.ch"
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ CRWSHZZ5 ³ Autor ³ Eduardo Arcieri       ³ Data ³12/06/2001³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Chamada para Brownse de Informe de Producao da Shell       ³±±
+±±³          ³                                                            ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe   ³ Chamada padr„o para programas em RDMake.                   ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso      ³ SigaPCP                                                    ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³         ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL.             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Programador ³ Data   ³ Motivo da Alteracao                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³EDUARDO ARC ³05/12/01³ AJUSTE DE PRODUCAO AUTORIZADO POR SR. ALTAIR    ³±±
+±±³            ³        ³                                                 ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+
+User Function CRWSHZZ5()      
+
+SetPrvt("_OLDCOR,_NAJUSTE,_CCADASTRO,_AROTINA,")
+
+CE_PARlinp:= GETMVPAR("MV_ZZ5LINP")
+
+dbSelectArea("ZZ5")
+
+_nAJUSTE := 0
+
+dbSelectArea("SX2")
+dbSeek("ZZ5")
+
+_cArqZZ5 := AllTrim(SX2->X2_ARQUIVO)
+
+_cCmdOra:=         " SELECT  * "
+_cCmdOra:= _cCmdOra+ " FROM "+ _cArqZZ5 +" WHERE "
+_cCmdOra:= _cCmdOra+ "     ZZ5_FLAG = ' '     "
+_cCmdOra:= _cCmdOra+ " AND ZZ5_LINHAP = " + CE_PARlinp +""
+_cCmdOra:= _cCmdOra+ " AND D_E_L_E_T_ <> '*'  "
+
+TcQuery _cCmdOra New Alias "VZZ5"
+_cQry   := "VZZ5"
+
+TcSetField(_cQry,"ZZ5_DATA","D")
+dbSelectArea("VZZ5")
+dbGoTop()
+
+_aArqTMP := {}
+
+
+AADD(_aArqTMP,{"ZZ5_FILIAL","C",2,0})
+AADD(_aArqTMP,{"ZZ5_MAQ","C",6,0})
+AADD(_aArqTMP,{"ZZ5_LINHAP","C",3,0})
+AADD(_aArqTMP,{"ZZ5_DESCRI","C",30,0})
+AADD(_aArqTMP,{"ZZ5_PRODUC","N",16,0})
+AADD(_aArqTMP,{"ZZ5_EFIC","N",5,0})
+AADD(_aArqTMP,{"ZZ5_DATA","D",8,0})
+AADD(_aArqTMP,{"ZZ5_TURNO","C",2,0})
+AADD(_aArqTMP,{"ZZ5_MEC","C",15,0})
+AADD(_aArqTMP,{"ZZ5_APINIC","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEBIN","N",10,0})
+AADD(_aArqTMP,{"ZZ5_BOBNI","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBBI","N",10,1})
+AADD(_aArqTMP,{"ZZ5_APNT1","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB1","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM1","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN1","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN1","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB1","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB1","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP1","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP1","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT2","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB2","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM2","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN2","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN2","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB2","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB2","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP2","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP2","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT3","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB3","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM3","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN3","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN3","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB3","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB3","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP3","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP3","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT4","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB4","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM4","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN4","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN4","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB4","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB4","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP4","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP4","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ4","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO4","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT5","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB5","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM5","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN5","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN5","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB5","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB5","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP5","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP5","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ5","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO5","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT6","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB6","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM6","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN6","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN6","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB6","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB6","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP6","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP6","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ6","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO6","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT7","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB7","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM7","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN7","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN7","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB7","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB7","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP7","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP7","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ7","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO7","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT8","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB8","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM8","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN8","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN8","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB8","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB8","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP8","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP8","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ8","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO8","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT9","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB9","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM9","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN9","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN9","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB9","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB9","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP9","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP9","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ9","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO9","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT10","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB10","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM10","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN10","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN10","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB10","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB10","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP10","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP10","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ10","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO10","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT11","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB11","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM11","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN11","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN11","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB11","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB11","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP11","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP11","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ11","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO11","N",7,0})
+AADD(_aArqTMP,{"ZZ5_APNT12","N",10,0})
+AADD(_aArqTMP,{"ZZ5_QUEB12","N",10,0})
+AADD(_aArqTMP,{"ZZ5_COM12","C",50,0})
+AADD(_aArqTMP,{"ZZ5_BOBN12","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VLTN12","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSBB12","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PSSB12","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSSP12","N",10,1})
+AADD(_aArqTMP,{"ZZ5_PSTP12","N",10,1})
+AADD(_aArqTMP,{"ZZ5_REJ12","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NPRO12","N",7,0})
+AADD(_aArqTMP,{"ZZ5_FLAG","C",1,0})
+AADD(_aArqTMP,{"ZZ5_META","N",10,0})
+AADD(_aArqTMP,{"ZZ5_SUP","C",15,0})
+AADD(_aArqTMP,{"ZZ5_VEDLOT","C",15,0})
+AADD(_aArqTMP,{"ZZ5_L01A1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A4","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A4","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A4","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A5","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A5","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A5","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A6","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A6","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A6","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A7","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A7","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A7","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A8","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A8","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A8","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A9","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A9","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A9","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A10","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A10","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A10","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A11","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A11","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A11","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L01A12","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L02A12","N",7,0})
+AADD(_aArqTMP,{"ZZ5_L03A12","N",7,0})
+AADD(_aArqTMP,{"ZZ5_REFL1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_REFL2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_REFL3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_COMREF","C",50,0})
+AADD(_aArqTMP,{"ZZ5_TAMPAS","N",7,0})
+AADD(_aArqTMP,{"ZZ5_BLSCI","N",7,0})
+AADD(_aArqTMP,{"ZZ5_BLSCF","N",7,0})
+AADD(_aArqTMP,{"ZZ5_BLCCI","N",7,0})
+AADD(_aArqTMP,{"ZZ5_BLCCF","N",7,0})
+AADD(_aArqTMP,{"ZZ5_PRCER1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_RETOP1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_RETIN1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_PRCER2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_RETOP2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_RETIN2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_PRCER3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_RETOP3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_RETIN3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_SUCLAB","N",10,1})
+AADD(_aArqTMP,{"ZZ5_SCTPIT","N",10,1})
+AADD(_aArqTMP,{"ZZ5_SCTPFT","N",10,0})
+AADD(_aArqTMP,{"ZZ5_PRLIB1","N",7,0})
+AADD(_aArqTMP,{"ZZ5_PRLIB2","N",7,0})
+AADD(_aArqTMP,{"ZZ5_PRLIB3","N",7,0})
+AADD(_aArqTMP,{"ZZ5_SPOILA","N",7,2})
+AADD(_aArqTMP,{"ZZ5_PSTMP","N",10,6})
+AADD(_aArqTMP,{"ZZ5_HORAPR","N",5,2})
+AADD(_aArqTMP,{"ZZ5_HORAPA","N",5,2})
+AADD(_aArqTMP,{"ZZ5_OBSFIM","C",200,0})
+AADD(_aArqTMP,{"ZZ5_COD1","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD2","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD3","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD4","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD5","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD6","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD7","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD8","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD9","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD10","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD11","C",15,0})
+AADD(_aArqTMP,{"ZZ5_COD12","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PSTMPB","N",10,6})
+AADD(_aArqTMP,{"ZZ5_NBGSUP","N",7,0})
+AADD(_aArqTMP,{"ZZ5_NTPSUP","N",7,0})
+AADD(_aArqTMP,{"ZZ5_PROSUP","C",15,0})
+AADD(_aArqTMP,{"ZZ5_PRREAL","N",16,0})
+AADD(_aArqTMP,{"ZZ5_AJOBS","C",60,0})
+
+_cArqTrab  := CriaTrab(_aArqTMP,.T.)
+dbUseArea( .T.,, _cArqTrab, "TURNO",, .F. )
+
+dbSelectArea("VZZ5")
+dbGoTop()
+WHILE !EOF()
+	dbSelectArea("TURNO")
+	Reclock("TURNO",.T.)
+	ZZ5_FILIAL	:=	VZZ5->ZZ5_FILIAL
+	ZZ5_MAQ		:=	VZZ5->ZZ5_MAQ
+	ZZ5_LINHAP	:=	VZZ5->ZZ5_LINHAP
+	ZZ5_DESCRI	:=	VZZ5->ZZ5_DESCRI
+	ZZ5_PRODUC	:=	VZZ5->ZZ5_PRODUC
+	ZZ5_EFIC	:=	VZZ5->ZZ5_EFIC
+	ZZ5_DATA	:=	VZZ5->ZZ5_DATA
+	ZZ5_TURNO	:=	VZZ5->ZZ5_TURNO
+	ZZ5_MEC		:=	VZZ5->ZZ5_MEC
+	ZZ5_APINIC	:=	VZZ5->ZZ5_APINIC
+	ZZ5_QUEBIN	:=	VZZ5->ZZ5_QUEBIN
+	ZZ5_BOBNI	:=	VZZ5->ZZ5_BOBNI
+	ZZ5_PSBBI	:=	VZZ5->ZZ5_PSBBI
+	ZZ5_APNT1	:=	VZZ5->ZZ5_APNT1
+	ZZ5_QUEB1	:=	VZZ5->ZZ5_QUEB1
+	ZZ5_COM1	:=	VZZ5->ZZ5_COM1
+	ZZ5_BOBN1	:=	VZZ5->ZZ5_BOBN1
+	ZZ5_VLTN1	:=	VZZ5->ZZ5_VLTN1
+	ZZ5_PSBB1	:=	VZZ5->ZZ5_PSBB1
+	ZZ5_PSSB1	:=	VZZ5->ZZ5_PSSB1
+	ZZ5_PSSP1	:=	VZZ5->ZZ5_PSSP1
+	ZZ5_PSTP1	:=	VZZ5->ZZ5_PSTP1
+	ZZ5_REJ1	:=	VZZ5->ZZ5_REJ1
+	ZZ5_NPRO1	:=	VZZ5->ZZ5_NPRO1
+	ZZ5_APNT2	:=	VZZ5->ZZ5_APNT2
+	ZZ5_QUEB2	:=	VZZ5->ZZ5_QUEB2
+	ZZ5_COM2	:=	VZZ5->ZZ5_COM2
+	ZZ5_BOBN2	:=	VZZ5->ZZ5_BOBN2
+	ZZ5_VLTN2	:=	VZZ5->ZZ5_VLTN2
+	ZZ5_PSBB2	:=	VZZ5->ZZ5_PSBB2
+	ZZ5_PSSB2	:=	VZZ5->ZZ5_PSSB2
+	ZZ5_PSSP2	:=	VZZ5->ZZ5_PSSP2
+	ZZ5_PSTP2	:=	VZZ5->ZZ5_PSTP2
+	ZZ5_REJ2	:=	VZZ5->ZZ5_REJ2
+	ZZ5_NPRO2	:=	VZZ5->ZZ5_NPRO2
+	ZZ5_APNT3	:=	VZZ5->ZZ5_APNT3
+	ZZ5_QUEB3	:=	VZZ5->ZZ5_QUEB3
+	ZZ5_COM3	:=	VZZ5->ZZ5_COM3
+	ZZ5_BOBN3	:=	VZZ5->ZZ5_BOBN3
+	ZZ5_VLTN3	:=	VZZ5->ZZ5_VLTN3
+	ZZ5_PSBB3	:=	VZZ5->ZZ5_PSBB3
+	ZZ5_PSSB3	:=	VZZ5->ZZ5_PSSB3
+	ZZ5_PSSP3	:=	VZZ5->ZZ5_PSSP3
+	ZZ5_PSTP3	:=	VZZ5->ZZ5_PSTP3
+	ZZ5_REJ3	:=	VZZ5->ZZ5_REJ3
+	ZZ5_NPRO3	:=	VZZ5->ZZ5_NPRO3
+	ZZ5_APNT4	:=	VZZ5->ZZ5_APNT4
+	ZZ5_QUEB4	:=	VZZ5->ZZ5_QUEB4
+	ZZ5_COM4	:=	VZZ5->ZZ5_COM4
+	ZZ5_BOBN4	:=	VZZ5->ZZ5_BOBN4
+	ZZ5_VLTN4	:=	VZZ5->ZZ5_VLTN4
+	ZZ5_PSBB4	:=	VZZ5->ZZ5_PSBB4
+	ZZ5_PSSB4	:=	VZZ5->ZZ5_PSSB4
+	ZZ5_PSSP4	:=	VZZ5->ZZ5_PSSP4
+	ZZ5_PSTP4	:=	VZZ5->ZZ5_PSTP4
+	ZZ5_REJ4	:=	VZZ5->ZZ5_REJ4
+	ZZ5_NPRO4	:=	VZZ5->ZZ5_NPRO4
+	ZZ5_APNT5	:=	VZZ5->ZZ5_APNT5
+	ZZ5_QUEB5	:=	VZZ5->ZZ5_QUEB5
+	ZZ5_COM5	:=	VZZ5->ZZ5_COM5
+	ZZ5_BOBN5	:=	VZZ5->ZZ5_BOBN5
+	ZZ5_VLTN5	:=	VZZ5->ZZ5_VLTN5
+	ZZ5_PSBB5	:=	VZZ5->ZZ5_PSBB5
+	ZZ5_PSSB5	:=	VZZ5->ZZ5_PSSB5
+	ZZ5_PSSP5	:=	VZZ5->ZZ5_PSSP5
+	ZZ5_PSTP5	:=	VZZ5->ZZ5_PSTP5
+	ZZ5_REJ5	:=	VZZ5->ZZ5_REJ5
+	ZZ5_NPRO5	:=	VZZ5->ZZ5_NPRO5
+	ZZ5_APNT6	:=	VZZ5->ZZ5_APNT6
+	ZZ5_QUEB6	:=	VZZ5->ZZ5_QUEB6
+	ZZ5_COM6	:=	VZZ5->ZZ5_COM6
+	ZZ5_BOBN6	:=	VZZ5->ZZ5_BOBN6
+	ZZ5_VLTN6	:=	VZZ5->ZZ5_VLTN6
+	ZZ5_PSBB6	:=	VZZ5->ZZ5_PSBB6
+	ZZ5_PSSB6	:=	VZZ5->ZZ5_PSSB6
+	ZZ5_PSSP6	:=	VZZ5->ZZ5_PSSP6
+	ZZ5_PSTP6	:=	VZZ5->ZZ5_PSTP6
+	ZZ5_REJ6	:=	VZZ5->ZZ5_REJ6
+	ZZ5_NPRO6	:=	VZZ5->ZZ5_NPRO6
+	ZZ5_APNT7	:=	VZZ5->ZZ5_APNT7
+	ZZ5_QUEB7	:=	VZZ5->ZZ5_QUEB7
+	ZZ5_COM7	:=	VZZ5->ZZ5_COM7
+	ZZ5_BOBN7	:=	VZZ5->ZZ5_BOBN7
+	ZZ5_VLTN7	:=	VZZ5->ZZ5_VLTN7
+	ZZ5_PSBB7	:=	VZZ5->ZZ5_PSBB7
+	ZZ5_PSSB7	:=	VZZ5->ZZ5_PSSB7
+	ZZ5_PSSP7	:=	VZZ5->ZZ5_PSSP7
+	ZZ5_PSTP7	:=	VZZ5->ZZ5_PSTP7
+	ZZ5_REJ7	:=	VZZ5->ZZ5_REJ7
+	ZZ5_NPRO7	:=	VZZ5->ZZ5_NPRO7
+	ZZ5_APNT8	:=	VZZ5->ZZ5_APNT8
+	ZZ5_QUEB8	:=	VZZ5->ZZ5_QUEB8
+	ZZ5_COM8	:=	VZZ5->ZZ5_COM8
+	ZZ5_BOBN8	:=	VZZ5->ZZ5_BOBN8
+	ZZ5_VLTN8	:=	VZZ5->ZZ5_VLTN8
+	ZZ5_PSBB8	:=	VZZ5->ZZ5_PSBB8
+	ZZ5_PSSB8	:=	VZZ5->ZZ5_PSSB8
+	ZZ5_PSSP8	:=	VZZ5->ZZ5_PSSP8
+	ZZ5_PSTP8	:=	VZZ5->ZZ5_PSTP8
+	ZZ5_REJ8	:=	VZZ5->ZZ5_REJ8
+	ZZ5_NPRO8	:=	VZZ5->ZZ5_NPRO8
+	ZZ5_APNT9	:=	VZZ5->ZZ5_APNT9
+	ZZ5_QUEB9	:=	VZZ5->ZZ5_QUEB9
+	ZZ5_COM9	:=	VZZ5->ZZ5_COM9
+	ZZ5_BOBN9	:=	VZZ5->ZZ5_BOBN9
+	ZZ5_VLTN9	:=	VZZ5->ZZ5_VLTN9
+	ZZ5_PSBB9	:=	VZZ5->ZZ5_PSBB9
+	ZZ5_PSSB9	:=	VZZ5->ZZ5_PSSB9
+	ZZ5_PSSP9	:=	VZZ5->ZZ5_PSSP9
+	ZZ5_PSTP9	:=	VZZ5->ZZ5_PSTP9
+	ZZ5_REJ9	:=	VZZ5->ZZ5_REJ9
+	ZZ5_NPRO9	:=	VZZ5->ZZ5_NPRO9
+	ZZ5_APNT10	:=	VZZ5->ZZ5_APNT10
+	ZZ5_QUEB10	:=	VZZ5->ZZ5_QUEB10
+	ZZ5_COM10	:=	VZZ5->ZZ5_COM10
+	ZZ5_BOBN10	:=	VZZ5->ZZ5_BOBN10
+	ZZ5_VLTN10	:=	VZZ5->ZZ5_VLTN10
+	ZZ5_PSBB10	:=	VZZ5->ZZ5_PSBB10
+	ZZ5_PSSB10	:=	VZZ5->ZZ5_PSSB10
+	ZZ5_PSSP10	:=	VZZ5->ZZ5_PSSP10
+	ZZ5_PSTP10	:=	VZZ5->ZZ5_PSTP10
+	ZZ5_REJ10	:=	VZZ5->ZZ5_REJ10
+	ZZ5_NPRO10	:=	VZZ5->ZZ5_NPRO10
+	ZZ5_APNT11	:=	VZZ5->ZZ5_APNT11
+	ZZ5_QUEB11	:=	VZZ5->ZZ5_QUEB11
+	ZZ5_COM11	:=	VZZ5->ZZ5_COM11
+	ZZ5_BOBN11	:=	VZZ5->ZZ5_BOBN11
+	ZZ5_VLTN11	:=	VZZ5->ZZ5_VLTN11
+	ZZ5_PSBB11	:=	VZZ5->ZZ5_PSBB11
+	ZZ5_PSSB11	:=	VZZ5->ZZ5_PSSB11
+	ZZ5_PSSP11	:=	VZZ5->ZZ5_PSSP11
+	ZZ5_PSTP11	:=	VZZ5->ZZ5_PSTP11
+	ZZ5_REJ11	:=	VZZ5->ZZ5_REJ11
+	ZZ5_NPRO11	:=	VZZ5->ZZ5_NPRO11
+	ZZ5_APNT12	:=	VZZ5->ZZ5_APNT12
+	ZZ5_QUEB12	:=	VZZ5->ZZ5_QUEB12
+	ZZ5_COM12	:=	VZZ5->ZZ5_COM12
+	ZZ5_BOBN12	:=	VZZ5->ZZ5_BOBN12
+	ZZ5_VLTN12	:=	VZZ5->ZZ5_VLTN12
+	ZZ5_PSBB12	:=	VZZ5->ZZ5_PSBB12
+	ZZ5_PSSB12	:=	VZZ5->ZZ5_PSSB12
+	ZZ5_PSSP12	:=	VZZ5->ZZ5_PSSP12
+	ZZ5_PSTP12	:=	VZZ5->ZZ5_PSTP12
+	ZZ5_REJ12	:=	VZZ5->ZZ5_REJ12
+	ZZ5_NPRO12	:=	VZZ5->ZZ5_NPRO12
+	ZZ5_FLAG	:=	VZZ5->ZZ5_FLAG
+	ZZ5_META	:=	VZZ5->ZZ5_META
+	ZZ5_SUP	        :=	VZZ5->ZZ5_SUP
+	ZZ5_VEDLOT	:=	VZZ5->ZZ5_VEDLOT
+	ZZ5_L01A1	:=	VZZ5->ZZ5_L01A1
+	ZZ5_L02A1	:=	VZZ5->ZZ5_L02A1
+	ZZ5_L03A1	:=	VZZ5->ZZ5_L03A1
+	ZZ5_L01A2	:=	VZZ5->ZZ5_L01A2
+	ZZ5_L02A2	:=	VZZ5->ZZ5_L02A2
+	ZZ5_L03A2	:=	VZZ5->ZZ5_L03A2
+	ZZ5_L01A3	:=	VZZ5->ZZ5_L01A3
+	ZZ5_L02A3	:=	VZZ5->ZZ5_L02A3
+	ZZ5_L03A3	:=	VZZ5->ZZ5_L03A3
+	ZZ5_L01A4	:=	VZZ5->ZZ5_L01A4
+	ZZ5_L02A4	:=	VZZ5->ZZ5_L02A4
+	ZZ5_L03A4	:=	VZZ5->ZZ5_L03A4
+	ZZ5_L01A5	:=	VZZ5->ZZ5_L01A5
+	ZZ5_L02A5	:=	VZZ5->ZZ5_L02A5
+	ZZ5_L03A5	:=	VZZ5->ZZ5_L03A5
+	ZZ5_L01A6	:=	VZZ5->ZZ5_L01A6
+	ZZ5_L02A6	:=	VZZ5->ZZ5_L02A6
+	ZZ5_L03A6	:=	VZZ5->ZZ5_L03A6
+	ZZ5_L01A7	:=	VZZ5->ZZ5_L01A7
+	ZZ5_L02A7	:=	VZZ5->ZZ5_L02A7
+	ZZ5_L03A7	:=	VZZ5->ZZ5_L03A7
+	ZZ5_L01A8	:=	VZZ5->ZZ5_L01A8
+	ZZ5_L02A8	:=	VZZ5->ZZ5_L02A8
+	ZZ5_L03A8	:=	VZZ5->ZZ5_L03A8
+	ZZ5_L01A9	:=	VZZ5->ZZ5_L01A9
+	ZZ5_L02A9	:=	VZZ5->ZZ5_L02A9
+	ZZ5_L03A9	:=	VZZ5->ZZ5_L03A9
+	ZZ5_L01A10	:=	VZZ5->ZZ5_L01A10
+	ZZ5_L02A10	:=	VZZ5->ZZ5_L02A10
+	ZZ5_L03A10	:=	VZZ5->ZZ5_L03A10
+	ZZ5_L01A11	:=	VZZ5->ZZ5_L01A11
+	ZZ5_L02A11	:=	VZZ5->ZZ5_L02A11
+	ZZ5_L03A11	:=	VZZ5->ZZ5_L03A11
+	ZZ5_L01A12	:=	VZZ5->ZZ5_L01A12
+	ZZ5_L02A12	:=	VZZ5->ZZ5_L02A12
+	ZZ5_L03A12	:=	VZZ5->ZZ5_L03A12
+	ZZ5_REFL1	:=	VZZ5->ZZ5_REFL1
+	ZZ5_REFL2	:=	VZZ5->ZZ5_REFL2
+	ZZ5_REFL3	:=	VZZ5->ZZ5_REFL3
+	ZZ5_COMREF	:=	VZZ5->ZZ5_COMREF
+	ZZ5_TAMPAS	:=	VZZ5->ZZ5_TAMPAS
+	ZZ5_BLSCI	:=	VZZ5->ZZ5_BLSCI
+	ZZ5_BLSCF	:=	VZZ5->ZZ5_BLSCF
+	ZZ5_BLCCI	:=	VZZ5->ZZ5_BLCCI
+	ZZ5_BLCCF	:=	VZZ5->ZZ5_BLCCF
+	ZZ5_PRCER1	:=	VZZ5->ZZ5_PRCER1
+	ZZ5_RETOP1	:=	VZZ5->ZZ5_RETOP1
+	ZZ5_RETIN1	:=	VZZ5->ZZ5_RETIN1
+	ZZ5_PRCER2	:=	VZZ5->ZZ5_PRCER2
+	ZZ5_RETOP2	:=	VZZ5->ZZ5_RETOP2
+	ZZ5_RETIN2	:=	VZZ5->ZZ5_RETIN2
+	ZZ5_PRCER3	:=	VZZ5->ZZ5_PRCER3
+	ZZ5_RETOP3	:=	VZZ5->ZZ5_RETOP3
+	ZZ5_RETIN3	:=	VZZ5->ZZ5_RETIN3
+	ZZ5_SUCLAB	:=	VZZ5->ZZ5_SUCLAB
+	ZZ5_SCTPIT	:=	VZZ5->ZZ5_SCTPIT
+	ZZ5_SCTPFT	:=	VZZ5->ZZ5_SCTPFT
+	ZZ5_PRLIB1	:=	VZZ5->ZZ5_PRLIB1
+	ZZ5_PRLIB2	:=	VZZ5->ZZ5_PRLIB2
+	ZZ5_PRLIB3	:=	VZZ5->ZZ5_PRLIB3
+	ZZ5_SPOILA	:=	VZZ5->ZZ5_SPOILA
+	ZZ5_PSTMP	:=	VZZ5->ZZ5_PSTMP
+	ZZ5_HORAPR	:=	VZZ5->ZZ5_HORAPR
+	ZZ5_HORAPA	:=	VZZ5->ZZ5_HORAPA
+	ZZ5_OBSFIM	:=	VZZ5->ZZ5_OBSFIM
+	ZZ5_COD1	:=	VZZ5->ZZ5_COD1
+	ZZ5_COD2	:=	VZZ5->ZZ5_COD2
+	ZZ5_COD3	:=	VZZ5->ZZ5_COD3
+	ZZ5_COD4	:=	VZZ5->ZZ5_COD4
+	ZZ5_COD5	:=	VZZ5->ZZ5_COD5
+	ZZ5_COD6	:=	VZZ5->ZZ5_COD6
+	ZZ5_COD7	:=	VZZ5->ZZ5_COD7
+	ZZ5_COD8	:=	VZZ5->ZZ5_COD8
+	ZZ5_COD9	:=	VZZ5->ZZ5_COD9
+	ZZ5_COD10	:=	VZZ5->ZZ5_COD10
+	ZZ5_COD11	:=	VZZ5->ZZ5_COD11
+	ZZ5_COD12	:=	VZZ5->ZZ5_COD12
+	ZZ5_PSTMPB	:=	VZZ5->ZZ5_PSTMPB
+	ZZ5_NBGSUP	:=	VZZ5->ZZ5_NBGSUP
+	ZZ5_NTPSUP	:=	VZZ5->ZZ5_NTPSUP
+	ZZ5_PROSUP	:=	VZZ5->ZZ5_PROSUP
+	ZZ5_PRREAL	:=	VZZ5->ZZ5_PRREAL
+	ZZ5_AJOBS	:=	VZZ5->ZZ5_AJOBS
+	MsUnlock()
+	dbSelectArea("VZZ5")
+	dbskip()
+Enddo
+
+_aCampos := {{"Filial" ,	"	ZZ5_FILIAL"},;
+{"Maquina"	  ,	"	ZZ5_MAQ"},;
+{"Linha producao" ,	"	ZZ5_LINHAP"},;
+{"Descricao" ,	"	ZZ5_DESCRI"},;
+{"Producao" ,	"	ZZ5_PRODUC"},;
+{"Efic"	  ,	"	ZZ5_EFIC"},;
+{"Data	"	,	"	ZZ5_DATA"},;
+{"Turno	"	,	"	ZZ5_TURNO"},;
+{"Mec",	"	ZZ5_MEC	"},;
+{"Apinic"	,	"	ZZ5_APINIC	"},;
+{"Quebin"	,	"	ZZ5_QUEBIN	"},;
+{"Bobni"	,	"	ZZ5_BOBNI	"},;
+{"Psbb1"	,	"	ZZ5_PSBBI	"},;
+{"Apnt1"	,	"	ZZ5_APNT1	"},;
+{"Queb1"	,	"	ZZ5_QUEB1	"},;
+{"Com1"	,	"	ZZ5_COM1	"},;
+{"BOBN1"	,	"	ZZ5_BOBN1	"},;
+{"VLTN1"	,	"	ZZ5_VLTN1	"},;
+{"PSBB1"	,	"	ZZ5_PSBB1	"},;
+{"PSSB1"	,	"	ZZ5_PSSB1	"},;
+{"PSSP1"	,	"	ZZ5_PSSP1	"},;
+{"PSTP1"	,	"	ZZ5_PSTP1	"},;
+{"REJ1"	,	"	ZZ5_REJ1	"},;
+{"NPRO1"	,	"	ZZ5_NPRO1	"},;
+{"APNT2"	,	"	ZZ5_APNT2	"},;
+{"QUEB2"	,	"	ZZ5_QUEB2	"},;
+{"COM2"	,	"	ZZ5_COM2	"},;
+{"BOBN2"	,	"	ZZ5_BOBN2	"},;
+{"VLTN2"	,	"	ZZ5_VLTN2	"},;
+{"PSBB2"	,	"	ZZ5_PSBB2	"},;
+{"PSSB2"	,	"	ZZ5_PSSB2	"},;
+{"PSSP2"	,	"	ZZ5_PSSP2	"},;
+{"PSTP2"	,	"	ZZ5_PSTP2	"},;
+{"REJ2"	,	"	ZZ5_REJ2	"},;
+{"NPRO2	"	,	"	ZZ5_NPRO2	"},;
+{"APNT3	"	,	"	ZZ5_APNT3	"},;
+{"QUEB3	"	,	"	ZZ5_QUEB3	"},;
+{"COM3	"	,	"	ZZ5_COM3	"},;
+{"BOBN3	"	,	"	ZZ5_BOBN3	"},;
+{"VLTN3	"	,	"	ZZ5_VLTN3	"},;
+{"PSBB3	"	,	"	ZZ5_PSBB3	"},;
+{"PSSB3	"	,	"	ZZ5_PSSB3	"},;
+{"PSSP3	"	,	"	ZZ5_PSSP3	"},;
+{"PSTP3	"	,	"	ZZ5_PSTP3	"},;
+{"REJ3	"	,	"	ZZ5_REJ3	"},;
+{"NPRO3	"	,	"	ZZ5_NPRO3	"},;
+{"APNT4	"	,	"	ZZ5_APNT4	"},;
+{"QUEB4	"	,	"	ZZ5_QUEB4	"},;
+{"COM4	"	,	"	ZZ5_COM4	"},;
+{"BOBN4	"	,	"	ZZ5_BOBN4	"},;
+{"VLTN4	"	,	"	ZZ5_VLTN4	"},;
+{"PSBB4	"	,	"	ZZ5_PSBB4	"},;
+{"PSSB4	"	,	"	ZZ5_PSSB4	"},;
+{"PSSP4	"	,	"	ZZ5_PSSP4	"},;
+{"PSTP4	"	,	"	ZZ5_PSTP4	"},;
+{"REJ4	"	,	"	ZZ5_REJ4	"},;
+{"NPRO4	"	,	"	ZZ5_NPRO4	"},;
+{"APNT5	"	,	"	ZZ5_APNT5	"},;
+{"QUEB5	"	,	"	ZZ5_QUEB5	"},;
+{"COM5	"	,	"	ZZ5_COM5	"},;
+{"BOBN5	"	,	"	ZZ5_BOBN5	"},;
+{"VLTN5	"	,	"	ZZ5_VLTN5	"},;
+{"PSBB5	"	,	"	ZZ5_PSBB5	"},;
+{"PSSB5	"	,	"	ZZ5_PSSB5	"},;
+{"PSSP5	"	,	"	ZZ5_PSSP5	"},;
+{"PSTP5	"	,	"	ZZ5_PSTP5	"},;
+{"REJ5	"	,	"	ZZ5_REJ5	"},;
+{"NPRO5	"	,	"	ZZ5_NPRO5	"},;
+{"APNT6	"	,	"	ZZ5_APNT6	"},;
+{"QUEB6	"	,	"	ZZ5_QUEB6	"},;
+{"COM6	"	,	"	ZZ5_COM6	"},;
+{"BOBN6	"	,	"	ZZ5_BOBN6	"},;
+{"VLTN6	"	,	"	ZZ5_VLTN6	"},;
+{"PSBB6	"	,	"	ZZ5_PSBB6	"},;
+{"PSSB6	"	,	"	ZZ5_PSSB6	"},;
+{"PSSP6"	,	"	ZZ5_PSSP6	"},;
+{"PSTP6"	,	"	ZZ5_PSTP6	"},;
+{"REJ6"	,	"	ZZ5_REJ6	"},;
+{"NPRO6"	,	"	ZZ5_NPRO6	"},;
+{"APNT7"	,	"	ZZ5_APNT7	"},;
+{"QUEB7"	,	"	ZZ5_QUEB7	"},;
+{"COM7"	,	"	ZZ5_COM7	"},;
+{"BOBN7"	,	"	ZZ5_BOBN7	"},;
+{"VLTN7"	,	"	ZZ5_VLTN7	"},;
+{"PSBB7"	,	"	ZZ5_PSBB7	"},;
+{"PSSB7"	,	"	ZZ5_PSSB7	"},;
+{"PSSP7"	,	"	ZZ5_PSSP7	"},;
+{"PSTP7"	,	"	ZZ5_PSTP7	"},;
+{"REJ7"	,	"	ZZ5_REJ7	"},;
+{"NPRO7"	,	"	ZZ5_NPRO7	"},;
+{"APNT8"	,	"	ZZ5_APNT8	"},;
+{"QUEB8"	,	"	ZZ5_QUEB8	"},;
+{"COM8"	,	"	ZZ5_COM8	"},;
+{"BOBN8"	,	"	ZZ5_BOBN8	"},;
+{"VLTN8"	,	"	ZZ5_VLTN8	"},;
+{"PSBB8"	,	"	ZZ5_PSBB8	"},;
+{"PSSB8"	,	"	ZZ5_PSSB8	"},;
+{"PSSP8"	,	"	ZZ5_PSSP8	"},;
+{"PSTP8"	,	"	ZZ5_PSTP8	"},;
+{"REJ8"	,	"	ZZ5_REJ8	"},;
+{"NPRO8"	,	"	ZZ5_NPRO8	"},;
+{"APNT9"	,	"	ZZ5_APNT9	"},;
+{"QUEB9"	,	"	ZZ5_QUEB9	"},;
+{"COM9"	,	"	ZZ5_COM9	"},;
+{"BOBN9"	,	"	ZZ5_BOBN9	"},;
+{"VLTN9"	,	"	ZZ5_VLTN9	"},;
+{"PSBB9"	,	"	ZZ5_PSBB9	"},;
+{"PSSB9"	,	"	ZZ5_PSSB9	"},;
+{"PSSP9"	,	"	ZZ5_PSSP9	"},;
+{"PSTP9"	,	"	ZZ5_PSTP9	"},;
+{"REJ9"	,	"	ZZ5_REJ9	"},;
+{"NPRO9"	,	"	ZZ5_NPRO9	"},;
+{"APNT10"	,	"	ZZ5_APNT10	"}}
+
+_cIndex	:= CriaTrab(nil,.f.)
+_cChave	:= "ZZ5_FILIAL+ZZ5_MAQ"
+IndRegua("TURNO",cIndex,cChave,,,"Selecionando Registros...")
+DbSelectArea("TURNO")
+DbSetOrder(1)
+
+_cCadastro:=OemToAnsi("SHELL PRESS")
+
+_aRotina := {{ "Apontamento",'ExecBlock("CCAPNSHA",.f.,.f.,1)', 0 , 3},;
+            { "Visuzalizacao",'ExecBlock("CCVISSH",.f.,.f.,1)', 0 , 3}}
+
+
+
+mBrowse(6,1,22,75,"TURNO",acampos)
+
+dbSelectArea("TURNO")
+dbCloseArea()
+
+dbSelectArea("VZZ5")
+dbCloseArea()
+
+Return(nil)
+
+

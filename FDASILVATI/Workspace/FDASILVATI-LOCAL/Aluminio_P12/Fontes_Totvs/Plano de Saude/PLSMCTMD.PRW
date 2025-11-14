@@ -1,0 +1,4977 @@
+#INCLUDE "plsmctmd.ch"
+#include "COLORS.CH"
+#include "PROTHEUS.CH"
+#include "PLSMGER.CH"
+#include "PLSMCCR.CH"
+
+#define __aCdCri032 {"540",STR0169} //"Erro controlado SIGAPLS."
+#define __aCdCri196 {"09M",STR0228}//"Data pagamento não pode ser menor que a data atual do sistema"
+#define __cTextoAll STR0229 //"*** Todos ***"
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSXMUDFAS ³ Autor ³ Tulio Cesar       ³ Data ³ 22.10.2002 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Rotina generica para mudanca de fase.                      ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso       ³ Rotina de movimentacao (Contas Medicas)                    ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+cAlias    - Alias do Arquivo
+cTipo     - "1" - Movimento Simples
+            "2" - PEG
+cTipoGuia - Tipo de Guia
+/*/
+Function PLSXMUDFAS(cAlias,cTipo,cCodOpe,cTipGuia,dDatPro,lAutori,cNextFase,nVlrPAG,nVlrGlo,lHelp,aItensGlo,;
+				    aFiltro,lReanaliza,lIntEnv,oBrwIte,lProcRev,nIndRecBD6,nTotEventos,aThreads,nCont,cUserName,;
+				    lSolicit,aPLS475,lPagAto,cChaveLib,lNegProPac,lGetCri, lProtoc,lRecGlo)
+
+LOCAL cCpoFase 		:= (cAlias+"->"+cAlias+"_FASE")
+LOCAL lRet     		:= .F.
+LOCAL aRet     		:= {}
+LOCAL aRetAux  		:= {.F.,"",{}}
+LOCAL cNewFase 		:= "2" //mudar
+LOCAL aFiles   		:= {}
+LOCAL cMacro        := ""
+LOCAL cCodLDP 		:= BCI->BCI_CODLDP
+LOCAL cCodPEG 		:= BCI->BCI_CODPEG
+LOCAL cAno			:= BCI->BCI_ANO
+LOCAL cMes          := BCI->BCI_MES
+
+DEFAULT lHelp      	:= .T.
+DEFAULT aItensGlo  	:= {}
+DEFAULT aFiltro    	:= {}
+DEFAULT lReanaliza 	:= .T.
+DEFAULT lIntEnv    	:= .F.
+DEFAULT oBrwIte	   	:= Nil
+DEFAULT lProcRev   	:= .F.
+DEFAULT nIndRecBD6 	:= 0
+DEFAULT nTotEventos := 0
+DEFAULT aThreads    := {}
+DEFAULT nCont       := 0
+DEFAULT cUserName   := ""
+DEFAULT lSolicit	:= .F.
+DEFAULT aPLS475     := {.F.,"",""}
+DEFAULT lPagAto     := .F.
+DEFAULT cChaveLib	:= ""
+DEFAULT lNegProPac	:= .F.
+DEFAULT lGetCri		:= .F.
+DEFAULT lProtoc		:= .F.
+DEFAULT lRecGlo		:= .F.
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Estrutura do aRet [1] Alterado a fase sim ou nao (Logico)                ³
+//³                   [2] Fase alterada                                      ³
+//³                   [3,1] Codigo da Glosa                                  ³
+//³                   [3,2] Motivo da Glosa                                  ³
+//³                   [3,3] Descricao da Glosa                               ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If BCI->BCI_TIPGUI <> BCL->BCL_TIPGUI
+	BCL->(DbSetOrder(1))
+	BCL->(MsSeek(xFilial("BCL")+BCI->(BCI_CODOPE+BCI_TIPGUI)))
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Ponto de Entrada para manipular o status do lAutori. Criado para utilizacao na rotina de importacao    ³
+//³ Xml para manter a guia em conferencia quando todos os procedimentos forem negados e bloqueados.        ³
+//³ Retorno: T -> Considera a mudanca de fase como uma Autorizacao (guia ficara Ativa)                     ³
+//³          F -> Considera a mudanca de fase como uma guia no Contas Medicas (guia ficara em Conferencia) ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If Existblock("PLNEGMFAS")
+	lAutori := Execblock("PLNEGMFAS",.F.,.F.,{lAutori})
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Executa funcao de mudanca de fase...                                     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If ! Empty(BCL->BCL_FUNMFS)
+	If BCL->BCL_TIPMFS == "1"
+		aPar   := {cAlias,;			//01
+			cTipo,;			//02
+			cCodOpe,;			//03
+			cTipGuia,;			//04
+			&cCpoFase,;		//05
+			BCI->BCI_CODLDP,;	//06
+			BCI->BCI_CODPEG,;	//07
+			BCL->BCL_GUIREL,;	//08
+			lAutori,;			//09
+			dDatPro,;			//10
+			lHelp,;			//11
+			cNextFase,;		//12
+			nVlrPAG,;			//13
+			nVlrGlo,;			//14
+			lHelp,;			//15
+			BCL->BCL_ALIAS,;	//16
+			aItensGlo,;		//17
+			aFiltro,;			//18
+			lReanaliza,;		//19
+			lIntEnv,;			//20
+			oBrwIte,;			//21
+			lProcRev,;			//22
+			nIndRecBD6,;		//23
+			nTotEventos,;		//24
+			aThreads,;			//25
+			nCont,;			//26
+			cUserName,;		//27
+			lSolicit,;			//28
+			aPLS475,;			//29
+			lPagAto,;			//30
+			cChaveLib,;		//31
+			lNegProPac,;		//32
+			lGetCri,;			//33
+			lProtoc,;			//34
+			lRecGlo}			//35
+
+		cMacro := (AllTrim(BCL->BCL_FUNMFS)+"(aPar)")
+		Processa({|lEnd| aRetAux := &(cMacro) })	//	Para usar barra de processo (ProcRegua()), quando necessário
+	Else
+		aRetAux := ExecBlock(BCL->BCL_FUNMFS,.F.,.F.,{cAlias,cTipo,cCodOpe,cTipGuia,&cCpoFase,;
+			BCI->BCI_CODLDP,BCI->BCI_CODPEG,"",BCL->BCL_GUIREL,lAutori,dDatPro,;
+			cNextFase,nVlrPAG,nVlrGlo,lHelp,BCL->BCL_ALIAS,aItensGlo,aFiltro,;
+			lReanaliza,lIntEnv,oBrwIte,lRevaloriza,nIndRecBD6,nTotEventos,aThreads,nCont,cUserName,;
+			lSolicit,aPLS475,lPagAto,cChaveLib})
+	Endif
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fim da Rotina...                                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Return(aRetAux)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSXCRIGUI ³ Autor ³ Tulio Cesar       ³ Data ³ 22.10.2002 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Exibe dialogo com criticas de mudanca de fase              ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Uso       ³ Rotina de movimentacao (Contas Medicas)                    ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parametros³ Padrao do mBrowse                                          ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSXCRIGUI(aCritica,cTipo,cNivel,cAliasPri,cTitulo)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Define variaveis...                                                      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+LOCAL oDlg
+LOCAL oGrupoCab
+LOCAL oGrupoCri
+LOCAL oCritica
+LOCAL nOpca     := 0
+LOCAL bOK       := { || nOpca := K_OK, oDlg:End() }
+LOCAL bCancel   := { || oDlg:End() }
+LOCAL nInd
+LOCAL nAux
+DEFAULT cTitulo := STR0001 //"Criticas"
+
+DEFINE MSDIALOG oDlg TITLE cTitulo FROM ndLinIni,ndColIni TO ndLinFin,ndColFin OF GetWndDefault()
+
+If cTipo == "1"
+   @ 020,005 GROUP oGrupoCab TO 055,350 OF oDlg LABEL STR0002  COLOR CLR_HBLUE, CLR_HRED PIXEL       //" Dados da Guia "
+
+   @ 025,010 SAY oSay PROMPT STR0003   SIZE 220,010 OF oDlg PIXEL  //"Usuario     "
+   @ 025,045 SAY oSay PROMPT &(cAliasPri+"->"+cAliasPri+"_NOMUSR") SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+
+   @ 035,010 SAY oSay PROMPT STR0004   SIZE 220,010 OF oDlg PIXEL  //"Prestador   "
+   @ 035,045 SAY oSay PROMPT &(cAliasPri+"->"+cAliasPri+"_NOMRDA") SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+
+   @ 045,010 SAY oSay PROMPT STR0005   SIZE 220,010 OF oDlg PIXEL  //"Data Evento "
+   @ 045,045 SAY oSay PROMPT &(cAliasPri+"->"+cAliasPri+"_DATPRO") SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+
+   @ 025,205 SAY oSay PROMPT STR0006   SIZE 220,010 OF oDlg PIXEL  //"Solicitante "
+   @ 025,240 SAY oSay PROMPT &(cAliasPri+"->"+cAliasPri+"_NOMSOL") SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+
+   @ 035,205 SAY oSay PROMPT STR0007   SIZE 220,010 OF oDlg PIXEL  //"Senha Autor."
+   @ 035,240 SAY oSay PROMPT &(cAliasPri+"->"+cAliasPri+"_SENHA") SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+
+   @ 045,205 SAY oSay PROMPT STR0008   SIZE 220,010 OF oDlg PIXEL  //"CID         "
+   @ 045,220 SAY oSay PROMPT &(cAliasPri+"->"+cAliasPri+"_CID")     SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+
+   @ 045,250 SAY oSay PROMPT STR0009   SIZE 220,010 OF oDlg PIXEL  //"Nivel "
+   @ 045,268 SAY oSay PROMPT cNivel+"-"+PLSDesNiv(cNivel) SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+Else
+   @ 015,005 GROUP oGrupoCab TO 055,350 OF oDlg LABEL STR0010  COLOR CLR_HBLUE, CLR_HRED PIXEL            //" Dados do PEG "
+
+   @ 025,010 SAY oSay PROMPT STR0004   SIZE 220,010 OF oDlg PIXEL  //"Prestador   "
+   @ 025,044 SAY oSay PROMPT &(cAliasPri+"->"+cAliasPri+"_NOMRDA") SIZE 205,010 OF oDlg PIXEL COLOR CLR_HBLUE
+Endif
+
+@ 060,005 GROUP oGrupoCri TO 195,350 OF oDlg LABEL STR0011  COLOR CLR_HBLUE, CLR_HRED PIXEL       //" Criticas "
+
+oCritica := TcBrowse():New( 075, 012, 330, 110,,,, oDlg,,,,,,,,,,,, .F.,, .T.,, .F., )
+
+oCritica:AddColumn(TcColumn():New(STR0012,{ || aCritica[oCritica:nAt,6]+"-"+aCritica[oCritica:nAt,7] },; //"Procedimento"
+         "@C",nil,nil,nil,040,.F.,.F.,nil,nil,nil,.F.,nil))
+
+oCritica:AddColumn(TcColumn():New(STR0013,{ || aCritica[oCritica:nAt,1] },; //"Codigo"
+         "@C",nil,nil,nil,020,.F.,.F.,nil,nil,nil,.F.,nil))
+
+oCritica:AddColumn(TcColumn():New(STR0014,{ || aCritica[oCritica:nAt,2] },; //"Critica"
+         "@C",nil,nil,nil,200,.F.,.F.,nil,nil,nil,.F.,nil))
+
+oCritica:AddColumn(TcColumn():New(STR0015,{ || aCritica[oCritica:nAt,3] },; //"Descricao"
+         "@C",nil,nil,nil,050,.F.,.F.,nil,nil,nil,.F.,nil))
+
+oCritica:SetArray(aCritica)
+
+ACTIVATE MSDIALOG oDlg ON INIT EnChoiceBar(oDlg,bOK,bCancel,.F.,{})
+
+Return(nOpca)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSXVLDCAL ³ Autor ³ Tulio Cesar       ³ Data ³ 15.08.2002 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Valida o calendario de pagamento                           ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSXVLDCAL(dData,cCodOpe,lHelp,cCodPad,cCodPro,lRPC,cCodRDA,lReembolso)
+LOCAL cSQL         := ""
+LOCAL aRet         := {}
+LOCAL aCriticas    := {}
+LOCAL aArea        := GetArea()
+LOCAL cReembolso   := "0"
+LOCAL dDataPagto   := ctod("")
+LOCAL lCalend      := .F.
+LOCAL cCodPagto    := Iif( BDT->(FieldPos("BDT_CODDAT")) > 0,StrZero( 0, TamSx3("BDT_CODDAT")[1] ),'000')
+LOCAL lDataProc	   := .F.
+LOCAL lDtRdaPag	   := .T.
+LOCAL lDtMenor	   := .F.
+LOCAL lEntrou	   := .F.
+LOCAL lMVPLSDTPG   := GetNewPar("MV_PLSDTPG",.F.)
+DEFAULT lReembolso := .F.
+DEFAULT cCodRDA	   := ""
+DEFAULT lHelp 	   := .F.
+DEFAULT lRPC       := .F.
+
+If lReembolso
+	cReembolso := "1"
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Esta glosa nao pode ser desligada...                                     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+PLSPOSGLO(PLSINTPAD(),__aCdCri025[1],__aCdCri025[2])
+
+cSQL:= " SELECT	BDT_CODINT, BDT_ANO, BDT_MES, BDT_DATINI, BDT_DATFIN, BDT_DATPRE "
+
+If BDT->( FieldPos("BDT_CODDAT") ) > 0 .And. BDT->( FieldPos("BDT_CODRDA") ) > 0
+	cSQL+= ",BDT_REEMB, BDT_CODDAT, BDT_DATPAG, BDT_CODRDA "
+EndIf
+
+cSQL+= " FROM " + RetSQLName("BDT") + " BDT "
+cSQL+= " WHERE BDT_FILIAL = '" + xFilial("BDT")	         + "' "
+cSQL+= " AND BDT_CODINT	  = '" + cCodOpe 			     + "' "
+cSQL += " AND '"+dtos(dData)+"' >= BDT_DATINI AND '"+dtos(dData)+"' <= BDT_DATFIN "
+
+If BDT->( FieldPos("BDT_REEMB") ) > 0
+	If cReembolso == '0'
+		cSQL+= " AND ( BDT_REEMB	= '" + cReembolso + "' OR BDT_REEMB	= ' ' )"
+	Else
+		cSQL+= " AND BDT_REEMB	= '" + cReembolso		   + "' "
+	Endif
+EndIf
+
+cSQL+= " AND BDT.D_E_L_E_T_	= ' ' "
+If BDT->( FieldPos("BDT_CODRDA") ) > 0
+ 	cSQL+= " ORDER BY BDT_CODRDA DESC,BDT_DATINI,BDT_DATFIN"
+Endif
+
+cSQL := ChangeQuery(cSQL)
+dbUseArea(.T.,"TOPCONN",TCGENQRY(,,cSQL),"TrbBDT",.F.,.T.)
+
+If TrbBDT->(Eof())
+   TrbBDT->(DbCloseArea())
+   RestArea(aArea)
+   aadd(aCriticas,{__aCdCri025[1],PLSBCTDESC(),"",BCT->BCT_NIVEL,BCT->BCT_TIPO,cCodPad,cCodPro})
+
+	// Alias e caminho da critica.
+	PLSCOMPCRI(aCriticas,"BDT")
+
+   If !lRPC .And. lHelp
+      Help("",1,"PLSXVLDVAL")
+   Endif
+
+   aRet := {.F.,aCriticas,ctod(""),"","",cCodPagto,ctod("")}
+Else
+
+	BXU->( DbSetOrder(3) ) //BXU_FILIAL, BXU_CODINT, BXU_DATPAG, BXU_REEMB
+	While TrbBDT->( !Eof() )
+
+		If ( dtos(dData) >= TrbBDT->BDT_DATINI .And. dtos(dData) <= TrbBDT->BDT_DATFIN ) .Or. lDataProc
+			lEntrou := .T.
+
+			If lMVPLSDTPG 			//GetNewPar("MV_PLSDTPG",.F.)
+				lDataProc := .F.
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³ Verifico se a Data de Pagto ja esta Processada                           ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				If BDT->( FieldPos("BDT_DATPAG") ) > 0 .And. FieldPos("BDT_REEMB") > 0 .And. BXU->( MsSeek( xFilial("BXU") + TrbBDT->(BDT_CODINT+BDT_DATPAG+BDT_REEMB) ) ) .And. !Empty(BXU->BXU_DATPRO)
+                	lDataProc:= .T.
+					//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+					//³ Se teve calendario fechado para rda
+					//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+                	If BDT->( FieldPos("BDT_CODRDA") ) > 0 .And. TrbBDT->BDT_CODRDA == cCodRDA
+      					lDtRdaPag 	:= .F.
+			   			dDataPagto 	:= StoD(TrbBDT->BDT_DATPAG)
+			   			lCalend   	:= .T.
+
+			   			If StoD(TrbBDT->BDT_DATPAG) <= dDataBase
+			   				dDataPagto 	:= ctod("")
+				   			lCalend		:= .F.
+				   			lDtMenor 	:= .T.
+			   			EndIf
+
+						Exit
+                	EndIf
+
+                	TrbBDT->( DbSkip() )
+                	Loop
+                EndIf
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³ Validacao do calendario.						                         ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				If BDT->( FieldPos("BDT_DATPAG") ) > 0 .And. BDT->( FieldPos("BDT_CODRDA") ) > 0
+
+					If !lDataProc .And. (Empty(TrbBDT->BDT_CODRDA) .Or. Alltrim(cCodRda) == Alltrim(TrbBDT->BDT_CODRDA)) .And. StoD(TrbBDT->BDT_DATPAG) >= dDataBase
+						//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+						//³ Codigo do pagamento
+						//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+						If lDtRdaPag .And. BDT->(FieldPos("BDT_CODDAT")) > 0
+							cCodPagto  := Iif( Empty(TrbBDT->BDT_CODDAT), cCodPagto, TrbBDT->BDT_CODDAT)
+				   			dDataPagto := StoD(TrbBDT->BDT_DATPAG)
+				   		EndIf
+
+			   			lCalend   := .T.
+						Exit
+					EndIf
+
+				Else
+					lCalend   := .T.
+					Exit
+				EndIf
+
+			Else
+				lCalend   := .T.
+				Exit
+			EndIf
+
+		EndIf
+		TrbBDT->( DbSkip() )
+
+	EndDo
+
+   	If !lCalend
+	   	TrbBDT->(DbCloseArea())
+	   	RestArea(aArea)
+
+	   	If lEntrou .Or. lDtMenor
+
+			PLSPOSGLO(PLSINTPAD(),__aCdCri196[1],__aCdCri196[2])
+		   	aadd(aCriticas,{__aCdCri196[1],PLSBCTDESC(),"",BCT->BCT_NIVEL,BCT->BCT_TIPO,cCodPad,cCodPro})
+
+			// Alias e caminho da critica.
+			PLSCOMPCRI(aCriticas,"BDT")
+
+		   	If !lRPC .And. lHelp
+				Help( ,, 'HELP',,"Data pagamento não pode ser menor que a data atual do sistema!", 1, 0)
+		   	EndIf
+	   	Else
+		   	aadd(aCriticas,{__aCdCri025[1],PLSBCTDESC(),"",BCT->BCT_NIVEL,BCT->BCT_TIPO,cCodPad,cCodPro})
+
+			// Alias e caminho da critica.
+			PLSCOMPCRI(aCriticas,"BDT")
+
+		   	If !lRPC .And. lHelp
+		    	Help("",1,"PLSXVLDVAL")
+		   	EndIf
+		EndIf
+
+	   	aRet := {.F.,aCriticas,ctod(""),"",cCodPagto,ctod("")}
+   	Else
+	   	BFM->(DbSetOrder(1))
+	   	If BFM->(MsSeek(xFilial("BFM")+cCodOpe+TrbBDT->BDT_ANO+TrbBDT->BDT_MES)) .And. BFM->BFM_VALRDA > 0 .And. BFM->BFM_VALCOP > 0
+	    	aRet := {.T.,{},TrbBDT->BDT_DATPRE,TrbBDT->BDT_ANO,TrbBDT->BDT_MES,cCodPagto,dDataPagto}
+	      	TrbBDT->(DbCloseArea())
+	      	RestArea(aArea)
+	   	Else
+	    	aadd(aCriticas,{__aCdCri025[1],PLSBCTDESC(),"",BCT->BCT_NIVEL,BCT->BCT_TIPO,cCodPad,cCodPro})
+
+	    	// Alias e caminho da critica.
+			PLSCOMPCRI(aCriticas,"BDT")
+
+	      	If !lRPC .And. lHelp
+	        	Aviso( STR0016, ; //"U.S Mensais"
+	            	   STR0017,; //"Nao existem U.S Mensais cadastrada para o Ano/Mes do calendario de pagamento atual"
+	                  { "Ok" }, 2 )
+	      	Endif
+	      	aRet := {.F.,aCriticas,ctod(""),"","",cCodPagto,ctod("")}
+	      	TrbBDT->(DbCloseArea())
+	      	RestArea(aArea)
+	   	Endif
+	Endif
+Endif
+
+Return(aRet)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSVALCOPA ³ Autor ³ Tulio Cesar       ³ Data ³ 17.07.2003 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Retorna o valor de uma co-participaca de um evento         ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSVALCOPA()
+LOCAL nVlrPF
+LOCAL nVlrBPF
+LOCAL nVlrTPF
+LOCAL nVlrTAD
+LOCAL nTotSE1 := 0
+LOCAL cPagRDA := ""
+
+If BD5->BD5_GUIACO <> "1"
+   nVlrPF  := BD5->BD5_VLRPF
+   nVlrBPF := BD5->BD5_VLRBPF
+   nVlrTPF := BD5->BD5_VLRTPF
+   nVlrTAD := BD5->BD5_VLRTAD
+   cPagRDA := BD6->(Posicione("BD6",1,xFilial("BD6")+BD5->(BD5_CODOPE+BD5_CODLDP+BD5_CODPEG+BD5_NUMERO+BD5_ORIMOV),"BD6_PAGRDA"))
+Else
+   If cPaisLoc == "BRA"
+      nVlrPF  := BD5->BD5_VALOR
+      nVlrBPF := BD5->BD5_VALOR
+      nVlrTPF := BD5->BD5_VALOR
+      nVlrTAD := 0
+      cPagRDA := "0"
+   Else
+      SE1->(DbSetOrder(1))
+      If SE1->(DbSeek(xFilial("SE1")+BEA->(BEA_PREFIX+BEA_NUMTIT+BEA_PARCEL+BEA_TIPTIT)))
+         nTotSE1 := SE1->E1_VALOR
+      Endif
+
+      nVlrPF  := nTotSE1
+      nVlrBPF := nTotSE1
+      nVlrTPF := nTotSE1
+      nVlrTAD := 0
+      cPagRDA := "0"
+   Endif
+Endif
+
+Return({nVlrPF,nVlrBPF,(nVlrPF*100/nVlrBPF),nVlrTPF,nVlrTAD,cPagRDA})
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSMOVMC   ³ Autor ³ Tulio Cesar       ³ Data ³ 21.10.2003 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Pega uma agenda medica e lanca como movimentacao           ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+Retorno:
+
+[1] .T. ou .F.    -> Processamento ok ou nao
+[2] Se for .T.
+
+			    Numero da guia gerada 16 digitos
+
+	Se For .F.
+
+			    "1" - Agenda medica ja virou uma guia em situacao anterior
+			    "2" - Procedimento invalido
+			    "3" - Usuario invalido
+			    "4" - RDA invalida
+			    "5" - Calendario de pagamento incompativel...
+/*/
+Function PLSMOVMC(nRegBBD,cTipo,cCodPad,cCodPro,lAutori,cCodLoc,cCodEsp)
+LOCAL nH
+LOCAL aHeader := {}
+LOCAL aCols   := {}
+LOCAL aVetTrab:= {}
+LOCAL aRet    := {.F.,""}
+LOCAL aRetGrv := {}
+LOCAL aDadBEA := {}
+LOCAL lRdaOK  := .F.
+LOCAL nI
+LOCAL cRet
+LOCAL aAlias
+LOCAL cChave
+LOCAL cChaveAux
+// Variavel define se a guia da marcacao de consultas sera gerada bloqueada ou nao.
+LOCAL lBlqMov := (GetNewPar("MV_PLSBGMC","1")=='1')
+LOCAL lConsulta
+LOCAL cRecBD5 := ""
+LOCAL cRecBEA := ""
+PRIVATE aDadUsr := {}
+PRIVATE aDadRda := {}
+PRIVATE aRetAux := {}
+DEFAULT cCodPad := Subs(AllTrim(GetMv("MV_PLSCDCO")),1,2)
+DEFAULT cCodPro := Subs(AllTrim(GetMv("MV_PLSCDCO")),3,16)
+DEFAULT cCodLoc := ""
+DEFAULT cCodEsp := ""
+
+lConsulta := PLSISCON(cCodPad,cCodPro)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Ponto de Entrada para troca do codigo e tabela do procedimento       	 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If Existblock("PLCODCONS")
+   aRetPto := Execblock("PLCODCONS",.F.,.F.,{nRegBBD,cCodPad,cCodPro,cCodLoc,cCodEsp})
+   If ValType(aRetPto) == "A"
+      cCodPad := aRetPto[1]
+      cCodPro := aRetPto[2]
+   EndIf
+EndIf
+
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Produto																	 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cCodPro := cCodPro+Space(16-Len(cCodPro))
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Posiciona no codigo do procedimento...                                   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+BR8->(DbSetOrder(1))
+If ! BR8->(MsSeek(xFilial("BR8")+cCodPad+cCodPro))
+   aRet := {.F.,"2"}
+   Return(aRet)
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ nRegBBD -> Numero do registro no BBD, faco o posicionamento agora...     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+BBD->( DbGoTo(nRegBBD) )
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Monta dados do usuario...                                                ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aDadUsr := PLSDADUSR(BBD->BBD_CODPAC,"1",.F.,BBD->BBD_DATA,cCodPad,cCodPro)
+
+If ! aDadUsr[1]
+   aRet := {.F.,"3"}
+   Return(aRet)
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Monta dados da rda...                                                    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aDadRDA := PLSDADRDA(BBD->BBD_CODINT,BBD->BBD_CODIGO,"1",BBD->BBD_DATA,Subs(cCodLoc,1,3),cCodEsp)
+
+lRDAOK := aDadRda[1]
+
+If ! lRDAOK
+   PLSMOVCRI("3",{},aDadRDA[2])
+   aRet := {.F.,"0"}
+   Return(aRet)
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Monta calendario de pagamento...                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aRetAux := PLSXVLDCAL(dDataBase,BBD->BBD_CODINT,.T.,"","")
+
+If ! aRetAux[1]
+   aRet := {.F.,"5"}
+   Return(aRet)
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Monta o aHeader com os dados do item da consulta....                     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+SX3->(DbSetOrder(2))
+SX3->(MsSeek("BE2_CODPAD"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+SX3->(MsSeek("BE2_CODPRO"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+SX3->(MsSeek("BE2_DESPRO"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+SX3->(MsSeek("BE2_QTDPRO"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+SX3->(MsSeek("BE2_SEQUEN"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+SX3->(MsSeek("BE2_STATUS"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+SX3->(MsSeek("BE2_NIVAUT"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+SX3->(MsSeek("BE2_CHVNIV"))
+aadd(aHeader,{trim(X3TITULO()),SX3->X3_CAMPO,;
+              SX3->X3_PICTURE,SX3->X3_TAMANHO,SX3->X3_DECIMAL,SX3->X3_VALID,SX3->X3_USADO,;
+              SX3->X3_TIPO,SX3->X3_ARQUIVO,SX3->X3_CONTEXT})
+
+aRetNiv := PLSAUTPDIR(BBD->BBD_CODINT,BBD->BBD_CODPAC,cCodPad,cCodPro,aDadUsr,BBD->BBD_DATA,,,aDadRDA,.F.,,;
+			1)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Monta o aCols baseado no aHeader...                                      ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+aadd(aCols,{cCodPad,cCodPro,BR8->BR8_DESCRI,1,"001","1",aRetNiv[3],aRetNiv[4],.F.})
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Grava demais campos...                                                   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If cTipo == "1"
+	aadd(aVetTrab,0)
+
+    aadd(aDadBEA,{"BEA_ORIMOV","1"})
+    aadd(aDadBEA,{"BEA_OPEMOV",BBD->BBD_CODINT})
+    aadd(aDadBEA,{"BEA_TIPO",If(lConsulta,"1",'2')})
+    aadd(aDadBEA,{"BEA_CODLOC",BB8->BB8_CODLOC})
+    aadd(aDadBEA,{"BEA_USUOPE",PLSRtCdUsr()})
+    aadd(aDadBEA,{"BEA_DESOPE",PLRETOPE()})
+    aadd(aDadBEA,{"BEA_LOCAL",BB8->BB8_LOCAL})
+    aadd(aDadBEA,{"BEA_DESLOC",BB8->BB8_DESLOC})
+    aadd(aDadBEA,{"BEA_ENDLOC",BB8->BB8_END})
+    aadd(aDadBEA,{"BEA_CODESP",BBD->BBD_CODESP})
+    aadd(aDadBEA,{"BEA_DESESP",BAQ->(Posicione("BAQ",1,xFilial("BAQ")+BBD->(BBD_CODINT+BBD_CODESP),"BAQ_DESCRI"))})
+
+    aadd(aDadBEA,{"BEA_DATPRO",BBD->BBD_DATA})
+    aadd(aDadBEA,{"BEA_CODRDA",BBD->BBD_CODIGO})
+    aadd(aDadBEA,{"BEA_OPERDA",BBD->BBD_CODINT})
+    aadd(aDadBEA,{"BEA_NOMRDA",aDadRDA[6]})
+    aadd(aDadBEA,{"BEA_MATANT",aDadUsr[3]})
+    aadd(aDadBEA,{"BEA_NOMUSR",aDadUsr[6]})
+    aadd(aDadBEA,{"BEA_TIPCON","1"})
+    aadd(aDadBEA,{"BEA_TIPSAI","3"})
+    aadd(aDadBEA,{"BE1_TIPPAC",GetNewPar("MV_PLSTPAA","1")})
+
+    aadd(aDadBEA,{"BEA_OPEUSR",Subs(BBD->BBD_CODPAC,atCodOpe[1],atCodOpe[2])})
+    aadd(aDadBEA,{"BEA_CODEMP",Subs(BBD->BBD_CODPAC,atCodEmp[1],atCodEmp[2])})
+    aadd(aDadBEA,{"BEA_MATRIC",Subs(BBD->BBD_CODPAC,atMatric[1],atMatric[2])})
+    aadd(aDadBEA,{"BEA_TIPREG",Subs(BBD->BBD_CODPAC,atTipReg[1],atTipReg[2])})
+    aadd(aDadBEA,{"BEA_DIGITO",Subs(BBD->BBD_CODPAC,atDigito[1],atDigito[2])})
+
+    aadd(aDadBEA,{"BEA_CONEMP",if(len(aDadUsr)>=9,aDadUsr[9],"")})
+    aadd(aDadBEA,{"BEA_VERCON",if(len(aDadUsr)>=39,aDadUsr[39],"")})
+    aadd(aDadBEA,{"BEA_SUBCON",if(len(aDadUsr)>=41,aDadUsr[41],"")})
+    aadd(aDadBEA,{"BEA_VERSUB",if(len(aDadUsr)>=42,aDadUsr[42],"")})
+
+	aadd(aDadBEA,{"BEA_HORPRO",StrTran(BBD->BBD_HORA,":","") })
+    aadd(aDadBEA,{"BEA_HHDIGI",StrTran(Time(),":","")})
+    aadd(aDadBEA,{"BEA_OPEINT",""})
+    aadd(aDadBEA,{"BEA_NOMTIT",aDadUsr[6]})
+    aadd(aDadBEA,{"BEA_ATEAMB","1"})
+    aadd(aDadBEA,{"BEA_ANOPAG",aRetAux[4]})
+    aadd(aDadBEA,{"BEA_MESPAG",aRetAux[5]})
+	If BEA->(FieldPos("BEA_NUMATE")) > 0
+	   aadd(aDadBEA, {"BEA_NUMATE",BBD->BBD_NUMATE} )
+	EndIf
+	If BEA->(FieldPos("BEA_TIPPRE")) > 0
+	   	AaDd(aDadBEA,{"BEA_TIPPRE",Iif(len(aDadRDA) >= 27, aDadRDA[27],'')})
+	Endif
+    If  existblock("PLMVMBEA")
+		aDadBEA := execblock("PLMVMBEA",.F.,.F.,{aDadBEA})
+	EndIf
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Abre Semaforo														    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ cTipo "1" - Inclusao  "0" - Estorno                                      ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If cTipo == "1"
+	   aRetGrv := PLSA090Grv(aCols,aHeader,aDadBEA,K_Incluir,aVetTrab,{},BBD->BBD_CODPAC,BBD->BBD_DATA,BBD->BBD_HORA,;
+	   		   			 	 "1",aRetAux[4],aRetAux[5],If(!lConsulta,GetNewPar("MV_PLSTPGS","02"),GetNewPar("MV_PLSTPGC","01")),;
+	   		   			 	 .F.,nil,nil,nil,.T.,nil,nil,nil,nil,nil,lBlqMov)
+	Else
+	   If !PLSA090MDa(BEA->(BEA_OPEMOV+BEA_ANOAUT+BEA_MESAUT+BEA_NUMAUT),"1",aHeader,aVetTrab,aCols)
+		  MsgAlert(STR0187+':'+BEA->(BEA_OPEMOV+BEA_ANOAUT+BEA_MESAUT+BEA_NUMAUT)) //'Nao e possivel excluir a movimentacao para a chave BEA'
+	      aRet := {.F.,"0"}
+	      Return(aRet)
+	   EndIf
+	   PLSA090Grv(aCols,aHeader,{},K_Excluir,aVetTrab,{},"",ctod(""),"","","","",If(!lConsulta,GetNewPar("MV_PLSTPGS","02"),GetNewPar("MV_PLSTPGC","01")),.F.,nil,nil,nil,.T.,BEA->BEA_ORIGEM,BEA->BEA_CODLDP)
+	Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fecha semaforo															 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Verifica o processo de gravacao											 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If cTipo == "1"
+	If aRetGrv[1]
+	   BEA->( DbSetOrder(1) )//BEA_FILIAL + BEA_OPEMOV + BEA_ANOAUT + BEA_MESAUT + BEA_NUMAUT + DTOS(BEA_DATPRO) + BEA_HORPRO
+	   If !BEA->( MsSeek(xFilial("BEA")+aRetGrv[2]+aRetGrv[3]+aRetGrv[4]+aRetGrv[5]) )
+	      MsgAlert( STR0188+':'+aRetGrv[2]+aRetGrv[3]+aRetGrv[4]+aRetGrv[5] )  //'Base inconsistente, favor verificar a chave (BEA)'
+	      aRet := {.F.,"0"}
+	      Return(aRet)
+	   Else
+		  BD5->( DbSetOrder(1) ) //BD5_FILIAL + BD5_CODOPE + BD5_CODLDP + BD5_CODPEG + BD5_NUMERO + BD5_SITUAC + BD5_FASE + dtos(BD5_DATPRO) + BD5_OPERDA + BD5_CODRDA
+		  If !BD5->( MsSeek(xFilial("BD5")+BEA->(BEA_OPEMOV+BEA_CODLDP+BEA_CODPEG+BEA_NUMGUI) ) )
+	 	      MsgAlert( STR0189+':'+BEA->(BEA_OPEMOV+BEA_CODLDP+BEA_CODPEG+BEA_NUMGUI) )//'Base inconsistente, favor verificar a chave (BD5)'
+	    	  aRet := {.F.,"0"}
+		      Return(aRet)
+		  EndIf
+	   EndIf
+	Else
+	   aRet := {.F.,"6"}
+	   Return(aRet)
+	EndIf
+	cRet := BD5->(BD5_CODOPE+BD5_CODLDP+BD5_CODPEG+BD5_NUMERO)
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Faz a exclusao ou gravacao da guia de consulta							 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cRet := BD5->(BD5_CODOPE+BD5_CODLDP+BD5_CODPEG+BD5_NUMERO)
+cRecBD5 := BD5->(Recno())
+cRecBEA := BEA->(Recno())
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Tipo																	 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If cTipo == "0"
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Se for para deletar verifica se tem algum encaminhamento e exclui a guia tb³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If !Empty(BBD->BBD_NUMATE)
+		SIX->(DbSetOrder(1))
+		If BEA->(FieldPos("BEA_NUMATE")) > 0 .And. SIX->( MsSeek("BEA13") )
+		   BEA->( DbSetOrder(13) )
+		   If BEA->( MsSeek(xFilial("BEA")+BBD->BBD_NUMATE) )
+		      aAlias := {"BD5","BD6","BD7","BDX","BDU","BE2","BEG"}
+		      While !BEA->( Eof() ) .And. BEA->BEA_NUMATE == BBD->BBD_NUMATE
+		          For nI := 1 To Len(aAlias)
+		    	      Do Case
+		                 Case aAlias[nI] $ "BD5,BD6,BD7,BDU"
+				              cChave := BEA->(BEA_OPEMOV+BEA_CODLDP+BEA_CODPEG+BEA_NUMGUI)
+					     Case aAlias[nI] $ "BE2,BEG,BVX"
+				              cChave := BEA->(BEA_OPEMOV+BEA_ANOAUT+BEA_MESAUT+BEA_NUMAUT)
+				      EndCase
+
+				      cChaveAux := cChave
+
+		              &( aAlias[nI]+'->( DbSetOrder(1) )' )
+		              If &(aAlias[nI]+'->( MsSeek( xFilial("'+aAlias[nI]+'")+"'+cChave+'") )' )
+						  //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+						  //³ Faz a Exclusao															 ³
+						  //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				          While !&(aAlias[nI]+'->( Eof() )') .And. cChave == cChaveAux
+							 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+							 //³ Excluindo																	³
+							 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+							 &( aAlias[nI]+'->( RecLock("'+aAlias[nI]+'",.F.) )' )
+							    &( aAlias[nI]+'->( DbDelete() )' )
+							 &( aAlias[nI]+'->( MsUnLock() )' )
+
+							 &( aAlias[nI]+'->( DbSkip() )' )
+							 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+							 //³ Monta chave de tabelas da matriz										    ³
+							 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+			       	         Do Case
+				                Case aAlias[nI] $ "BD5,BD6,BD7,BDX,BDU"
+							        //XXX_FILIAL + XXX_CODOPE + XXX_CODLDP + XXX_CODPEG + XXX_NUMERO
+							        cChaveAux := &( aAlias[nI]+'->('+aAlias[nI]+'_CODOPE+'+aAlias[nI]+'_CODLDP+'+aAlias[nI]+'_CODPEG+'+aAlias[nI]+'_NUMERO)' )
+							    Case aAlias[nI] $ "BE2,BEG"
+						            //XXX_FILIAL + XXX_OPEMOV + XXX_ANOAUT + XXX_MESAUT + XXX_NUMAUT
+							        cChaveAux :=&(aAlias[nI]+'->('+aAlias[nI]+'_OPEMOV+'+aAlias[nI]+'_ANOAUT+'+aAlias[nI]+'_MESAUT+'+aAlias[nI]+'_NUMAUT)' )
+						     EndCase
+						  EndDo
+		              EndIf
+		          Next
+				  //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				  //³ Excluir																	 ³
+				  //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+				  BEA->( RecLock("BEA",.F.) )
+				      BEA->( DbDelete() )
+				  BEA->( MsUnLock() )
+		          BEA->( DbSkip() )
+		      EndDo
+		   EndIf
+		Else
+		   MsgAlert(STR0018) //"Favor verificar a base, campos BEA_NUMATE,BE1_NUMMOV e INDICE 13!"
+		EndIf
+	EndIf
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ aRet																	   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If !Empty(cRecBD5) .And. !Empty(cRecBEA)
+	aRet := { .T. , cRet,cRecBD5,cRecBEA }
+Else
+	aRet := { .T. , cRet }
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fim da Rotina															   ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Return(aRet)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSSTAGUI  ³ Autor ³ xxxxxxxxxx        ³ Data ³ 21.10.2003 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Status da guia											  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ cSitGui:                                                                 |
+//| novo conceito, a situacao da guia pode estar bloqueada e a autorizacao   |
+//³ ativa																	 |
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+Function PLSSTAGUI(cOpeMov,cAnoAut,cMesAut,cNumAut,cSituac,lAtuOri,cOrigem,lAtuSta,cCid,lAtuCid,cCodExec,lAtuExec,;
+				   		cSitGui,lAtuSen,cSenhaOpe,nNrSeqTR,cStatus,cAliCab,cAliPro,cAliCri,lAtuBlo,lBtnOn)
+
+LOCAL nOrdBD5 		:= BD5->(IndexOrd())
+LOCAL nRecBD5 		:= BD5->(Recno())
+LOCAL nOrdBE4 		:= BE4->(IndexOrd())
+LOCAL nRecBE4 		:= BE4->(Recno())
+LOCAL aComEve			:= {}
+LOCAL lBloqUnd		:= .F.
+DEFAULT lAtuOri		:= .F.
+DEFAULT lAtuSta		:= .T.
+DEFAULT lAtuCid		:= .F.
+DEFAULT cCodExec	:= ""
+DEFAULT lAtuExec	:= .F.
+DEFAULT cSitGui		:= cSituac
+DEFAULT cStatus		:= cSituac
+DEFAULT lAtuSen		:= .F.
+DEFAULT cSenhaOpe	:= ''
+DEFAULT nNrSeqTR	:= ''
+DEFAULT cAliCab     := "BEA"
+DEFAULT cAliPro     := "BE2"
+DEFAULT cAliCri     := "BEG"
+DEFAULT lAtuBlo		:= .F.
+DEFAULT lBtnOn      := .F.
+
+If lAtuExec
+   BB0->(DbSetOrder(1))
+   If ! BB0->(MsSeek(xFilial("BB0")+cCodExec))
+      ConOut(STR0019) //"Executante nao encontrado funcao PLSSTAGUI"
+      lAtuExec := .F.
+   Endif
+Endif
+
+If cOpeMov+cAnoAut+cMesAut+cNumAut <> &(cAliCab+"->"+cAliCab+"_OPEMOV")+&(cAliCab+"->"+cAliCab+"_ANOAUT")+&(cAliCab+"->"+cAliCab+"_MESAUT")+&(cAliCab+"->"+cAliCab+"_NUMAUT")//BEA->(BEA_OPEMOV+BEA_ANOAUT+BEA_MESAUT+BEA_NUMAUT)
+	   DbSelectArea(cAliCab)
+	   &(cAliCab+"->(DbSetOrder(1))")
+	   If ! MsSeek(xFilial(cAliCab)+cOpeMov+cAnoAut+cMesAut+cNumAut)
+	      Return(.F.)
+	   Endif
+Endif
+
+If &(cAliCab+"->(Eof())")
+   Return(.F.)
+Endif
+
+&(cAliCab+"->(RecLock('"+cAliCab+"',.F.))")
+	If lAtuSta
+	   &(cAliCab+"->"+cAliCab+"_STATUS") := cStatus
+	EndIf
+	If lAtuOri
+	   &(cAliCab+"->"+cAliCab+"_ORIGEM") := cOrigem
+	   If cOrigem == '1'
+	   		&(cAliCab+"->"+cAliCab+"_LIBERA") :=  '0'
+	   Endif
+	Endif
+	If lAtuCid
+	   &(cAliCab+"->"+cAliCab+"_CID") := cCid
+	Endif
+	If lAtuExec
+	   &(cAliCab+"->"+cAliCab+"_CDPFRE") := BB0->BB0_CODIGO
+	   &(cAliCab+"->"+cAliCab+"_REGEXE") := BB0->BB0_NUMCR
+	   &(cAliCab+"->"+cAliCab+"_SIGEXE") := BB0->BB0_CODSIG
+	   &(cAliCab+"->"+cAliCab+"_ESTEXE") := BB0->BB0_ESTADO
+	   &(cAliCab+"->"+cAliCab+"_NOMEXE") := BB0->BB0_NOME
+	Endif
+	If lAtuSen
+	   &(cAliCab+"->"+cAliCab+"_NRAOPE") :=  cSenhaOpe
+	   If Type(cAliCab+"->"+cAliCab+"_NRTROL") == "C"
+	      &(cAliCab+"->"+cAliCab+"_NRTROL") := nNrSeqTR
+	   EndIf
+	EndIf
+&(cAliCab+"->( MsUnlock() )")
+
+If lAtuSta .And. !lBtnOn
+   PLSATUCS(If( cStatus $ "1,2,4,5" ,"1","2"),cAliCab )
+EndIf
+
+If lAtuSen
+   If &( cAliPro+"->( FieldPos('"+cAliPro+"_NRAOPE"+"') )" ) > 0
+       DbSelectArea(cAliPro)
+	   &(cAliPro+"->(DbSetOrder(1))")    //BE2_FILIAL + BE2_OPEMOV + BE2_ANOAUT + BE2_MESAUT + BE2_NUMAUT + BE2_SEQUEN
+	   MsSeek( xFilial(cAliPro)+&(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_ANOAUT+"+cAliCab+"_MESAUT+"+cAliCab+"_NUMAUT)"))
+	   While !&(cAliPro+"->( Eof() )") .And. &(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_ANOAUT+"+cAliCab+"_MESAUT+"+cAliCab+"_NUMAUT)") == ;
+	   										  &(cAliPro+"->("+cAliPro+"_OPEMOV+"+cAliPro+"_ANOAUT+"+cAliPro+"_MESAUT+"+cAliPro+"_NUMAUT)")
+
+	       &(cAliPro+"->(RecLock('"+cAliPro+"',.F.))")
+		   &(cAliPro+"->"+cAliPro+"_NRAOPE") := cSenhaOpe
+		   &(cAliPro+"->"+cAliPro+"_STATUS") := "1"
+	       &(cAliPro+"->( MsUnlock() )")
+	   	   &(cAliPro+"->( DbSkip() )")
+	   EndDo
+
+       DbSelectArea(cAliCri)
+	   &(cAliCri+"->(DbSetOrder(1))")    //BEG_FILIAL + BEG_OPEMOV + BEG_ANOAUT + BEG_MESAUT + BEG_NUMAUT + BEG_SEQUEN
+	   MsSeek( xFilial(cAliCri)+&(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_ANOAUT+"+cAliCab+"_MESAUT+"+cAliCab+"_NUMAUT)"))
+	   While !&(cAliCri+"->( Eof() )") .And. &(cAliCri+"->("+cAliCri+"_OPEMOV+"+cAliCri+"_ANOAUT+"+cAliCri+"_MESAUT+"+cAliCri+"_NUMAUT)") == ;
+	   										  &(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_ANOAUT+"+cAliCab+"_MESAUT+"+cAliCab+"_NUMAUT)")
+
+           &(cAliCri+"->(RecLock('"+cAliCri+"',.F.))")
+	       &(cAliCri+"->( DbDelete() )")
+           &(cAliCri+"->( MsUnlock() )")
+           &(cAliCri+"->( DbSkip() )")
+	   EndDo
+
+   EndIf
+EndIf
+
+If lAtuOri .And. cOrigem == '1'
+	DbSelectArea(cAliPro)
+	&(cAliPro+"->(DbSetOrder(1))") //BE2_FILIAL + BE2_OPEMOV + BE2_ANOAUT + BE2_MESAUT + BE2_NUMAUT + BE2_SEQUEN
+	MsSeek( xFilial(cAliPro)+&(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_ANOAUT+"+cAliCab+"_MESAUT+"+cAliCab+"_NUMAUT)"))
+
+	While !&(cAliPro+"->( Eof() )") .And.  &(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_ANOAUT+"+cAliCab+"_MESAUT+"+cAliCab+"_NUMAUT)") == ;
+											&(cAliPro+"->("+cAliPro+"_OPEMOV+"+cAliPro+"_ANOAUT+"+cAliPro+"_MESAUT+"+cAliPro+"_NUMAUT)")
+	       &(cAliPro+"->(RecLock('"+cAliPro+"',.F.))")
+	       		&(cAliPro+"->"+cAliPro+"_LIBERA") := '0'
+	       &(cAliPro+"->( MsUnlock() )")
+	   	   &(cAliPro+"->( DbSkip() )")
+	EndDo
+Endif
+
+If &( cAliCab+"->( FieldPos('"+cAliCab+"_TIPGUI"+"') )" ) > 0
+
+	If &(cAliCab+"->"+cAliCab+"_TIPGUI") $ "01,02,04"
+	   BD5->(DbSetOrder(1))
+	   If BD5->(MsSeek(xFilial("BD5")+&(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_CODLDP+"+cAliCab+"_CODPEG+"+cAliCab+"_NUMGUI)")))
+	      BD5->(RecLock("BD5",.F.))
+	      if cSitGui != cSituac  .And. cSitGui <> "5"
+	      	 BD5->BD5_SITUAC := cSitGui
+	      elseIf lAtuSta
+	      	If BD5->BD5_LIBERA == "1" .And. cSituac $ "5"
+	      		cSituac:= "3"
+	      	ElseIf BD5->BD5_LIBERA == "0" .And. cSituac $ "5"
+	      		cSituac:= "1"
+	      	EndIf
+	      	BD5->BD5_SITUAC := cSituac
+	      Endif
+	      If lAtuCid
+	         BD5->BD5_CID := cCid
+	      Endif
+	      If lAtuExec
+	         BD5->BD5_CDPFRE := BB0->BB0_CODIGO
+	         BD5->BD5_REGEXE := BB0->BB0_NUMCR
+	         BD5->BD5_SIGEXE := BB0->BB0_CODSIG
+	         BD5->BD5_ESTEXE := BB0->BB0_ESTADO
+	      Endif
+		  If lAtuSen
+		     BD5->BD5_NRAOPE :=  cSenhaOpe
+	      EndIf
+	      If lAtuOri .And. cOrigem == '1'
+	   		 BD5->BD5_LIBERA := '0'
+	      Endif
+	      If lAtuBlo
+		  	BD5->BD5_BLOPAG := '0'
+		  Endif
+	      BD5->(MsUnLock())
+
+	      BD6->(DbSetOrder(1))
+	      If BD6->(MsSeek(xFilial("BD6")+BD5->(BD5_CODOPE+BD5_CODLDP+BD5_CODPEG+BD5_NUMERO+BD5_ORIMOV)))
+	         While ! BD6->(Eof()) .And. BD6->(BD6_FILIAL+BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV) == ;
+	                                      xFilial("BD6")+BD5->(BD5_CODOPE+BD5_CODLDP+BD5_CODPEG+BD5_NUMERO+BD5_ORIMOV)
+	               BD6->(RecLock("BD6",.F.))
+	               If cSitGui != cSituac .And. cSitGui <> "5"
+	                  BD6->BD6_SITUAC := cSitGui
+	               Elseif lAtuSta
+			      	If BD6->BD6_LIBERA == "1" .And. cSituac $ "5"
+			      		cSituac:= "3"
+			      	ElseIf BD6->BD6_LIBERA == "0" .And. cSituac $ "5"
+			      		cSituac:= "1"
+			      	EndIf
+	                  BD6->BD6_SITUAC := cSituac
+	               Endif
+	               If lAtuCid
+	                  BD6->BD6_CID := cCid
+	               Endif
+	               If lAtuExec
+	                  BD6->BD6_CDPFRE := BB0->BB0_CODIGO
+	                  BD6->BD6_REGEXE := BB0->BB0_NUMCR
+	                  BD6->BD6_SIGEXE := BB0->BB0_CODSIG
+	                  BD6->BD6_ESTEXE := BB0->BB0_ESTADO
+	               Endif
+				   If lAtuSen
+				      BD6->BD6_NRAOPE :=  cSenhaOpe
+			       EndIf
+	               If lAtuOri .And. cOrigem == '1'
+			   		  BD6->BD6_LIBERA := '0'
+			       Endif
+	               If lAtuBlo
+		  				BD6->BD6_BLOPAG := '0'
+		  		   		BD6->BD6_BLOCPA := '0'
+		  		   Endif
+
+	               BD6->(MsUnLock())
+
+	               aComEve := PLSCOMEVE(BD6->BD6_CODTAB,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_CODOPE,BD6->BD6_DATPRO)
+
+	               BD7->(DbSetOrder(1))
+	               If BD7->(MsSeek(xFilial("BD7")+BD5->(BD5_CODOPE+BD5_CODLDP+BD5_CODPEG+BD5_NUMERO+BD5_ORIMOV)))
+	                  While ! BD7->(Eof()) .And. BD7->(BD7_FILIAL+BD7_CODOPE+BD7_CODLDP+BD7_CODPEG+BD7_NUMERO+BD7_ORIMOV) == ;
+	                                              xFilial("BD6")+BD5->(BD5_CODOPE+BD5_CODLDP+BD5_CODPEG+BD5_NUMERO+BD5_ORIMOV)
+
+	                        BD7->(RecLock("BD7",.F.))
+	                        If cSitGui != cSituac .And. cSitGui <> "5"
+	                           BD7->BD7_SITUAC := cSitGui
+	                        elseif lAtuSta
+					      	If BD7->BD7_LIBERA == "1" .And. cSituac $ "5"
+					      		cSituac:= "3"
+					      	ElseIf BD7->BD7_LIBERA == "0" .And. cSituac $ "5"
+					      		cSituac:= "1"
+					      	EndIf
+	                           BD7->BD7_SITUAC := cSituac
+	                        Endif
+	                        If lAtuCid .And. BD7->(FieldPos("BD7_CID")) > 0
+	                           BD7->BD7_CID := cCid
+	                        Endif
+	                        If lAtuExec
+	                            BD7->BD7_CDPFPR := BB0->BB0_CODIGO
+	                            BD7->BD7_REGPRE := BB0->BB0_NUMCR
+	                            BD7->BD7_SIGLA  := BB0->BB0_CODSIG
+	                            BD7->BD7_ESTPRE := BB0->BB0_ESTADO
+	                            BD7->BD7_NOMPRE := BB0->BB0_NOME
+	                        Endif
+	                        If lAtuBlo
+	                    		If Len(aComEve) > 0
+					   	  			nPosUnd := Ascan(aComEve,{|x| x[1] == BD7->BD7_CODUNM})
+		   			   	  			If nPosUnd > 0
+					   					lBloqUnd :=  iif(aComEve[nPosUnd,13] == '1',.T.,.F.)
+					   	  			Else
+					   					lBloqUnd := .F.
+					   	  			EndIf
+					   			Else
+					      			lBloqUnd := .F.
+					   			EndIf
+					  			BD7->BD7_BLOPAG := iif(lBloqUnd, "1","0")
+		  		   			Endif
+							//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+							//³ Via de acesso e percentual da via
+							//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+							if BD6->BD6_CODPRO == BD7->BD7_CODPRO
+		  		   				BD7->BD7_VIA	 	:= BD6->BD6_VIA
+		  		   				BD7->BD7_PERVIA 	:= BD6->BD6_PERVIA
+		  		   			endIf
+
+	                        BD7->(MsUnLock())
+
+	                  BD7->(DbSkip())
+	                  Enddo
+	               Endif
+
+	         BD6->(DbSkip())
+	         Enddo
+	      Endif
+	   Endif
+	   BD5->(DbSetOrder(nOrdBD5))
+	   BD5->(DbGoTo(nRecBD5))
+	Else
+	   BE4->(DbSetOrder(1))
+	   If BE4->(MsSeek(xFilial("BE4")+&(cAliCab+"->("+cAliCab+"_OPEMOV+"+cAliCab+"_CODLDP+"+cAliCab+"_CODPEG+"+cAliCab+"_NUMGUI)")))
+	      BE4->(RecLock("BE4",.F.))
+	      if cSitGui != cSituac
+	         BE4->BE4_SITUAC := cSitGui
+	      elseIf lAtuSta
+	         BE4->BE4_SITUAC := cSituac
+	      Endif
+	      BE4->BE4_STATUS := cStatus
+	      If lAtuCid
+	         BE4->BE4_CID := cCid
+	      Endif
+		  If BE4->(FieldPos("BE4_NRAOPE")) > 0 .And. lAtuSen
+		     BE4->BE4_NRAOPE :=  cSenhaOpe
+	      EndIf
+	      If lAtuBlo
+		  	BE4->BE4_BLOPAG := '0'
+		  Endif
+	      BE4->(MsUnLock())
+
+	      BD6->(DbSetOrder(1))
+	      If BD6->(MsSeek(xFilial("BD6")+BE4->(BE4_CODOPE+BE4_CODLDP+BE4_CODPEG+BE4_NUMERO+BE4_ORIMOV)))
+	         While ! BD6->(Eof()) .And. BD6->(BD6_FILIAL+BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV) == ;
+	                                      xFilial("BD6")+BE4->(BE4_CODOPE+BE4_CODLDP+BE4_CODPEG+BE4_NUMERO+BE4_ORIMOV)
+	               BD6->(RecLock("BD6",.F.))
+	               If  cSitGui != cSituac
+	               	  BD6->BD6_SITUAC := cSitGui
+	               elseif lAtuSta
+	                  BD6->BD6_SITUAC := cSituac
+	               Endif
+	               If lAtuCid
+	                  BD6->BD6_CID := cCid
+	               Endif
+				   If lAtuSen
+				      BD6->BD6_NRAOPE :=  cSenhaOpe
+			       EndIf
+	               If lAtuBlo
+					  BD6->BD6_BLOPAG := '0'
+		  		   	  BD6->BD6_BLOCPA := '0'
+		  		   Endif
+	               BD6->(MsUnLock())
+
+	               aComEve := PLSCOMEVE(BD6->BD6_CODTAB,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_CODOPE,BD6->BD6_DATPRO)
+
+	               BD7->(DbSetOrder(1))
+	               If BD7->(MsSeek(xFilial("BD7")+BE4->(BE4_CODOPE+BE4_CODLDP+BE4_CODPEG+BE4_NUMERO+BE4_ORIMOV)))
+	                  While ! BD7->(Eof()) .And. BD7->(BD7_FILIAL+BD7_CODOPE+BD7_CODLDP+BD7_CODPEG+BD7_NUMERO+BD7_ORIMOV) == ;
+	                                              xFilial("BD7")+BE4->(BE4_CODOPE+BE4_CODLDP+BE4_CODPEG+BE4_NUMERO+BE4_ORIMOV)
+
+	                        BD7->(RecLock("BD7",.F.))
+	                        If cSitGui != cSituac
+	                           BD7->BD7_SITUAC := cSitGui
+	                        elseif lAtuSta
+					      		BD7->BD7_SITUAC := cSituac
+					      	EndIf
+	                    	If lAtuBlo
+	                    		If Len(aComEve) > 0
+					   	  			nPosUnd := Ascan(aComEve,{|x| x[1] == BD7->BD7_CODUNM})
+		   			   	  			If nPosUnd > 0
+					   					lBloqUnd :=  iif(aComEve[nPosUnd,13] == '1',.T.,.F.)
+					   	  			Else
+					   					lBloqUnd := .F.
+					   	  			EndIf
+					   			Else
+					      			lBloqUnd := .F.
+					   			EndIf
+					  			BD7->BD7_BLOPAG := iif(lBloqUnd, "1","0")
+		  		   			Endif
+							//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+							//³ Via de acesso e percentual da via
+							//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+							if BD6->BD6_CODPRO == BD7->BD7_CODPRO
+		  		   				BD7->BD7_VIA	 	:= BD6->BD6_VIA
+		  		   				BD7->BD7_PERVIA 	:= BD6->BD6_PERVIA
+		  		   			endIf
+
+	                        BD7->(MsUnLock())
+
+	                  BD7->(DbSkip())
+	                  Enddo
+	               Endif
+
+	         BD6->(DbSkip())
+	         Enddo
+	      Endif
+	   Endif
+	   BE4->(DbSetOrder(nOrdBE4))
+	   BE4->(DbGoTo(nRecBE4))
+	Endif
+Endif
+
+Return(.T.)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSTOTGUI  ³ Autor ³ Totvs             ³ Data ³ 06.11.2011 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Total da Guia											  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSTOTGUI(cChaveGui,lToCabC,lRotAudit,aPacotes)
+LOCAL nOrdBD6 	  := BD6->(IndexOrd())
+LOCAL nRecBD6 	  := BD6->(Recno())
+LOCAL nOrdBCL 	  := BCL->(IndexOrd())
+LOCAL nRecBCL 	  := BCL->(Recno())
+LOCAL cAlias      := ""
+LOCAL cCodOpe     := ""
+LOCAL cCodLDP     := ""
+LOCAL cCodPeg     := ""
+LOCAL cNumero     := ""
+LOCAL cOriMov     := ""
+LOCAL cSequen     := ""
+LOCAL cTipoGuia   := ""
+LOCAL cNameBD6 	  := RetSQLName("BD6")
+LOCAL cNameBD7 	  := RetSQLName("BD7")
+LOCAL cPagRDA	  := ""
+LOCAL nVlrPagG    := 0
+LOCAL nVlrGloG    := 0
+LOCAL nVlrManG    := 0
+LOCAL nVlrBPRG    := 0
+LOCAL nVlrPag     := 0
+LOCAL nVlrGlo     := 0
+LOCAL nVlrMan     := 0
+LOCAL nVlrBPR     := 0
+LOCAL nVlTxPag    := 0
+LOCAL nVlTxGlo    := 0 //Valor Tx Glosada
+LOCAL nVlrPF	  := 0
+LOCAL nVlrBPF     := 0
+LOCAL nVlrTPF     := 0
+LOCAL nVlrTTx		 :=0
+LOCAL nVlrTotTpf	 :=0
+LOCAL nVlrTotBpf	 :=0
+LOCAL nBD6Rec		:= 0
+LOCAL nPct			:= 0
+LOCAL nB43			:= 0
+LOCAL nSoma			:= 0
+LOCAL nValFix		:= 0
+Local nDif			:= 0
+Local nPos			:= 0
+DEFAULT lRotAudit :=.F.
+DEFAULT lToCabC   :=.F.
+DEFAULT aPacotes	:= {}
+
+BD6->(DbSetOrder(1))
+If BD6->(MsSeek(xFilial("BD6")+cChaveGui))
+
+	cTipoGuia := BD6->BD6_TIPGUI
+	cCodOpe   := BD6->BD6_CODOPE
+	cCodLDP   := BD6->BD6_CODLDP
+	cCodPeg   := BD6->BD6_CODPEG
+	cNumero   := BD6->BD6_NUMERO
+	cOriMov   := BD6->BD6_ORIMOV
+	
+	While !BD6->(Eof()) .And. BD6->(BD6_FILIAL+BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV) == xFilial("BD6")+cChaveGui
+		
+		nVlrPagG 	:= 0
+		nVlrGloG 	:= 0
+		nVlrManG 	:= 0
+		nVlrBPRG 	:= 0
+		cSequen  	:= BD6->BD6_SEQUEN
+		nVlTxPag 	:= 0
+		nVlrTotTpf	:=0
+		nVlrTotBpf	:=0
+		nBD6Rec		:= BD6->(Recno())
+		
+		BD7->(DbSetOrder(1))
+		If BD7->(MsSeek(xFilial("BD7")+cChaveGui+BD6->BD6_SEQUEN))
+
+			While ! BD7->(Eof()) .And. BD7->(BD7_FILIAL+BD7_CODOPE+BD7_CODLDP+BD7_CODPEG+BD7_NUMERO+BD7_ORIMOV+BD7_SEQUEN) == xFilial("BD7")+cChaveGui+BD6->BD6_SEQUEN
+				
+				If BD7->BD7_BLOPAG <> "1" .Or. lRotAudit
+					nVlrPagG += BD7->BD7_VLRPAG
+					nVlrGloG += BD7->BD7_VLRGLO
+					nVlrManG += BD7->BD7_VLRMAN
+					If BD7->(FieldPos("BD7_VLTXPG")) > 0
+						nVlTxPag += BD7->BD7_VLTXPG
+						nVlTxGlo +=(BD7->BD7_VTXPAP-BD7->BD7_VLTXPG)
+					Endif
+				Endif
+				nVlrBPRG 	+= BD7->BD7_VLRBPR
+				nVlrTotTpf	+= BD7->BD7_VLRTPF
+				nVlrTotBpf	+= BD7->BD7_VLRBPF				
+				BD7->(DbSkip())
+
+			Enddo//While ! BD7->(Eof())
+			
+			BD6->(RecLock("BD6",.F.))
+			BD6->BD6_VLRPAG := nVlrPagG
+			If BD6->BD6_BLOCPA == '1'
+				If abs(BD6->BD6_VLRPF - nVlrGloG) == 0.01
+					nVlrGloG := BD6->BD6_VLRPF
+				Else
+					If nVlrGloG > 0
+						BD6->BD6_VLRPF := nVlrGloG
+					EndIf
+				EndIf
+			EndIf
+			BD6->BD6_VLRGLO := nVlrGloG
+			BD6->BD6_VLRMAN := nVlrManG
+			BD6->BD6_VLRBPR := nVlrBPRG
+			BD6->BD6_VLRTPF := nVlrTotTpf
+			BD6->BD6_VLRBPF:= nVlrTotBpf
+			
+			If BD6->(FieldPos("BD6_VLTXPG")) > 0 .And. nVlTxPag > 0
+				BD6->BD6_VLTXPG	:= nVlTxPag
+				BD6->BD6_VLRTAD	:= nVlTxPag
+				nVlrTTx			+= nVlTxPag // SOMANDO OS VALORES DAS TAXAS
+			Endif
+			
+			BD6->(MsUnLock())
+			
+			nVlrPag	+= nVlrPagG
+			nVlrGlo	+= nVlrGloG
+			nVlrMan	+= nVlrManG
+			nVlrBPR	+= nVlrBPRG
+			nVlrPF	+= Iif(BD6->BD6_BLOCPA == '1',nVlrGloG,Iif(BD6->BD6_PAGRDA=='1',nVlrPagG,BD6->BD6_VLRPF))
+			nVlrBPF	+= BD6->BD6_VLRBPF			
+			If BD6->(FieldPos("BD6_BLOCPA")) > 0 .and. BD6->BD6_BLOCPA <> '1'
+				nVlrTPF	+= BD6->BD6_VLRTPF
+			Else
+				nVlrTPF	+= BD6->BD6_VLRTPF
+			Endif
+			cPagRDA := BD6->BD6_PAGRDA
+		Endif		
+		
+		//Vou verificar se preciso ajustar os valores da B43
+		nPos := aScan(aPacotes,{ |x| x[1] == nBD6Rec})
+		If Len(aPacotes) > 0 .And. nPos > 0
+			
+			nSoma := 0
+			nPct := 0
+			
+			For nB43 := 1 TO Len(aPacotes[nPos,2])
+				nSoma += aPacotes[nPos,2,nB43,5]
+			Next nB43
+			
+			If nSoma <> BD6->BD6_VLRPAG//Se o valor pago para o pacote for diferente da soma dos itens do pacote vou igualar
+				
+				B43->(DbSetOrder(1))
+				nTotal := 0
+				For nPct := 1 TO Len(aPacotes[nPos,2])
+					
+					nValFix := Round( ( aPacotes[nPos,2,nPct,5] / nSoma ) * BD6->BD6_VLRPAG, 2 )
+					
+					If B43->(dbSeek(xFilial("B43")+BD6->(BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV+BD6_SEQUEN)))//Posiciono no primeiro item do pacote
+						
+						While !B43->(Eof()) .And. B43->(B43_FILIAL+B43_CODOPE+B43_CODLDP+B43_CODPEG+B43_NUMERO+B43_ORIMOV+B43_SEQUEN) == BD6->(BD6_FILIAL+BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV+BD6_SEQUEN)//Percorro o pacote
+							
+							If B43->B43_CODPAD == aPacotes[nPos,2,nPct,1] .And. B43->B43_CODPRO == aPacotes[nPos,2,nPct,2]//Testo se o item do pacote e o mesmo do aPacotes
+								nTotal += nValFix
+								If nPct == Len(aPacotes[nPos,2]) .And. nTotal < BD6->BD6_VLRPAG
+									nDif := BD6->BD6_VLRPAG - nTotal
+								Else
+									nDif := 0
+								EndIf
+								B43->(RecLock("B43",.F.))
+								B43->B43_VALFIX := nValFix + nDif//Atualizo o item do pacote
+								msUnLock()
+							EndIf
+							B43->(dbSkip())
+							
+						EndDo//While !B43->(Eof())
+						
+					EndIf//If B43->(dbSeek(xF
+					
+				Next nPct//For nPct := 1 TO Len(aPacotes[nPos,2])
+				
+			EndIf//If nSoma <> BD6->BD6_VLRPAG
+			
+		EndIf//If Len(aPacotes) > 0
+				
+		BD6->(DbSkip())
+
+	EndDo//While ! BD6->(Eof())
+	
+	BCL->(DbSetOrder(1))
+	If BCL->(MsSeek(xFilial("BCL")+cCodOpe+cTipoGuia))
+		cAlias := BCL->BCL_ALIAS
+		
+		DbSelectArea(cAlias)
+		RecLock(cAlias,.F.)
+		&(cAlias+"->"+cAlias+"_VLRPAG")  := nVlrPag
+		&(cAlias+"->"+cAlias+"_VLRGLO")  := nVlrGlo
+		&(cAlias+"->"+cAlias+"_VLRMAN")  := nVlrMan
+		&(cAlias+"->"+cAlias+"_VLRBPR")  := nVlrBPR
+		If lToCabC
+			&(cAlias+"->"+cAlias+"_VLRPF")  := Iif(cPagRDA=='1',nVlrGlo,Iif(nVlrPF>0,nVlrPF,nVlrBPF))
+			&(cAlias+"->"+cAlias+"_VLRBPF") := nVlrBPF
+			&(cAlias+"->"+cAlias+"_VLRTPF") := nVlrTPF
+		Endif
+		If (cAlias)->(FieldPos((cAlias)+"_VLTXGL")) > 0
+			&(cAlias+"->"+cAlias+"_VLTXGL") := nVlTxGlo
+			&(cAlias+"->"+cAlias+"_VLRTAD") := nVlrTTx
+		Endif
+		MsUnLock()
+		
+	Endif
+
+Endif
+
+BCL->(DbGoTo(nRecBCL))
+BCL->(DbSetOrder(nOrdBCL))
+BD6->(DbGoTo(nRecBD6))
+BD6->(DbSetOrder(nOrdBD6))
+
+Return
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSCUSTMOV ³ Autor ³ Tulio Cesar       ³ Data ³ 13.01.2004 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Retorna o custo de uma empresa/familia/usuario             ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+cTipoCon == "0" - Operadora
+            "1" - Operadora + Grupo Empresa
+            "2" - Operadora + Grupo Empresa + Numero do Contrato + Versao
+            "3" - Operadora + Grupo Empresa + Numero do Contrato + Versao + SubContrato + Versao
+            "4" - Operadora + Grupo Empresa + Familia
+            "5" - Operadora + Grupo Empresa + Familia + Usuario
+/*/
+Function PLSCUSTMOV(cTipoCon,cCodOpe,cCodEmp,cNumCon,cVerCon,cSubCon,cVerSub,cMatric,cTipReg,cAnoIni,cMesIni,;
+                    cAnoFin,cMesFin,lDialogo)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Define as variaveis da rotina...                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+LOCAL cSQL
+Local aArea := GetArea()
+LOCAL nValorCusto := 0
+DEFAULT lDialogo := .T.
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Verifica se e p/ pedir o dialogo                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lDialogo
+   If ! Pergunte("PLSCUS",.T.)
+      Return
+   Else
+      cTipoCon := strzero(mv_par01,1)
+      cCodOpe  := mv_par02
+      cCodEmp  := mv_par03
+      cNumCon  := mv_par04
+      cVerCon  := mv_par05
+      cSubCon  := mv_par06
+      cVerSub  := mv_par07
+      cMatric  := mv_par08
+      cTipReg  := mv_par09
+      cAnoIni  := mv_par10
+      cMesIni  := mv_par11
+      cAnoFin  := mv_par12
+      cMesFin  := mv_par13
+   Endif
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Monta o inicio da query, identico a qualquer cTipoCon                    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cSQL := "SELECT SUM(BD7_VLRPAG-BD7_VLRTPF) AS VALORCUSTO FROM "+RetSQLName("BD7")+", "+RetSQLName("BD6")+"  WHERE "
+cSQL += "BD6_FILIAL = '"+xFilial("BD6")+"' AND "
+cSQL += "BD6_OPEUSR = '"+cCodOpe+"' "
+If cTipoCon <> "0"
+   cSQL += "AND BD6_CODEMP = '"+cCodEmp+"' "
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Se cTipoCon for igual a 2 ou 3 adiciona a query abaixo...                ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If     cTipoCon $ "2,3"
+       cSQL += "AND BD6_CONEMP = '"+cNumCon+"' AND "
+       cSQL += "BD6_VERCON = '"+cVerCon+"'"
+       If cTipoCon == "3"
+          cSQL += "AND BD6_SUBCON = '"+cSubCon+"' AND "
+          cSQL += "BD6_VERSUB = '"+cVerSub+"'"
+       Endif
+ElseIf cTipoCon $ "4,5"
+       cSQL += "AND BD6_MATRIC = '"+cMatric+"' "
+       If cTipoCon == "5"
+          cSQL += "AND BD6_TIPREG = '"+cTipReg+"'"
+       Endif
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Monta o final da query, identico a qualquer cTipoCon                     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cSQL += "AND BD6_SITUAC = '1' AND "
+cSQL += " ((BD7_NUMLOT BETWEEN '" + cAnoIni + cMesIni + "0000' AND '" + cAnoFin+ cMesFin + "9999' ) OR (bd7_codldp = '"+GetNewPar("MV_PLSPREM","9000")+"' AND BD7_ANOPAG = '"+cAnoFin+"' and BD7_MESPAG = '"+cMesFin+"' ) ) AND "
+cSQL += RetSQLName("BD6")+".D_E_L_E_T_ = '' AND "
+cSQL += "BD7_FILIAL = '"+xFilial("BD7")+"' AND "
+cSQL += "BD7_CODOPE = BD6_CODOPE AND "
+cSQL += "BD7_CODLDP = BD6_CODLDP AND "
+cSQL += "BD7_CODPEG = BD6_CODPEG AND "
+cSQL += "BD7_NUMERO = BD6_NUMERO AND "
+cSQL += "BD7_ORIMOV = BD6_ORIMOV AND "
+cSQL += "BD7_SEQUEN = BD6_SEQUEN AND "
+cSQL += "BD7_BLOPAG <> '1'       AND "
+cSQL += RetSQLName("BD7")+".D_E_L_E_T_ = ''"
+
+
+If BD7->(FieldPos("BD7_NFE"))>  0
+
+
+
+	cSQL +=" UNION "
+	cSQL += "SELECT SUM(BD7_VLRPAG-BD7_VLRTPF) AS VALORCUSTO FROM "+RetSQLName("BD7")+", "+RetSQLName("BD6")+"  WHERE "
+	cSQL += "BD6_FILIAL = '"+xFilial("BD6")+"' AND "
+	cSQL += "BD6_OPEUSR = '"+cCodOpe+"' "
+	If cTipoCon <> "0"
+	   cSQL += "AND BD6_CODEMP = '"+cCodEmp+"' "
+	Endif
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Se cTipoCon for igual a 2 ou 3 adiciona a query abaixo...                ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If     cTipoCon $ "2,3"
+	       cSQL += "AND BD6_CONEMP = '"+cNumCon+"' AND "
+	       cSQL += "BD6_VERCON = '"+cVerCon+"'"
+	       If cTipoCon == "3"
+	          cSQL += "AND BD6_SUBCON = '"+cSubCon+"' AND "
+	          cSQL += "BD6_VERSUB = '"+cVerSub+"'"
+	       Endif
+	ElseIf cTipoCon $ "4,5"
+	       cSQL += "AND BD6_MATRIC = '"+cMatric+"' "
+	       If cTipoCon == "5"
+	          cSQL += "AND BD6_TIPREG = '"+cTipReg+"'"
+	       Endif
+	Endif
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Monta o final da query, identico a qualquer cTipoCon                     ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	cSQL += "AND BD6_SITUAC = '1' AND "
+
+	cSQL += RetSQLName("BD6")+".D_E_L_E_T_ = '' AND "
+	cSQL += "BD7_FILIAL = '"+xFilial("BD7")+"' AND "
+	cSQL += "BD7_CODOPE = BD6_CODOPE AND "
+	cSQL += "BD7_CODLDP = BD6_CODLDP AND "
+	cSQL += "BD7_CODPEG = BD6_CODPEG AND "
+	cSQL += "BD7_NUMERO = BD6_NUMERO AND "
+	cSQL += "BD7_ORIMOV = BD6_ORIMOV AND "
+	cSQL += "BD7_SEQUEN = BD6_SEQUEN AND "
+	cSQL += "BD7_BLOPAG <> '1'       AND "
+
+	If AllTrim(TcGetDb()) = 'ORACLE'
+		cSQL += "SUBSTR(BD7_DTDIG1,1,6)='"+cAnoIni+cMesIni+"'  AND "
+	Else
+		cSQL += "SUBSTRING(BD7_DTDIG1,1,6)='"+cAnoIni+cMesIni+"'  AND "
+	Endif
+
+	cSQL += RetSQLName("BD7")+".D_E_L_E_T_ = ''"
+
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³Insercao de ponto de entrada para modificacao do tratamento de custo³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If ExistBlock("PLMCTCUS")
+	cSql := ExecBlock("PLMCTCUS",.F.,.F.,{cSql})
+EndIf
+cSql	:= ChangeQuery(cSql)
+
+dbUseArea(.T.,"TOPCONN",TcGenQry(,,cSql),"PLSCUSTMOV",.T.,.F.)
+TcSetField("PLSCUSTMOV", 'VALORCUSTO', 'N', 18, 2)
+
+If PLSCUSTMOV->(Eof())
+   nValorCusto := 0
+Else
+	While PLSCUSTMOV->(!Eof())
+	   	nValorCusto += PLSCUSTMOV->VALORCUSTO
+		PLSCUSTMOV->(Dbskip())
+	Enddo
+   	IF ValType(nValorCusto) <> "N"
+      nValorCusto := 0
+   Endif
+Endif
+
+PLSCUSTMOV->( DbCloseArea() )
+RestArea(aArea)
+
+If nValorCusto < 0
+   nValorCusto := 0
+Endif
+
+If lDialogo
+   MsgInfo(STR0170+Str(nValorCusto,17,2)) //"Valor Total do Custo : "
+Endif
+
+Return( {nValorCusto} )
+
+
+Function PLSDesNiv(cAlias)
+LOCAL aNiveis := {	{"BT8",STR0171},; //"SubContrato X Cobertura"
+                    {"BR8",STR0172},; //"Tabela Padrao"
+                    {"BT7",STR0173 } } //"SubContrato X Grupo de Cobertura"
+LOCAL nPos
+LOCAL cRet
+nPos := Ascan(aNiveis,{|x| x[1] == cAlias })
+
+If nPos == 0
+   cRet := cAlias
+Else
+   cRet := aNiveis[nPos,2]
+Endif
+
+Return(cRet)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSGUIAAud ³ Autor ³ Alexander/xxxx    ³ Data ³ 19.09.2006 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Verifica a guia e o procedimento auditado				  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSGUIAAud(cGuia,cParecer,cCodPro,cAliasIte,lEvolucao,lInternacao,nRecno,lAudOnline,lEnvTds)
+LOCAL nPos
+LOCAL nI
+LOCAL cSequen	  := ""
+LOCAL lAuditoria  := .F.
+LOCAL nItensAut   := 0
+LOCAL nItensNeg   := 0
+LOCAL cStatus     := "1"
+LOCAL nReg        := &( cAliasIte+"->(Recno())" )
+LOCAL nOrd        := &( cAliasIte+"->(IndexOrd())" )
+LOCAL nQtdItens   := 0
+LOCAL nQtdItensP  := 0
+LOCAL nItemLib    := 0
+LOCAL aDadProc	  := {}
+LOCAL aDadCri	  := {}
+LOCAL aDadRes	  := {}
+LOCAL cCodMedGen  := GetNewPar("MV_PLMEDPT","")
+LOCAL cCodMatGen  := GetNewPar("MV_PLMATPT","")
+LOCAL cCodTaxGen  := GetNewPar("MV_PLTAXPT","")
+LOCAL cCodOpmGen  := GetNewPar("MV_PLOPMPT","")
+LOCAL cDesGenPtu  := cCodMedGen+"-"+cCodMatGen+"-"+cCodTaxGen+"-"+cCodOpmGen
+LOCAL lAchouBQV   := .F.
+LOCAL cMotivo		 :=  Iif(Type("M->BVX_MOTIVO") <> 'U',M->BVX_MOTIVO,Iif(Type("M->B72_MOTIVO") <> "U",M->B72_MOTIVO,""))
+LOCAL cDescCrit	 := ""
+LOCAL cSeqPTU    := ""
+LOCAL lPTUOn60   := Alltrim(GetNewPar("MV_PTUVEON","35")) >= "60"
+DEFAULT cParecer  := ""
+DEFAULT cCodPro   := ""
+DEFAULT lEvolucao := .F.
+DEFAULT lInternacao := .F.
+DEFAULT nRecno    := 0
+DEFAULT lAudOnline:= .F.
+DEFAULT lEnvTds   := .F.
+cAliasIte := alltrim(cAliasIte)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Se for evolucao															 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lEvolucao .or. lInternacao
+	cChaveIte := cAliasIte+"->( "+cAliasIte+"_CODOPE+"+cAliasIte+"_ANOINT+"+cAliasIte+"_MESINT+"+cAliasIte+"_NUMINT)"
+Else
+	cChaveIte := cAliasIte+"->( "+cAliasIte+"_OPEMOV+"+cAliasIte+"_ANOAUT+"+cAliasIte+"_MESAUT+"+cAliasIte+"_NUMAUT)"
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Se nao existe aborta													 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+SIX->(DbSetOrder(1))
+If !SIX->(MsSeek("BVX3"))
+   Aviso("Indice BVX_FILIAL + BVX_OPEMOV + BVX_ANOAUT + BVX_MESAUT + BVX_NUMAUT + BVX_SEQUEN nao encontrado!")
+   Return( {.F.,"",0,aDadProc,aDadCri} )
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Itens																	 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+DbSelectArea( cAliasIte )
+
+&( cAliasIte+"->( DbGoTo("+Str(nRecno)+") )" )
+cCodTran := IIf(&(cAliasIte+"->(FieldPos('"+cAliasIte+"_NRTROL'))") > 0,&( cAliasIte+"->"+cAliasIte+"_NRTROL" ),"")
+
+&( cAliasIte+"->( DbClearFilter() )" )
+&( cAliasIte+"->( DbSetOrder(1) )" ) //_FILIAL + _OPEMOV + _ANOAUT + _MESAUT + _NUMAUT + _SEQUEN
+If &( cAliasIte+"->( MsSeek('"+xFilial(cAliasIte)+cGuia+"') )" )
+   While !&( cAliasIte+"->( Eof() )" ) .And. xFilial(cAliasIte)+&( cChaveIte ) == xFilial(cAliasIte)+cGuia
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Se codigo de transacao diferente pula registro                           ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+         If &(cAliasIte+"->(FieldPos('"+cAliasIte+"_NRTROL'))") > 0 .And. &( cAliasIte+"->"+cAliasIte+"_NRTROL" ) <> cCodTran .And. lAudOnline
+		     &( cAliasIte+"->( DbSkip() )" )
+	         Loop
+	     EndIf
+
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Se for evolucao														  ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+         If lEvolucao
+             If &( cAliasIte+"->"+cAliasIte+"_OLNAUD" ) <> "1"
+		        &( cAliasIte+"->( DbSkip() )" )
+	        	Loop
+	         EndIf
+    	 EndIf
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Verifica auditoria	e busca o codigo de glosa de procedimentos ja negados ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+         If &( cAliasIte+"->"+cAliasIte+"_AUDITO" ) == "1" .And. !lAuditoria
+            lAuditoria := .T.
+         Else
+             If PlsAliasExi('B4C') .and. cAliasIte == "B4C" .And. B4C->B4C_STATUS == "0"
+                 BEG->(DbSetOrder(1))//BEG_FILIAL+BEG_OPEMOV+BEG_ANOAUT+BEG_MESAUT+BEG_NUMAUT+BEG_SEQUEN
+                 If BEG->(DbSeek(xFilial("BEG")+B4C->(B4C_OPEMOV+B4C_ANOAUT+B4C_MESAUT+B4C_NUMAUT+B4C_SEQUEN)))
+                     cChaveBEG := B4C->(B4C_FILIAL+B4C_OPEMOV+B4C_ANOAUT+B4C_MESAUT+B4C_NUMAUT+B4C_SEQUEN)
+                     While xFilial("BEG")+BEG->(BEG_OPEMOV+BEG_ANOAUT+BEG_MESAUT+BEG_NUMAUT+BEG_SEQUEN) == cChaveBEG .And. !BEG->(Eof())
+                         If !Empty(BEG->BEG_CODGLO)
+                             AaDd( aDadCri,{B4C->B4C_CODPRO+B4C->B4C_SEQUEN,BEG->BEG_CODGLO,BEG->BEG_DESGLO } )
+             			 EndIf
+             			 BEG->(DbSkip())
+                     EndDo
+                 EndIf
+             ElseIf cAliasIte == "BE2" .And. BE2->BE2_STATUS == "0"
+                 BEG->(DbSetOrder(1))//BEG_FILIAL+BEG_OPEMOV+BEG_ANOAUT+BEG_MESAUT+BEG_NUMAUT+BEG_SEQUEN
+                 If BEG->(DbSeek(xFilial("BEG")+BE2->(BE2_OPEMOV+BE2_ANOAUT+BE2_MESAUT+BE2_NUMAUT+BE2_SEQUEN)))
+                     cChaveBEG := BE2->(BE2_FILIAL+BE2_OPEMOV+BE2_ANOAUT+BE2_MESAUT+BE2_NUMAUT+BE2_SEQUEN)
+                     While xFilial("BEG")+BEG->(BEG_OPEMOV+BEG_ANOAUT+BEG_MESAUT+BEG_NUMAUT+BEG_SEQUEN) == cChaveBEG .And. !BEG->(Eof())
+                         If !Empty(BEG->BEG_CODGLO)
+                             AaDd( aDadCri,{BE2->BE2_CODPRO+BE2->BE2_SEQUEN,BEG->BEG_CODGLO,BEG->BEG_DESGLO } )
+             			 EndIf
+             			 BEG->(DbSkip())
+                     EndDo
+                 EndIf
+             ElseIf cAliasIte == "BQV" .And. BQV->BQV_STATUS == "0"
+                 BQZ->(DbSetOrder(1))//BQZ_FILIAL+BQZ_CODOPE+BQZ_ANOINT+BQZ_MESINT+BQZ_NUMINT+BQZ_SEQUEN
+                 If BQZ->(DbSeek(xFilial("BQZ")+BQV->(BQV_CODOPE+BQV_ANOINT+BQV_MESINT+BQV_NUMINT+BQV_SEQUEN)))
+                     cChaveBQV := BQV->(BQV_FILIAL+BQV_CODOPE+BQV_ANOINT+BQV_MESINT+BQV_NUMINT+BQV_SEQUEN)
+                     While xFilial("BQZ")+BQZ->(BQZ_CODOPE+BQZ_ANOINT+BQZ_MESINT+BQZ_NUMINT+BQZ_SEQUEN) == cChaveBQV .And. !BQZ->(Eof())
+                         If !Empty(BQZ->BQZ_CODGLO)
+                             AaDd( aDadCri,{BQV->BQV_CODPRO+BQV->BQV_SEQUEN,BQZ->BQZ_CODGLO,BQZ->BQZ_DESGLO } )
+             			 EndIf
+                         BQZ->(DbSkip())
+                     EndDo
+                 EndIf
+             EndIf
+         Endif
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Este controle e para o PTU ON-LINE saber se e o ultimo registro da guia  ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+         If &( cAliasIte+"->"+cAliasIte+"_AUDITO" ) == "1"
+            nQtdItens ++
+         Endif
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Se todos estao pendentes liberar para PTU ON-LINE						  ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		 If &(cAliasIte+"->(FieldPos('"+cAliasIte+"_PENDEN') )") > 0
+	         If &( cAliasIte+"->"+cAliasIte+"_PENDEN" ) == "1"
+	            nQtdItensP ++
+				//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+				//³ Ajuste pois o procedimento ja pode ter recebido acao do auditor			 ³
+				//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	            If &( cAliasIte+"->"+cAliasIte+"_CODPRO" ) == cCodPro
+		           nQtdItensP --
+	            EndIf
+	         Endif
+	     EndIf
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Pega a sequencia e ajusta a quantidade de itens em pendencia			   ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		 If &( cAliasIte+"->"+cAliasIte+"_CODPRO" ) == cCodPro
+			 cSequen := &( cAliasIte+"->"+cAliasIte+"_SEQUEN" )
+			 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+			 //³ Ajusta	no caso de pendencia											   ³
+			 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	         If cParecer == "3"
+	            nQtdItensP ++
+	         ElseIf nQtdItensP > 0
+	            nQtdItensP --
+	         Endif
+		 EndIf
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Para tratamento do PTU-ONLINE "0" E AUTORIZADO							   ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+         If &( cAliasIte+"->"+cAliasIte+"_STATUS" ) == "1" .Or. cParecer == "0"
+            nItensAut ++
+         Else
+            nItensNeg ++
+         Endif
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Verifica a quantidade que foi liberada	- PTU ONLINE				       ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+
+			If cAliasIte <> "B45"
+
+				DbSelectArea("BVX")
+				DbSetOrder(3)//BVX_FILIAL + BVX_OPEMOV + BVX_ANOAUT + BVX_MESAUT + BVX_NUMAUT + BVX_SEQUEN
+				If BVX->(DbSeek(xFilial("BVX")+IIF(cAliasIte $ "BQV,BEJ",&( cAliasIte+"->"+cAliasIte+"_CODOPE" ),&( cAliasIte+"->"+cAliasIte+"_OPEMOV" ))+;
+						IIF(cAliasIte $ "BQV,BEJ",&( cAliasIte+"->"+cAliasIte+"_ANOINT" ),&( cAliasIte+"->"+cAliasIte+"_ANOAUT" ))+;
+						IIF(cAliasIte $ "BQV,BEJ",&( cAliasIte+"->"+cAliasIte+"_MESINT" ),&( cAliasIte+"->"+cAliasIte+"_MESAUT" ))+;
+						IIF(cAliasIte $ "BQV,BEJ",&( cAliasIte+"->"+cAliasIte+"_NUMINT" ),&( cAliasIte+"->"+cAliasIte+"_NUMAUT" ))+;
+						&( cAliasIte+"->"+cAliasIte+"_SEQUEN" )))
+
+				             //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+						     //³ Se for despesa generica, verifica a descricao para assumir a qtd correta  ³
+						     //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					If Alltrim(&( cAliasIte+"->"+cAliasIte+"_CODPRO" )) $ Alltrim(cDesGenPtu)
+
+						lAchouBQV := .F.
+						cChaveBVX := BVX->(BVX_FILIAL+BVX_OPEMOV+BVX_CODEMP+BVX_MATRIC+BVX_TIPREG+BVX_NUMAUT+BVX_CODPAD+BVX_CODPRO)
+						While !BVX->( Eof() ) .And. xFilial("BVX")+BVX->(BVX_OPEMOV+BVX_CODEMP+BVX_MATRIC+BVX_TIPREG+BVX_NUMAUT+BVX_CODPAD+BVX_CODPRO) == cChaveBVX
+							If Alltrim(&( cAliasIte+"->"+cAliasIte+"_DESPRO" )) == Alltrim(BVX->BVX_DESPRO)
+								nItemLib := BVX->BVX_QTDPRO
+								lAchouBQV := .T.
+								Exit
+							EndIf
+							BVX->(DbSkip())
+						EndDo
+				                 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+						         //³ Se nao achou no BQV o procedimento, assume que e o ultimo			       ³
+						         //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+						If !lAchouBQV .And. Type("M->BVX_QTDPRO")  == 'N'
+							nItemLib := M->BVX_QTDPRO
+						EndIf
+				             //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+						     //³ Se for despesa normal, assume quantidade liberada                         ³
+						     //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+					Else
+						nItemLib := BVX->BVX_QTDPRO
+					Endif
+					BCT->(DbSetOrder(1))//BCT_FILIAL + BCT_CODOPE + BCT_PROPRI + BCT_CODGLO
+					If BCT->(DbSeek(xFilial("BCT")+PlsIntPad()+cMotivo))
+						cDescCrit := Alltrim(BCT->BCT_DESCRI)
+					Else
+						cDescCrit := ""
+					EndIf
+				Else
+					If lEnvTds
+						nItemLib := &( cAliasIte+"->"+cAliasIte+"_QTDPRO" )
+					ElseIf Type("M->BVX_QTDPRO")  == 'N'
+						nItemLib := M->BVX_QTDPRO
+					EndIf
+					BCT->(DbSetOrder(1))//BCT_FILIAL + BCT_CODOPE + BCT_PROPRI + BCT_CODGLO
+					If BCT->(DbSeek(xFilial("BCT")+PlsIntPad()+cMotivo))
+						cDescCrit := Alltrim(BCT->BCT_DESCRI)
+					Else
+						cDescCrit := ""
+					EndIf
+				EndIf
+			EndIf
+
+			If lPTUOn60 .And. &(cAliasIte+"->(FieldPos('"+cAliasIte+"_SEQPTU'))") > 0
+				cSeqPTU := &( cAliasIte+"->"+cAliasIte+"_SEQPTU" )
+			EndIf
+		 //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		 //³ Procedimentos														       ³
+		 //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		 AaDd(aDadProc,{&( cAliasIte+"->"+cAliasIte+"_CODPAD" ),&( cAliasIte+"->"+cAliasIte+"_CODPRO" ),&( cAliasIte+"->"+cAliasIte+"_QTDPRO" ),&( cAliasIte+"->"+cAliasIte+"_SEQUEN" ),&( cAliasIte+"->"+cAliasIte+"_STATUS" ),nItemLib,&(cAliasIte)->( Recno() ),IIf(&(cAliasIte+"->(FieldPos('"+cAliasIte+"_NRTROL'))") > 0,&( cAliasIte+"->"+cAliasIte+"_NRTROL" ),""),&( cAliasIte+"->"+cAliasIte+"_AUDITO" ),&( cAliasIte+"->"+cAliasIte+"_DATPRO" ),Alltrim(cDescCrit), cSeqPTU } )
+   //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+   //³ Skip														  		         ³
+   //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+   &( cAliasIte+"->( DbSkip() )" )
+   Enddo
+Else
+   Conout( "PLSGUIAAUD Chave "+cAliasIte+" ["+cGuia+"] "+STR0174 ) //"seek nao localizado!"
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Resposta																  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If     ( nItensNeg == 0 .And. nItensAut >= 1 )
+       cStatus := "1" //Autorizada
+ElseIf ( nItensNeg > 0  .And. nItensAut >= 1 )
+       cStatus := "2" //Autorizada parcialmente
+ElseIf ( nItensNeg > 0 .And. nItensAut == 0 )
+       cStatus := "3" //nao autorizada
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Criticas e resultado da auditoria										 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+BVX->( DbSetOrder(3) )	//BVX_FILIAL + BVX_OPEMOV + BVX_ANOAUT + BVX_MESAUT + BVX_NUMAUT + BVX_SEQUEN
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Procedimentos da guia PTU ON-LINE										  ³
+//³ Lembrando o Ultimo procedimento ainda nao foi tratado (liberado ou negado)³
+//³ Atualiza as criticas caso seja o ultimo procedimento					  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If ( nQtdItens == 1 .Or. nQtdItensP == nQtdItens ) .And. !Empty(cParecer)
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Libera para o online													  ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+    nQtdItens := 1
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Resposta da auditoria CRITICAS											  ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If BVX->( MsSeek( xFilial("BVX")+cGuia ) )
+		//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+		//³ While																	  ³
+		//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+		While !BVX->( Eof() ) .And. BVX->( BVX_FILIAL+BVX_OPEMOV+BVX_ANOAUT+BVX_MESAUT+BVX_NUMAUT ) == xFilial("BVX")+cGuia
+
+			If !Empty( BVX->BVX_MOTIVO ) .And. BVX->BVX_PARECE <> "0"
+			    nPos := aScan(aDadCri,{ |x| x[1] == BVX->(BVX_CODPRO+BVX_SEQUEN) } )
+			    If nPos == 0
+				   AaDd( aDadCri,{BVX->(BVX_CODPRO+BVX_SEQUEN),BVX->BVX_MOTIVO,BVX->BVX_DESMOT+Iif(BVX->BVX_PARECE=="3"," - PENDENTE","")} )
+				Else
+				   aDadCri[nPos,2] := BVX->BVX_MOTIVO
+				   aDadCri[nPos,3] := BVX->BVX_DESMOT+Iif(BVX->BVX_PARECE=="3"," - PENDENTE","")
+				EndIf
+			EndIf
+
+			BVX->( DbSkip() )
+		EndDo
+	EndIf
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Pega o ultimo que ainda nao foi gravado									  ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If M->BVX_PARECE <> "0" .And. lAuditoria .And. nQtdItens == 1
+	    nPos := aScan(aDadCri,{ |x| x[1] == cCodPro+cSequen } )
+	    If nPos == 0
+			AaDd( aDadCri,{cCodPro+cSequen,M->BVX_MOTIVO,M->BVX_DESMOT+Iif(M->BVX_PARECE=="3"," - PENDENTE","") } )
+		Else
+		   aDadCri[nPos,2] := M->BVX_MOTIVO
+		   aDadCri[nPos,3] := M->BVX_DESMOT+Iif(M->BVX_PARECE=="3"," - PENDENTE","")
+		EndIf
+	EndIf
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Atualiza o ultimo procedimento da matriz								  ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	nPos := Ascan( aDadProc, {|x| x[7] == nRecno } )
+	If nPos > 0
+		aDadProc[nPos,5] := Iif(cParecer=="0","1","0")
+	EndIf
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Posiciona																  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+&( cAliasIte+"->( DbGoTo("+Str(nReg)+") )" )
+&( cAliasIte+"->( DbSetOrder("+Str(nOrd)+") )" )
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Ajusta a matriz caso seja parecer 3=pendente							  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lAuditoria .And. nQtdItens == 1 .And. cParecer == "3"
+	For nI := 1 To Len(aDadProc)
+		aDadProc[nI,5] := cParecer //Status
+	Next
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Somente se nao for informado nenhuma critica nova						  ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If Empty(M->BVX_MOTIVO)
+		aDadCri := {}
+	EndIf
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fim da Rotina															  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Return( {lAuditoria,cStatus,nQtdItens,aDadProc,aDadCri} )
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSTIPOCOP ³ Autor ³ Tulio Cesar       ³ Data ³ 12.04.2004 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Retorna o tipo de um evento                                ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+/*
+ aRet e definido como
+
+[1]  - BDH_VALOR    - 116 - Ft Moderador/Co-Participacao
+[2]  - BDH_VLRCP2   - 127 - Custo Operac. Serv. Acessorios
+[3]  - BDH_VLRCP3   - 134 - Custo operacional outros servicos
+[4]  - BDH_VALOR1   - 147 - Prod. de Coop./P. F. (CO-P.)
+[5]  - BDH_VALOR2   - 148 - Prod. de Coop./P. J. (CO-P.)
+[6]  - BDH_VALOR3   - 149 - Serv. Coop.PF Outras Oper.(CO-P.)
+[7]  - BDH_VALOR4   - 150 - Serv. Coop.PJ Outras Oper.(CO-P.)
+[8]  - BDH_VALOR5   - 151 - Serv. Aux. (SADT) (CO-P.)
+[9]  - BDH_VALOR6   - 152 - Serv. SADT outras Oper.(CO-P.)
+[10] - BDH_VALOR7   - 153 - Prod. Nao Cooperado (CO-P.)
+[11] - BDH_VALOR8   - 154 - Prod. Nao Coop. Outras Oper.(CO-P.)
+[12] - BDH_VALOR9   - 155 - Custos em Serv.Propr.(CO-P.)
+[13] - BDH_VLRTIM   - 901 - TIMBRE
+[14] - BDH_VLRPES   - 902 - PESO
+
+BDH_VLRCOP   - 104 - Custo Operac. Servicos Medicos
+BDH_VALOR    - 116 - Ft Moderador/Co-Participacao
+BDH_VLRTAX   - 117 - Taxa Administrativa
+BDH_VALCPF   - 124 - Co-Partic. Compras a Faturar
+BDH_VALCOF   - 123 - Custo Oper. Compras a Faturar
+BDH_VALTCF   - 125 - Taxas Compras a Faturar
+BDH_VLRCP2   - 127 - Custo Operac. Serv. Acessorios
+BDH_VLRCP3   - 134 - Custo operacional outros servicos
+BDH_VLRCP4   - 137 - Prod. de Coop./Pessoa Fisica (C.O.)
+BDH_VLRCP5   - 138 - Prod. de Coop./Pessoa Juridica (C.O.)
+BDH_VLRCP6   - 139 - Serv. Coop. PF Outras Operadoras (C.O.)
+BDH_VLRCP7   - 140 - Serv. Coop. PJ Outras Operadoras (C.O.)
+BDH_VLRCP8   - 141 - Serv. Aux. Diagn. Terapia (SADT) (C.O.)
+BDH_VLRCP9   - 142 - Serv. SADT outras Operadoras (C.O.)
+BDH_VLRCPA   - 143 - Prod. Nao Cooperado (C.O.)
+BDH_VLRCPB   - 144 - Prod. Nao Coop. Outras Operadoras (C.O.)
+BDH_VLRCPC   - 145 - Custos em Servicos Proprios (C.O.)
+BDH_VALOR1   - 147 - Prod. de Coop./P. F. (CO-P.)
+BDH_VALOR2   - 148 - Prod. de Coop./P. J. (CO-P.)
+BDH_VALOR3   - 149 - Serv. Coop.PF Outras Oper.(CO-P.)
+BDH_VALOR4   - 150 - Serv. Coop.PJ Outras Oper.(CO-P.)
+BDH_VALOR5   - 151 - Serv. Aux. (SADT) (CO-P.)
+BDH_VALOR6   - 152 - Serv. SADT outras Oper.(CO-P.)
+BDH_VALOR7   - 153 - Prod. Nao Cooperado (CO-P.)
+BDH_VALOR8   - 154 - Prod. Nao Coop. Outras Oper.(CO-P.)
+BDH_VALOR9   - 155 - Custos em Serv.Propr.(CO-P.)
+BDH_VLRTIM   - 901 - TIMBRE
+BDH_VLRPES   - 902 - PESO
+*/
+
+/*
+cTipoVlr:
+ 1 = Custo Operacional
+ 2 = Co-Participacao
+*/
+Function PLSTIPOCOP(cTipoVLR)
+LOCAL aRet     := iiF(cPaisLoc == "URU",{0,0,0,0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0,0})
+LOCAL nOrdBD7  := BD7->(IndexOrd())
+LOCAL nRecBD7  := BD7->(Recno())
+LOCAL nOrdBAU  := BAU->(IndexOrd())
+LOCAL nRecBAU  := BAU->(Recno())
+LOCAL nOrdBR8  := BR8->(IndexOrd())
+LOCAL nRecBR8  := BR8->(Recno())
+LOCAL xFilialBD7 := xFilial("BD7")
+LOCAL xFilialBAU := xFilial("BAU")
+
+
+LOCAL bRest    := { || BD7->(DbSetOrder(nOrdBD7)), BD7->(DbGoTo(nRecBD7)),;
+					    BAU->(DbSetOrder(nOrdBAU)), BAU->(DbGoTo(nRecBAU)),;
+					    BR8->(DbSetOrder(nOrdBR8)), BAU->(DbGoTo(nRecBR8)) }
+LOCAL nPercen  := 0
+LOCAL nDif
+LOCAL cAto     := ''
+LOCAL aAux	   := {}
+LOCAL lTpAto   := existblock("PLTIPATO")
+LOCAL lBXZ     := PLSALIASEXI("BXZ") .and. BXZ->( MsSeek( xFilial("BXZ") ) )//se existe o alias e existe conteudo nele
+
+DEFAULT cTipoVlr := '1'
+
+BD7->(DbSetOrder(1))
+BAU->(DbSetOrder(1))
+If BD7->(MsSeek(xFilialBD7+BD6->(BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV+BD6_SEQUEN)))
+	While ! BD7->(Eof()) .And. BD7->(BD7_FILIAL+BD7_CODOPE+BD7_CODLDP+BD7_CODPEG+BD7_NUMERO+BD7_ORIMOV+BD7_SEQUEN) == ;
+   								xFilialBD7+BD6->(BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV+BD6_SEQUEN)
+
+       If  ( BD7->BD7_BLOPAG == '1'.AND. !BD6->BD6_MOTBPG $'066,067,068' ) .Or. (  BD7->BD7_VLRTPF == 0 .And. BD7->BD7_VLRPAG == 0 )
+           BD7->(dbSkip())
+           Loop
+       Endif
+
+		nPercen += BD7->BD7_PERCEN
+		BAU->(MsSeek(xFilialBAU+BD7->BD7_CODRDA))
+
+		If BAU->BAU_COPCRE == "1" //Cooperado, e um servico medico...
+		    cAto := "1"
+		Else //Nao e cooperado, e um servico acessorio...
+	        cAto := "0"
+		Endif
+
+        If lBXZ
+			//passo a aRet para a função e com base no cadastro BXZ eu alimento o ARRAY
+			PlTrtLan(aRet,cTipoVLR,;
+						BD6->BD6_CODOPE,;
+						BD6->BD6_LOCAL,;
+						BD6->BD6_CODPAD,;
+						BD6->BD6_CODPRO,;
+						BD6->BD6_CODPLA,;
+						'001',;//alterar isso futuramente
+						BD6->BD6_SUBCON,;
+						BD6->BD6_VERSUB,;
+						BD6->BD6_CONEMP,;
+						BD6->BD6_VERCON,;
+						BD6->BD6_CODEMP)
+        ElseIf lTpAto
+            aAux := execblock("PLTIPATO",.F.,.F.,{cAto, BD7->BD7_CODPAD, BD7->BD7_CODPRO,aRet,0,BD7->BD7_PERCEN, BD6->BD6_DATPRO, cTipoVlr})
+
+            If aAux[3]
+	            aRet := Aclone(aAux[2])
+	        Else
+	        	If BD7->BD7_CODUNM = "TIM" .and. cPaisLoc == "URU"
+
+	        		aRet[13] += BD7->BD7_VLRBPF - BD7->BD7_VLRTAD
+
+	        	ElseIf BD7->BD7_CODUNM = "PES" .AND. cPaisLoc == "URU"
+
+	        		aRet[14] += BD7->BD7_VLRBPF - BD7->BD7_VLRTAD
+
+	        	ElseIf cTipoVlr == '1'
+		            If     aAux[1] == "1"
+					       aRet[1] += BD7->BD7_VLRBPF//(BD6->BD6_VLRBPF*BD7->BD7_PERCEN)/100
+
+        		    Elseif aAux[1] == "0"
+					       aRet[2] += BD7->BD7_VLRBPF//(BD6->BD6_VLRBPF*BD7->BD7_PERCEN)/100
+	            	Endif
+	           	Else
+		           	aRet[1] += BD7->BD7_VLRTPF - BD7->BD7_VLRTAD//((BD6->BD6_VLRTPF*BD7->BD7_PERCEN)/100)  - ((BD6->BD6_VLRTAD*BD7->BD7_PERCEN)/100)
+		       	Endif
+	        Endif
+        Else
+        	If BD7->BD7_CODUNM = "TIM" .and. cPaisLoc == "URU"
+
+        		aRet[13] += BD7->BD7_VLRBPF - BD7->BD7_VLRTAD
+
+        	ElseIf BD7->BD7_CODUNM = "PES" .and. cPaisLoc == "URU"
+
+        		aRet[14] += BD7->BD7_VLRBPF - BD7->BD7_VLRTAD
+
+        	ElseIf cTipoVlr == '1'
+
+	            If     cAto == "1"
+				       aRet[1] += BD7->BD7_VLRBPF//(BD6->BD6_VLRBPF*BD7->BD7_PERCEN)/100
+
+        	    Elseif cAto == "0"
+				       aRet[2] += BD7->BD7_VLRBPF//(BD6->BD6_VLRBPF*BD7->BD7_PERCEN)/100
+	            Endif
+	        Else
+		        aRet[1] += BD7->BD7_VLRTPF - BD7->BD7_VLRTAD//((BD6->BD6_VLRTPF*BD7->BD7_PERCEN)/100)  - ((BD6->BD6_VLRTAD*BD7->BD7_PERCEN)/100)
+	        Endif
+        Endif
+
+		BD7->(DbSkip())
+	Enddo
+Endif
+
+Return(aRet)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PlTrtLan   ³ Autor ³ Daher             ³ Data ³ 14.09.2009 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Trata o cadastro de regra de coparticipaçao                ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PlTrtLan(aRet, cTipoVLR,cCodOpe,cCodLoc,cCodPad,cCodPsa,cCodPro,cVerPro,cSubCon,cVerSub,cConEmp,cVerCon,cCodEmp)
+LOCAL cLanc    := ""
+LOCAL nPos     := 0
+LOCAL aLancFt  := {}
+LOCAL n
+
+If cTipoVLR == '1'
+	aLancFt  := LancFtCpo(1)
+	cLanc    := GetNewPar("MV_PLSCPCP",'116') //conteudo padrao co-part
+Elseif cTipoVLR == '2'
+	aLancFt  := LancFtCpo(3)
+	cLanc    := GetNewPar("MV_PLSCPCO",'104') //conteudo padrao para custo
+Endif
+
+__aLanFil := PlRtLBXZ()
+xTexto := ''
+
+Do case
+
+	 //LOCAL E PROCEDIMENTO E PRODUTO E SUBCONTRATO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+						     			    x[3] 		== cCodLoc .and. ;
+						                    x[4]+x[5] 	== cCodPad+cCodPsa .and. ;
+						     		        x[6]+x[7] 	== cCodPro+cVerPro .and. ;
+						     		        x[8] 		== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+				cLanc := __aLanFil[nPos][2]
+
+     //LOCAL E PROCEDIMENTO E PRODUTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[3] 		== cCodLoc .and. ;
+								     		x[4]+x[5] 	== cCodPad+cCodPsa .and. ;
+								     		x[6]+x[7] 	== cCodPro+cVerPro .and. Empty(x[8]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+                cLanc := __aLanFil[nPos][2]
+
+     //LOCAL E PROCEDIMENTO E SUBCONTRATO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[3] 		== cCodLoc .and. ;
+								     		x[4]+x[5] 	== cCodPad+cCodPsa .and. ;
+								     		x[8] 		== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and. Empty(x[6]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+     			cLanc := __aLanFil[nPos][2]
+
+     //LOCAL E SUBCONTRATO E PRODUTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[3] 		== cCodLoc .and. ;
+								     		x[6]+x[7] 	== cCodPro+cVerPro .and. ;
+								     		x[8]		== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and. Empty(x[5]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+                cLanc := __aLanFil[nPos][2]
+
+     //PROCEDIMENTO E PRODUTO E SUBCONTRATO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[4]+x[5] 	== cCodPad+cCodPsa .and. ;
+								     		x[6]+x[7] 	== cCodPro+cVerPro .and. ;
+								     		x[8] 		== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and. Empty(x[3]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+                cLanc := __aLanFil[nPos][2]
+
+     //LOCAL E PROCEDIMENTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[3] 		== cCodLoc .and. ;
+								     		x[4]+x[5] 	== cCodPad+cCodPsa .and. Empty(x[6])  .and. Empty(x[8]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+                cLanc := __aLanFil[nPos][2]
+
+     //LOCAL E PRODUTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[3] 		== cCodLoc .and. ;
+								     		x[6]+x[7] 	== cCodPro+cVerPro .and. Empty(x[5])  .and. Empty(x[8]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+                cLanc := __aLanFil[nPos][2]
+
+     //LOCAL E SUBCONTRATO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 	== cCodOpe .and. ;
+								     		x[3] 	== cCodLoc .and. ;
+								     		x[8] 	== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and. Empty(x[5])  .and. Empty(x[6]) .and.;
+						     		        x[11] 	== cTipoVLR})) > 0
+
+     		    cLanc := __aLanFil[nPos][2]
+
+     //PROCEDIMENTO E PRODUTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[4]+x[5] 	== cCodPad+cCodPsa .and. ;
+								     		x[6]+x[7] 	== cCodPro+cVerPro .and. Empty(x[3])  .and. Empty(x[8]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+				cLanc := __aLanFil[nPos][2]
+
+     //PROCEDIMENTO E SUBCONTRATO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[4]+x[5] 	== cCodPad+cCodPsa .and. ;
+								     		x[8] 		== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and. Empty(x[3])  .and. Empty(x[6]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+				cLanc := __aLanFil[nPos][2]
+
+     //SUBCONTRATO E PRODUTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[6]+x[7] 	== cCodPro+cVerPro .and. ;
+								     		x[8] 		== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and. Empty(x[3])  .and. Empty(x[5]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+				cLanc := __aLanFil[nPos][2]
+
+     //LOCAL
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 	== cCodOpe .and. ;
+								     		x[3] 	== cCodLoc  .and. Empty(x[5])  .and. Empty(x[6])  .and. Empty(x[8]) .and.;
+						     		        x[11] 	== cTipoVLR})) > 0
+
+            cLanc := __aLanFil[nPos][2]
+
+     //PROCEDIMENTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[4]+x[5] 	== cCodPad+cCodPsa .and. Empty(x[3])  .and. Empty(x[6])  .and. Empty(x[8]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+            cLanc := __aLanFil[nPos][2]
+
+     //PRODUTO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 		== cCodOpe .and. ;
+								     		x[6]+x[7] 	== cCodPro+cVerPro .and. Empty(x[3])  .and. Empty(x[5])  .and. Empty(x[8]) .and.;
+						     		        x[11] 		== cTipoVLR})) > 0
+
+			cLanc := __aLanFil[nPos][2]
+
+     //SUBCONTRATO
+     case   (nPos := ascan(__aLanFil, { |x| x[1] 	== cCodOpe .and. ;
+								     		x[8] 	== cCodOpe+cCodEmp+cConEmp+cVerCon+cSubCon+cVerSub .and. Empty(x[3])  .and. Empty(x[5])  .and. Empty(x[6]) .and.;
+						     		        x[11]	== cTipoVLR})) > 0
+
+     	    cLanc := __aLanFil[nPos][2]
+
+    // Apenas lancamento de faturamento - GENERICO.
+	case   (nPos := ascan(__aLanFil, { |x| x[1] 	== cCodOpe .AND.;
+											Empty(x[3]) .and.;
+											Empty(x[5]) .and.;
+											Empty(x[6]) .and.;
+											Empty(x[8]) .and.;
+						     		        x[11] 	== cTipoVLR})) > 0
+
+//		MsgStop("Encontrou a regra generica: "+__aLanFil[nPos][2])
+		cLanc := __aLanFil[nPos][2]
+End Case
+
+If ((nPos2 := Ascan(aLancFt, {|x| x[2] == cLanc})) > 0)
+	If cTipoVLR == '1'
+		aRet[aLancFt[nPos2][3]] += BD7->BD7_VLRTPF
+	Elseif cTipoVLR == '2'
+		aRet[aLancFt[nPos2][3]] += BD7->BD7_VLRBPF - BD7->BD7_VLRTAD
+    Endif
+Endif
+
+Return
+
+
+Function PLSPRRDAP(cCodRda,cOpeRda,cCodLoc,cCodEsp,cCodPla,cCodPad,cCodPro)
+LOCAL lPagar := .T.
+DEFAULT cCodPad := ""
+DEFAULT cCodPro := ""
+
+BBI->(DbSetOrder(1))
+If BBI->(MsSeek(xFilial("BBI")+cCodRda+cOpeRda+Subs(cCodLoc,1,3)+cCodEsp+cCodPla)) .And. ;
+   BBI->(FieldPos("BBI_BLOPAG")) > 0 .And. BBI->BBI_BLOPAG == "1"
+   lPagar := .F.
+Endif
+
+If lPagar
+   BE9->(DbSetOrder(1))
+   If BE9->(FieldPos("BE9_BLOPAG")) > 0
+
+      If ! BE9->(MsSeek(xFilial("BE9")+cCodRda+cOpeRda+Subs(cCodLoc,1,3)+cCodEsp+cCodPla+cCodPad+cCodPro))
+         If ExistBlock("PLSBE9SK")
+            ExecBlock("PLSBE9SK",.F.,.F.,{cCodRda,cOpeRda,cCodLoc,cCodEsp,cCodPLa,cCodPad,cCodPro,1})
+         Endif
+      Endif
+
+      If BE9->(Found()) .And. ;
+         BE9->BE9_BLOPAG == "1"
+         lPagar := .F.
+      Endif
+   Endif
+Endif
+
+Return(lPagar)
+
+
+
+Function PLSVERCCBG(cMatricUsr,cAnoPag,cMesPag,cSeqPF,cTipoRet)
+LOCAL lCobrada := .F.
+LOCAL nOrdBDH  := BDH->(IndexOrd())
+LOCAL nRecBDH  := BDH->(Recno())
+LOCAL bRest    := { || BDH->(DbSetOrder(nOrdBDH)), BDH->(DbGoTo(nRecBDH)) }
+LOCAL cNumSE1  := ""
+DEFAULT cTipoRet := "1"
+
+BDH->(DbSetOrder(3))
+If BDH->(MsSeek(xFilial("BDH")+cMatricUsr+cAnoPag+cMesPag+cSeqPF))
+   If BDH->BDH_STATUS == "0"
+      If cTipoRet == "1"
+         lCobrada := .T.
+      Else
+         cNumSE1 := BDH->(BDH_PREFIX+BDH_NUMTIT+BDH_PARCEL+BDH_TIPTIT)
+      Endif
+   Endif
+Endif
+
+Eval(bRest)
+
+Return(If(cTipoRet=="1",lCobrada,cNumSE1))
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSVLDRDG  ³ Autor ³ Totvs             ³ Data ³ 14.09.2009 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ VldRDG													  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSVLDRDG(cCodRda,lCnpj)
+LOCAL aArea      := GetArea()
+LOCAL lRet       := .T.
+LOCAL cMVPLSRDAG := GetNewPar("MV_PLSRDAG","999999")
+LOCAL lDatPag    := GetNewPar("MV_PLSDTPG",.F.)
+LOCAL aRetBAW
+LOCAL cCampo    := ReadVar()
+DEFAULT lCnpj	 := .F.
+
+If !lCnpj
+	If cMVPLSRDAG == cCodRda
+	   lRet := .F.
+	   Aviso( STR0020, ; //"Rede de Atendimento Generica"
+	          STR0021,; //"Informe uma Rede de Atendimento Valida."
+	          { STR0022 }, 2 ) //"Ok"
+	EndIf
+EndIf
+
+BAU->( DbSetOrder( Iif( lCnpj,4,1) ) )//BAU_FILIAL + BAU_CODIGO   //BAU_FILIAL + BAU_CPFCGC
+If  BAU->(MsSeek(xFilial("BAU")+cCodRda))
+
+    aRetBAW := PLSVldBAW(PLSINTPAD(),nil,nil,nil,nil,nil,nil,cCodRDA)
+    If ! aRetBAW[1]
+	   Aviso( STR0021, ; //"Informe uma Rede de Atendimento Valida."
+	          aRetBAW[2,1,1] + aRetBAW[2,1,2],; //
+	          { STR0022 }, 2 ) //"Ok"
+
+       Return(.F.)
+    Endif
+    /*/
+    If cCampo $ "M->BD5_DATPRO/M->BD6_DATPRO"
+	    lRet:=A360CHEBLO(cCodRda,&(cCampo))
+		If lRet
+        	lRet := A360DATPRO(cCodRda,&(cCampo))
+		EndIf
+	Else
+	/*/
+	If cCampo =="M->BCI_DATREC"
+	    lRet:=A360CHEBLO(cCodRda,&(cCampo))
+	    If lDatPag .and. lRet
+			lRet:=PLSVDTRPEG(M->BCI_DATREC,M->BCI_OPERDA,cCodRda,M->BCI_TIPGUI)
+		Endif
+	EndIf
+
+	If lCnpj
+		cCodRda := BAU->BAU_CODIGO
+	EndIf
+
+EndIf
+
+RestArea(aArea)
+
+Return(lRet)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Programa  ³ PLSVLRTREM ³ Autor ³ Tulio Cesar       ³ Data ³ 31.05.2004 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Retorna o valor de um evento de reembolso.                 ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSVLRTREM(cCodInt,cCodTab,cMatricUsr,dDatPro,cHorPro,cCodPad,cCodPro,nQtdPro,nUS)
+LOCAL aValor
+LOCAL cMes    := PLSSTRMES(dDatPro)
+LOCAL cAno    := PLSSTRANO(dDatPro,.T.)
+LOCAL aRetFun
+LOCAL aDadUsr
+LOCAL lRet    := .T.
+LOCAL nRet    := 0
+
+aRetFun := PLSDADUSR(cMatricUsr,"1",.F.,dDatPro,cCodPad,cCodPro)
+
+If ! aRetFun[1]
+   lRet := .F.
+Else
+   aDadUsr := PLSGETUSR()
+Endif
+
+If lRet
+
+   aValor :=  PLSCALCEVE(cCodPad,cCodPro,cMes,cAno,cCodInt,"","","","",nQtdPro,dDatPro,"",;
+                          "","",0,aDadUsr,"",nil,cCodTab,"BA0",nUS,"BFM",cHorPro,{},.F.,;
+                          "",0,nil,.T.)
+   nRet   := aValor[2]
+Endif
+
+Return(nRet)
+
+
+
+
+Function PLSCONRDA(cProduto, cVersao, lFiltRDA)
+LOCAL cCodOpe
+LOCAL bOK     := { || oDlg:End() }
+LOCAL bCancel := { || oDlg:End() }
+
+LOCAL oMemo
+LOCAL cMemo := ""
+
+LOCAL oEstado
+LOCAL aEstado
+LOCAL cEstado
+
+LOCAL oEspec
+LOCAL aEspec   := {__cTextoAll}
+LOCAL cEspec   := __cTextoAll
+LOCAL bEsp     := { || aEspec := PLSLESP(cCodOpe,cEstado), oEspec:aItems := aClone(aEspec), cEspec := aEspec[1], Eval(bMun), Eval(bBairro), oEspec:Refresh()}
+
+LOCAL oMun
+LOCAL aMun     := {__cTextoAll}
+LOCAL cMun     := __cTextoAll
+LOCAL bMun     := { || aMun := PLSLISMUN(cCodOpe,Subs(cEspec,1,7),cEstado,""), oMun:aItems := aClone(aMun), cMun := aMun[1], Eval(bBairro), oMun:Refresh()  }
+
+LOCAL oBairro
+LOCAL aBairro  := {__cTextoAll}
+LOCAL cBairro  := __cTextoAll
+LOCAL bBairro  := { || aBairro := PLSLISBAI(cCodOpe,Subs(cEspec,1,7),cEstado,Subs(cMun,1,7)), oBairro:aItems := aClone(aBairro), cBairro := aBairro[1], oBairro:Refresh() }
+
+LOCAL oRDA
+LOCAL aRDA     := {}
+LOCAL cRDA     := ""
+LOCAL bRDA     := { || aRDA := PLSLISRDA(cCodOpe,Subs(cEspec,1,7),cEstado,Subs(cMun,1,7),cBairro), oRDA:aItems := aClone(aRDA), cRDA := aRda[1], oRDA:Refresh() }
+
+DEFAULT cProduto := ""
+DEFAULT cVersao  := ""
+DEFAULT lFiltRDA := .F.
+
+DEFINE FONT oFontePLS NAME "Courier New" SIZE 000,-010
+
+cCodOpe  := PLSINTPAD()
+
+aEstado  := PLSLISEST(cCodOpe)
+cEstado  := aEstado[1]
+
+DEFINE MSDIALOG oDlg TITLE STR0023 FROM 008.2,010.3 TO 031.5,100.3  //"Consultar Rede de Atendimento (Rdas)"
+
+TGroup():New(015,005,170,167,STR0024,, , ,.T.)  //"Parametros de Pesquisa"
+TGroup():New(015,177,170,347,STR0025,, , ,.T.)  //"Rede(s) de Atendimento(s)"
+
+@ 030,012 SAY oSay PROMPT STR0026  SIZE 220,010 OF oDlg PIXEL  //"Estado(s)"
+@ 040,012 COMBOBOX oEstado  Var cEstado ITEMS aEstado  SIZE 050,010 OF oDlg PIXEL
+
+@ 055,012 SAY oSay PROMPT STR0027  SIZE 220,010 OF oDlg PIXEL  //"Especialidade(s)"
+@ 065,012 COMBOBOX oEspec   Var cEspec  ITEMS aEspec   SIZE 150,010 OF oDlg PIXEL
+oEspec:bGotFocus := bEsp
+
+@ 080,012 SAY oSay PROMPT STR0028  SIZE 220,010 OF oDlg PIXEL  //"Muncipio(s)"
+@ 090,012 COMBOBOX oMun     Var cMun    ITEMS aMun     SIZE 150,010 OF oDlg PIXEL
+oMun:bGotFocus := bMun
+
+@ 105,012 SAY oSay PROMPT STR0029  SIZE 220,010 OF oDlg PIXEL  //"Bairro(s)"
+@ 115,012 COMBOBOX oBairro  Var cBairro ITEMS aBairro  SIZE 150,010 OF oDlg PIXEL
+oBairro:bGotFocus := bBairro
+
+@ 145,012 BUTTON STR0030 ACTION Eval( { || aRdas := PLSLISRDA(cCodOpe,Subs(cEspec,1,3),cEstado,Subs(cMun,1,7),cBairro, cProduto, cVersao, lFiltRDA), PintaRDA(aRdas,oMemo,cBairro,cCodOpe,@cMemo) }) SIZE 45, 11 OF oDlg PIXEL //"&Consultar Rdas"
+
+@ 030,185 GET oMemo  VAR cMemo MEMO SIZE 156,133 OF oDlg PIXEL FONT oFontePLS
+oMemo:lReadOnly := .T.
+
+ACTIVATE MSDIALOG oDlg ON INIT EnChoiceBar(oDlg,bOK,bCancel,.F.,{}) Center
+
+Return
+
+
+Static Function PintaRDA(aRdas,oDlg,cBairro,cCodOpe,cMemo)
+LOCAL nFor
+LOCAL cCodRda
+LOCAL cCodLoc
+LOCAL cCodEsp
+Local aCab := {STR0031,STR0032,STR0033,STR0034,STR0035,STR0036,STR0037,STR0038,STR0039} //"Codigo da RDA  : "###"Nome da RDA    : "###"Local de Atend.: "###"Endereco       : "###"Bairro         : "###"Municipio      : "###"Estado         : "###"Telefone       : "###"Especialidade  : "
+Local aIte := {"BAU->BAU_CODIGO","AllTrim(BAU->BAU_NOME)","BB8->BB8_CODLOC+'-'+AllTrim(BB8->BB8_DESLOC)","ALLTRIM(BB8->BB8_END)+SPACE(02)+AllTrim(BB8->BB8_NR_END)","BB8->BB8_BAIRRO","BB8->BB8_MUN","BB8->BB8_EST","BB8->BB8_TEL","AllTrim(BAQ->BAQ_DESCRI)"}
+Local nJ
+LOCAL nSize
+LOCAL nSpace
+
+cMemo := ""
+
+For nFor := 1 To Len(aRdas)
+    cCodRda := aRdas[nFor,1]
+    cCodLoc := aRdas[nFor,3]
+    cCodEsp := aRdas[nFor,4]
+
+    BAU->(DbSetOrder(1))
+    BAU->(MsSeek(xFilial("BAU")+cCodRDA))
+
+    BB8->(DbSetOrder(1))
+    BB8->(MsSeek(xFilial("BB8")+cCodRda+cCodOpe+cCodLoc))
+
+    BAX->(DbSetOrder(1))
+    BAX->(MsSeek(xFilial("BAX")+cCodRda+cCodOpe+cCodLoc+cCodEsp))
+
+    BAQ->(DbSetOrder(1))
+    BAQ->(MsSeek(xFilial("BAQ")+cCodOpe+cCodEsp))
+
+    For nJ := 1 to Len(aCab)
+       cMemo += aCab[nJ]
+
+       nSize := Len(aCab[nJ])
+       nSpace:= 17-nSize
+
+       cMemo += Space(nSpace)
+       cMemo += &(aIte[nJ])
+       cMemo += chr(13)+chr(10)
+    Next
+
+    If nFor+1 <= Len(aRdas)
+       cMemo   += ""+Replicate("-",49)+chr(13)+chr(10)
+    Endif
+
+Next
+
+oDlg:Refresh()
+
+Return
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSALTUEVE ³ Autor ³ Tulio Cesar          ³ Data ³ 09.09.2004 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Alteracao de usuarios de intercambio eventual.                ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Advanced Protheus                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Parametros ³ Nenhum                                                        ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSALTUEVE()
+LOCAL cGrpEmpInt  := GetNewPar("MV_PLSGEIN","0050")
+LOCAL cCodOpe     := PLSINTPAD()
+PRIVATE cCadastro := Fundesc() //"Alteracao de Dados de Usuarios de Intercambio Eventual"
+PRIVATE aRotina   := {  { STR0041      ,'AxPesqui'    , 0 , K_Pesquisar  },; //"Pesquisar"
+                        { STR0042      ,'AxVisual'    , 0 , K_Visualizar },; //"Visualizar"
+                        { STR0044      ,'PLSA066'     , 0 , K_Incluir    },; //"Incluir"
+                        { STR0043      ,'PLSALTUEVA'  , 0 , K_Alterar    }}  //"Alterar"
+
+DbSelectArea("BA1")
+cFiltro := "@BA1_CODINT = '"+cCodOpe+"' AND BA1_CODEMP = '"+cGrpEmpInt+"' AND D_E_L_E_T_ = ' '"
+SET FILTER TO &cFiltro
+BA1->(mBrowse(06,01,22,75,"BA1",nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,.T.,nil))
+
+Return
+
+Function PLSALTUEVA
+Local I__f := 0
+LOCAL oDlg
+LOCAL aCamposEdt := {}
+LOCAL aCampos    := {}
+LOCAL oEnchoice
+LOCAL cTitulo    := STR0040 //"Alteracao de Dados de Usuarios de Intercambio Eventual"
+LOCAL bOK        := { || nOpca := 1, oDlg:End() }
+LOCAL bCancel    := { || nOpca := 1, oDlg:End() }
+LOCAL nOpca      := 0
+Local aPosObj   := {}
+Local aObjects  := {}
+Local aSize     := {}
+Local aInfo     := {}
+PRIVATE Inclui
+PRIVATE lJuridico
+PRIVATE lPrim260 := .F.
+PRIVATE aRotina  := {	{	STR0041 , '' , 0 ,K_Pesquisar  },; //"Pesquisar"
+                        { 	STR0042, '' , 0 ,K_Visualizar },; //"Visualizar"
+         				{ 	STR0044 	, '' , 0 ,K_Incluir    },; //"Incluir"
+						{ 	STR0043	, '' , 0 ,K_Alterar    },; //"Alterar"
+						{ 	STR0045	, '' , 0 ,K_Excluir    }}  //"Excluir"
+
+//aCamposEdt := {"BA1_DATNAS","BA1_DATINC"}
+//aCampos    := {"BA1_DATNAS","BA1_DATINC","BA1_NOMUSR"}
+
+aCamposEdt := nil
+aCampos    := nil
+
+BA3->(DbSetOrder(1))
+BA3->(MsSeek(xFilial()+BA1->(BA1_CODINT+BA1_CODEMP+BA1_MATRIC)))
+
+Inclui := .F.
+
+If !Empty(BA3->BA3_CONEMP)
+   lJuridico := .T.
+   BQC->(DbSetOrder(1))
+   BQC->(MsSeek(xFilial("BQC")+BA3->(BA3_CODINT+BA3_CODEMP+BA3_CONEMP+BA3_VERCON+BA3_SUBCON+BA3_VERSUB)))
+Else
+   lJuridico := .F.
+Endif
+
+Copy "BA1" TO MEMORY
+Copy "BA3" TO MEMORY
+
+aSize := MsAdvSize()
+aObjects := {}
+AAdd( aObjects, { 1,  1, .T., .T., .F. } )
+
+aInfo := { aSize[ 1 ], aSize[ 2 ], aSize[ 3 ], aSize[ 4 ], 3, 3 }
+aPosObj := MsObjSize( aInfo, aObjects )
+
+DEFINE MSDIALOG oDlg TITLE cTitulo FROM aSize[7],0 To aSize[6],aSize[5] OF GetWndDefault() Pixel
+
+oEnchice := MSMGet():New("BA1",BA1->(Recno()),K_Alterar,,,,aCampos,aPosObj[1],aCamposEdt,,,,,oDlg,,,.F.)
+
+ACTIVATE MSDIALOG oDlg ON INIT EnChoiceBar(oDlg,bOK,bCancel)
+
+If nOpca == K_OK
+   PLUPTENC("BA1",K_Alterar)
+Endif
+
+Return
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSUSRINTE ³ Autor ³ Tulio Cesar          ³ Data ³ 01.10.2004 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Retorna se um usuario estava ou esta internado em um periodo  ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSUSRINTE(cMatricUsr,dDataAnalise,cHorPro,lCampos,lConFor,cAlias,lRetCamp)
+LOCAL lInternado := .F.
+LOCAL cSQL
+LOCAL cOpeUsr
+LOCAL cCodEmp
+LOCAL cMatric
+LOCAL cTipReg
+LOCAL aArea := GetArea()
+LOCAL aRetCam:={}
+LOCAL nRecBE4 := BE4->(Recno())
+LOCAL nOrdBE4 := BE4->(Indexord())
+DEFAULT cHorPro := ""
+DEFAULT lCampos := .F.
+DEFAULT lConFor := .F.
+DEFAULT cAlias  := "BD5"
+DEFAULT lRetCamp:=.F. // retorna o array com os conteudos do campos mesmo que seja regfor = 1 para não oacionar error.log
+
+If Empty(dDataAnalise)
+   dDataAnalise := dDataBase
+Endif
+
+cOpeUsr := Subs(cMatricUsr,atCodOpe[1],atCodOpe[2])
+cCodEmp := Subs(cMatricUsr,atCodEmp[1],atCodEmp[2])
+cMatric := Subs(cMatricUsr,atMatric[1],atMatric[2])
+cTipReg := Subs(cMatricUsr,atTipReg[1],atTipReg[2])
+
+If ExistBlock("PLSUSRIN")
+   lInternado := ExecBlock("PLSUSRIN",.F.,.F.,{BD6->BD6_TIPGUI,cMatricUsr,dDataAnalise,cHorPro,lCampos,lConFor,cAlias,cOpeUsr,cCodEmp,cMatric,cTipReg})
+   Return(lInternado)
+Endif
+
+If &(cAlias+"->(FieldPos('"+cAlias+"_REGFOR'))") > 0
+	If !Empty(&(cAlias+"->"+cAlias+"_REGFOR"))
+		If lRetCamp
+			aRetCam := {.T., &(cAlias+"->"+cAlias+"_CODOPE"),&(cAlias+"->"+cAlias+"_CODLDP"),&(cAlias+"->"+cAlias+"_CODPEG"), &(cAlias+"->"+cAlias+"_NUMERO"), &(cAlias+"->"+cAlias+"_PADINT")}
+			Return(aRetCam)
+		Else
+			Return(&(cAlias+"->"+cAlias+"_REGFOR") == "1")
+		Endif
+	Endif
+Endif
+
+If lConFor
+	If &(cAlias+"->(FieldPos('"+cAlias+"_REGATE'))") > 0
+		if !Empty(&(cAlias+"->"+cAlias+"_REGATE"))
+			Return(&(cAlias+"->"+cAlias+"_REGATE") == "1")
+		Endif
+	Endif
+Endif
+
+cSQL := "SELECT BE4_DATPRO, BE4_HORPRO, BE4_DTALTA, BE4_HRALTA, R_E_C_N_O_ BE4__RECNO "
+cSQL += "FROM "+RetSQLName("BE4")+" WHERE "
+cSQL += "BE4_FILIAL = '"+xFilial("BE4")+"' AND "
+cSQL += "BE4_OPEUSR = '"+cOpeUsr+"' AND "
+cSQL += "BE4_CODEMP = '"+cCodEmp+"' AND "
+cSQL += "BE4_MATRIC = '"+cMatric+"' AND "
+cSQL += "BE4_TIPREG = '"+cTipReg+"' AND "
+cSQL += "BE4_DATPRO <> ''           AND "
+cSQL += "'" + dtos(dDataAnalise) + "' >= BE4_DATPRO AND "
+cSQL += "( '"+dtos(dDataAnalise)+"' <= BE4_DTALTA OR BE4_DTALTA = '"+Space(8)+"' ) AND "
+cSQL += "BE4_SITUAC = '1' AND "
+cSQL += "D_E_L_E_T_ = ''"
+
+PLSQuery(cSQL,"PLSUSRINTE")
+
+If  Empty(cHorPro)
+    lInternado := !PLSUSRINTE->(Eof())
+Else
+    While ! PLSUSRINTE->(Eof())
+       If  ((dtos(dDataAnalise) + cHorPro) >= dtos(PLSUSRINTE->BE4_DATPRO) + PLSUSRINTE->BE4_HORPRO) .and. ;
+          ((dtos(PLSUSRINTE->BE4_DTALTA) + PLSUSRINTE->BE4_HRALTA) == space(12)  .or. ;
+           ((dtos(dDataAnalise) + cHorPro) <= dtos(PLSUSRINTE->BE4_DTALTA) + PLSUSRINTE->BE4_HRALTA))
+           lInternado := .T.
+           exit
+       Endif
+       PLSUSRINTE->(dbSkip())
+    Enddo
+Endif
+If  lInternado
+    nPosBE4 := PLSUSRINTE->BE4__RECNO
+    BE4->(dbGoTo(nPosBE4))
+    aRetCam := {lInternado, BE4->BE4_CODOPE, BE4->BE4_CODLDP, BE4->BE4_CODPEG, BE4->BE4_NUMERO, BE4->BE4_PADINT}
+
+Else
+    aRetCam := {}
+Endif
+
+PLSUSRINTE->(DbCloseArea())
+RestArea(aArea)
+
+BE4->(DbGoTo(nRecBE4))
+BE4->(DbSetOrder(nOrdBE4))
+
+If  lCampos
+    Return(aRetCam)
+Else
+    Return(lInternado)
+Endif
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSGrvIEOL ³ Autor ³ Tulio Cesar          ³ Data ³ 01.10.2004 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³                                                               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Advanced Protheus                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Parametros ³ Nenhum                                                        ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSGrvIEOL(aCab,aIte,cNumSeq,cOpeSol)
+LOCAL nFor
+LOCAL nInd
+LOCAL aAux
+LOCAL cndConteu
+LOCAL cType
+DEFAULT cOpeSol := PlsIntPad()
+
+If PLSALIASEX("BSA")
+   //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+   //³ So inclui se nao existir													³
+   //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+   BSA->( DbSetOrder(1) )//BSA_FILIAL + BSA_NUMSEQ + BSA_IDENT
+   If !BSA->( MsSeek(xFilial("BSA")+cNumSeq+Space(len(BSA->BSA_NUMSEQ)-len(cNumSeq))+cOpeSol) )
+
+	   For nFor := 1 To Len(aCab)
+	       BSA->(RecLock("BSA",.T.))
+		       BSA->BSA_FILIAL := xFilial("BSA")
+		       BSA->BSA_NUMSEQ := cNumSeq
+		       BSA->BSA_IDENT  := "CAB"
+		       BSA->BSA_VARIAV := aCab[nFor,1]
+		       cType := ValType(aCab[nFor,2])
+		       Do Case
+		          Case cType == 'C'
+		          		cndConteu := aCab[nFor,2]
+		          Case cType == 'D'
+		          		cndConteu := DToC(aCab[nFor,2])
+		          Case cType == 'N'
+		          		cndConteu := AllTrim(Str(aCab[nFor,2]))
+		          Case cType == 'L'
+		                Iif(aCab[nFor,2],cndConteu := ".T.",cndConteu := ".F.")
+			   EndCase
+			   BSA->BSA_CONTEU := cndConteu
+	       	   If BSA->(FieldPos("BSA_OPESOL")) > 0 .And. !Empty(cOpeSol)
+			       BSA->BSA_OPESOL := cOpeSol
+			   EndIf
+	       BSA->(MsUnLock())
+	   Next
+
+	   For nFor := 1 To Len(aIte)
+	       aAux := aClone(aIte[nFor])
+	       For nInd := 1 To Len(aAux)
+	           BSA->(RecLock("BSA",.T.))
+		           BSA->BSA_FILIAL := xFilial("BSA")
+		           BSA->BSA_NUMSEQ := cNumSeq
+		           BSA->BSA_IDENT  := StrZero(nFor,3)
+		           BSA->BSA_VARIAV := aAux[nInd,1]
+			       cType := ValType(aAux[nInd,2])
+			       Do Case
+			          Case cType == 'C'
+			          		cndConteu := aAux[nInd,2]
+			          Case cType == 'D'
+			          		cndConteu := DToC(aAux[nInd,2])
+			          Case cType == 'N'
+			          		cndConteu := AllTrim(Str(aAux[nInd,2]))
+			          Case cType == 'L'
+		                    Iif(aAux[nFor,2],cndConteu := ".T.",cndConteu := ".F.")
+				   EndCase
+				   BSA->BSA_CONTEU := cndConteu
+	         	   If BSA->(FieldPos("BSA_OPESOL")) > 0 .And. !Empty(cOpeSol)
+			           BSA->BSA_OPESOL := cOpeSol
+     			   EndIf
+	           BSA->(MsUnLock())
+	       Next
+	   Next
+
+	EndIf
+
+Endif
+
+Return
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSVLDNIMP ³ Autor ³ Tulio Cesar          ³ Data ³ 13.01.2005 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Valida a existencia de um numero de impresso.                 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Advanced Protheus                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Parametros ³ Nenhum                                                        ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSVLDNIMP(cNumImp,cCodRda)
+LOCAL lRet		:= .T.
+LOCAL cSql
+LOCAL cOpeMov
+LOCAL cOpeUsr
+Local aArea  	:= GetArea()
+Local lMatAnt   := GetNewPar("MV_PLVAIMP","0") == "0"
+Local nX
+Default cCodRda := ""
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Ponto de entrada para validacao especifica do cliente                    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If  existblock("PLSVLDIM")
+    lRet := execblock("PLSVLDIM",.F.,.F.,{cNumImp,cCodRda})
+    Return(lRet)
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Se nao tiver nenhum dado retorna .T.                                     ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If Empty(cNumImp)
+   Return(lRet)
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Se tiver caractere invalido retorna .F.                                  ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+For nX := 1 To Len(AllTrim(cNumImp))
+
+	If (!IsAlpha(SubStr(AllTrim(cNumImp),nX,1))) .And. (!IsDigit(SubStr(AllTrim(cNumImp),nX,1)))
+		Alert(STR0231 + ': "' + SubStr(AllTrim(cNumImp),nX,1) + '".')
+		Return .F.
+	EndIf
+
+Next nX
+
+If  ! Empty(BA1->BA1_MATANT)
+    If !lMatAnt
+        cOpeUsr := BA1->BA1_CODINT
+    Else
+       	If  Len(alltrim(BA1->BA1_MATANT)) < 17
+	        cOpeUsr := '0' + Substr(BA1->BA1_MATANT,1,3)
+	    Else
+	        cOpeUsr := Substr(BA1->BA1_MATANT,1,4)
+	    EndIf
+	EndIf
+Else
+	cOpeUsr := BA1->BA1_CODINT
+EndIf
+// nao tirar esse plsintpad daqui. Daher(22/12/2005)
+If Empty(cOpeUsr)
+	cOpeUsr := PlsIntPad()
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Valida no BD5...                                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+cSql := "SELECT BD5_OPEUSR,BD5_MATANT,BD5_SITUAC FROM " + RetSqlName("BD5")
+cSql += " WHERE BD5_FILIAL = '" + xFilial("BD5") + "' "
+cSql += "   AND BD5_NUMIMP = '" + cNumImp        + "' "
+cSql += "   AND D_E_L_E_T_ = ' ' "
+PlsQuery(cSql, "TRB1")
+While ! TRB1->(eof())
+   If  ! Empty(TRB1->BD5_MATANT)
+       If !lMatAnt
+           cOpeMov := TRB1->BD5_OPEUSR
+       Else
+  	       If  Len(ALLTRIM(TRB1->BD5_MATANT)) < 17
+	    	   cOpeMov := '0' + Substr(TRB1->BD5_MATANT,1,3)
+           Else
+               cOpeMov := Substr(TRB1->BD5_MATANT,1,4)
+           EndIf
+       EndIf
+   Else
+       cOpeMov := TRB1->BD5_OPEUSR
+   EndIf
+   If  cOpeMov == cOpeUsr
+       If  TRB1->BD5_SITUAC == "2" .AND. lRet
+		   lRet := .T.
+       Else
+		   lRet := .F.
+       EndIf
+   EndIf
+   TRB1->(DbSkip())
+EndDo
+TRB1->(dbCloseArea())
+RestArea(aArea)
+
+If ! lRet
+   Help("",1,"EXISTCHAV")
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Valida no BE4...                                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lRet
+   cSql := "SELECT BE4_OPEUSR,BE4_MATANT,BE4_SITUAC FROM " + RetSqlName("BE4")
+   cSql += " WHERE BE4_FILIAL = '" + xFilial("BE4") + "' "
+   cSql += "   AND BE4_NUMIMP = '" + cNumImp        + "' "
+   cSql += "   AND D_E_L_E_T_ = ' ' "
+   PlsQuery(cSql, "TRB1")
+   While ! TRB1->(eof())
+      If  ! Empty(TRB1->BE4_MATANT)
+          If !lMatAnt
+              cOpeMov := TRB1->BE4_OPEUSR
+          Else
+	  	      If  Len(ALLTRIM(TRB1->BE4_MATANT)) < 17
+		          cOpeMov := '0' + Substr(TRB1->BE4_MATANT,1,3)
+		      Else
+		    	  cOpeMov := Substr(TRB1->BE4_MATANT,1,4)
+		      EndIf
+		  EndIf
+	  Else
+	      cOpeMov := TRB1->BE4_OPEUSR
+	  EndIf
+      If  cOpeMov == cOpeUsr
+	      If  BE4->BE4_SITUAC == "2" .AND. lRet
+	          lRet := .T.
+	      Else
+		      lRet := .F.
+		  EndIf
+      EndIf
+      TRB1->(DbSkip())
+   EndDo
+   TRB1->(dbCloseArea())
+   RestArea(aArea)
+
+   If ! lRet
+      Help("",1,"EXISTCHAV")
+   Endif
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Valida no BEA...                                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lRet
+   cSql := "SELECT BEA_OPEUSR,BEA_MATANT,BEA_NUMIMP FROM " + RetSqlName("BEA")
+   cSql += " WHERE BEA_FILIAL = '" + xFilial("BEA") + "' "
+   cSql += "   AND BEA_NUMIMP = '" + cNumImp        + "' "
+   cSql += "   AND D_E_L_E_T_ = ' ' "
+   PlsQuery(cSql, "TRB1")
+   While ! TRB1->(eof())
+      If  ! Empty(TRB1->BEA_MATANT)
+          If !lMatAnt
+              cOpeMov := TRB1->BEA_OPEUSR
+          Else
+		      If  Len(ALLTRIM(TRB1->BEA_MATANT)) < 17
+		    	  cOpeMov := '0' + Substr(TRB1->BEA_MATANT,1,3)
+              Else
+		 	      cOpeMov := Substr(TRB1->BEA_MATANT,1,4)
+    		  EndIf
+		  EndIf
+      Else
+		  cOpeMov := TRB1->BEA_OPEUSR
+      EndIf
+      If  cOpeMov == cOpeUsr
+          lRet := .F.
+          Exit
+	  EndIf
+	  TRB1->(DbSkip())
+   EndDo
+   TRB1->(dbCloseArea())
+   RestArea(aArea)
+
+   If ! lRet
+      Help("",1,"EXISTCHAV")
+   Endif
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fim da rotina...                                                         ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Return(lRet)
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSPROXIMP ³ Autor ³ Tulio Cesar          ³ Data ³ 10.03.2005 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Retorna proximo numero do impresso.                           ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Advanced Protheus                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Parametros ³ Nenhum                                                        ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSPROXIMP()
+LOCAL cImpresso
+LOCAL nOrdBEA := BEA->(IndexOrd())
+LOCAL nRecBEA := BEA->(Recno())
+LOCAL cFilBEA := xFilial("BEA")
+LOCAL nLenNum := Len(BEA->BEA_NUMIMP)
+
+BEA->(DbSetOrder(9))
+BEA->(MsSeek(cFilBEA+Replicate("9",nLenNum),.T.))
+BEA->(DbSkip(-1))
+
+If BEA->(Eof())
+   cImpresso := StrZero(1,nLenNum)
+Else
+   cImpresso := StrZero(Val(BEA->BEA_NUMIMP)+1,nLenNum)
+Endif
+
+BEA->(DbSetOrder(nOrdBEA))
+BEA->(DbGoTo(nRecBEA))
+
+Return(cImpresso)
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSRTCRDAO ³ Autor ³ Tulio Cesar          ³ Data ³ 01.04.2005 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Retorna a partir de uma operadora destino seu codigo como RDA ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Advanced Protheus                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Parametros ³ Nenhum                                                        ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSRTCRDAO(cOpeDes,cCodProf)
+LOCAL cMsg    	 := ""
+LOCAL cCodRda 	 := ""
+LOCAL cCodLoc 	 := ""
+LOCAL cCodEsp 	 := ""
+LOCAL cCodSol 	 := ""
+LOCAL cTipPre  	 := ""
+LOCAL cTipRda 	 := ""
+LOCAL lOK     	 := .F.
+LOCAL bRet    	 := { || {lOK,cMsg,cCodRda,cCodLoc,cCodEsp,cCodSol,cTipPre,cTipRda} }
+DEFAULT cCodProf := "999999"
+
+BAU->( DbSetOrder(7) )//BAU_FILIAL + BAU_CODOPE
+If BAU->( MsSeek(xFilial("BAU")+cOpeDes) )
+   cCodRda := BAU->BAU_CODIGO
+   cTipPre := BAU->BAU_TIPPRE
+   cTipRda := BAU->BAU_TIPPE
+   BB8->( DbSetOrder(1) )//BB8_FILIAL + BB8_CODIGO + BB8_CODINT + BB8_CODLOC + BB8_LOCAL
+   If BB8->( MsSeek(xFilial("BB8")+BAU->BAU_CODIGO) )
+      cCodLoc := BB8->BB8_CODLOC
+      BAX->( DbSetOrder(1) )//BAX_FILIAL + BAX_CODIGO + BAX_CODINT + BAX_CODLOC + BAX_CODESP + BAX_CODSUB
+      If BAX->( MsSeek(xFilial("BAX")+BAU->BAU_CODIGO+BB8->BB8_CODINT+BB8->BB8_CODLOC) )
+         cCodEsp := BAX->BAX_CODESP
+
+	     BB0->( DbSetOrder(5) ) //BB0_FILIAL + BB0_CODORI
+         If !Empty(cCodProf) .And. Val(cCodProf) <> 0
+	         If BB0->( MsSeek(xFilial("BB0")+cCodProf) )
+	            lOK     := .T.
+	         	cCodSol := BB0->BB0_CODIGO
+	         EndIf
+		 EndIf
+
+         If !lOK
+         	If BB0->( MsSeek(xFilial("BB0")+cOpeDes+"999999") )
+	            lOK     := .T.
+         		cCodSol := BB0->BB0_CODIGO
+         	Else
+	          cMsg := STR0046+cOpeDes+STR0047 //"Unimed Destino ["###"] sem solicitante padrao cadastrado."
+         	EndIf
+         EndIf
+
+      Else
+         cMsg := STR0046+cOpeDes+STR0049 //"Unimed Destino ["###"] cadastrada como RDA sem especialidade."
+      Endif
+   Else
+      cMsg := STR0046+cOpeDes+STR0050 //"Unimed Destino ["###"] cadastrada como RDA sem local de atendimento."
+   Endif
+Else
+   cMsg    := STR0046+cOpeDes+STR0051 //"Unimed Destino ["###"] nao cadastrada como RDA."
+Endif
+
+Return(Eval(bRet))
+
+Function PLSGTESPP(cCodRda)
+LOCAL nOrdBBF := BBF->(IndexOrd())
+LOCAL nRecBBF := BBF->(Recno())
+LOCAL nOrdBAQ := BAQ->(IndexOrd())
+LOCAL nRecBAQ := BAQ->(Recno())
+LOCAL cCodEsp := ""
+LOCAL cNomEsp := ""
+
+BBF->(DbSetOrder(1))
+If BBF->(DbSeek(xFilial("BBF")+cCodRda))
+   cCodEsp := BBF->BBF_CDESP
+   BAQ->(DbSetOrder(1))
+   If BAQ->(DbSeek(xFilial("BAQ")+PLSINTPAD()+cCodEsp))
+      cNomEsp := BAQ->BAQ_DESCRI
+   Endif
+Endif
+
+BBF->(DbSetOrder(nOrdBBF))
+BBF->(DbGoTo(nRecBBF))
+
+BAQ->(DbSetOrder(nOrdBAQ))
+BAQ->(DbGoTo(nRecBAQ))
+
+Return({cCodEsp,cNomEsp})
+
+
+Function PLSPosGOpe(cGruOpe,dDatPro)
+LOCAL lRet := .F.
+BGH->(DbSetOrder(1))
+If BGH->(MsSeek(xFilial("BGH")+cGruOpe))
+   While ! BGH->(Eof()) .And. BGH->(BGH_FILIAL+BGH_GRUOPE) == xFilial("BGH")+cGruOpe
+
+         If ( dtos(dDatPro) >= dtos(BGH->BGH_DATINI) ) .And. ;
+            ( dtos(dDatPro) <= dtos(BGH->BGH_DATFIN) .Or. Empty(BGH->BGH_DATFIN) )
+            lRet := .T.
+            Exit
+         Endif
+
+   BGH->(DbSkip())
+   Enddo
+Endif
+Return(lRet)
+
+
+Function PLSEXCPEG(bBlock)
+LOCAL cAliasPri
+LOCAL cSQL
+LOCAL cChaveGuia
+LOCAL lExcPEG := .T.
+Local aArea := GetArea()
+DEFAULT bBlock := { || .T. }
+
+If BCI->BCI_FASE == "4"
+   Return
+Endif
+
+BCL->(DbSetOrder(1))
+BCL->(MsSeek(xFilial("BCL")+BCI->(BCI_CODOPE+BCI_TIPGUI)))
+cAliasPri := BCL->BCL_ALIAS
+
+cSQL := "SELECT R_E_C_N_O_ AS REG FROM "+RetSQLName(cAliasPri)+" WHERE "
+cSQL += cAliasPri+"_FILIAL = '"+xFilial(cAliasPri)+"' AND "
+cSQL += cAliasPri+"_CODOPE = '"+BCI->BCI_CODOPE+"' AND "
+cSQL += cAliasPri+"_CODLDP = '"+BCI->BCI_CODLDP+"' AND "
+cSQL += cAliasPri+"_CODPEG = '"+BCI->BCI_CODPEG+"' AND "
+cSQL += "D_E_L_E_T_ = '' "
+cSQL += "ORDER BY "+cAliasPri+"_FILIAL, "+cAliasPri+"_CODOPE, "+cAliasPri+"_CODLDP, "+cAliasPri+"_CODPEG, "+cAliasPri+"_FASE"
+
+PLSQuery(cSQL,"TrbFase")
+
+While ! TrbFase->(Eof())
+      DbSelectArea(cAliasPri)
+      DbGoTo(TrbFase->REG)
+
+      If ! Empty(bBlock)
+         If ! Eval(bBlock)
+            TrbFase->(DbSkip())
+            lExcPEG := .F.
+            Loop
+         Endif
+      Endif
+
+      cChaveGuia := &(cAliasPri+"->"+cAliasPri+"_CODOPE")+&(cAliasPri+"->"+cAliasPri+"_CODLDP")+;
+                    &(cAliasPri+"->"+cAliasPri+"_CODPEG")+&(cAliasPri+"->"+cAliasPri+"_NUMERO")+&(cAliasPri+"->"+cAliasPri+"_ORIMOV")
+
+      BD6->(DbSetOrder(1))
+      While BD6->(DbSeek(xFilial("BD6")+cChaveGuia))
+            BD6->(RecLock("BD6",.F.))
+            BD6->(DbDelete())
+            BD6->(MsUnLock())
+      Enddo
+
+      BD7->(DbSetOrder(1))
+      While BD7->(DbSeek(xFilial("BD7")+cChaveGuia))
+            BD7->(RecLock("BD7",.F.))
+            BD7->(DbDelete())
+            BD7->(MsUnLock())
+      Enddo
+
+      BDU->(DbSetOrder(2))
+      While BDU->(MsSeek(xFilial("BDU")+cChaveGuia))
+            BDU->(RecLock("BDU",.F.))
+            BDU->(DbDelete())
+            BDU->(MsUnLock())
+      Enddo
+
+      BDX->(DbSetOrder(3))
+      While BDX->(MsSeek(xFilial("BDX")+cChaveGuia))
+            BDX->(RecLock("BDX",.F.))
+            BDX->(DbDelete())
+            BDX->(MsUnLock())
+      Enddo
+
+      &(cAliasPri)->(RecLock(cAliasPri,.F.))
+      &(cAliasPri)->(DbDelete())
+      &(cAliasPri)->(MsUnLock())
+
+TrbFase->(DbSkip())
+Enddo
+
+TrbFase->(DbCloseArea())
+RestArea(aArea)
+
+If lExcPEG
+   BCI->(RecLock("BCI",.F.))
+   BCI->(DbDelete())
+   BCI->(MsUnLock())
+Endif
+
+Return
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSRTCCOMP ³ Autor ³ Tulio Cesar          ³ Data ³ 09.05.2005 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Retorna a camera de compensacao padrao EDI de uma operadora   ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Advanced Protheus                                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Parametros ³ Nenhum                                                        ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSRTCCOMP(cOpeOri)
+LOCAL nOrdBA0    := BA0->(IndexOrd())
+LOCAL nRecBA0    := BA0->(Recno())
+LOCAL nOrdBA2    := BA2->(IndexOrd())
+LOCAL nRecBA2    := BA2->(Recno())
+LOCAL cCamComCad := Space(03)
+LOCAL cCamComEDI := Space(03)
+
+BA0->(DbSetOrder(1))
+If BA0->(DbSeek(xFilial("BA0")+cOpeOri))
+   If     BA0->(FieldPos("BA0_CAMCOM")) > 0 .And. ! Empty(BA0->BA0_CAMCOM)
+          cCamComCad := BA0->BA0_CAMCOM
+   ElseIf ! Empty(BA0->BA0_GRUOPE)
+          BA2->(DbSetOrder(1))
+          If BA2->(DbSeek(xFilial("BA2")+BA0->BA0_GRUOPE)) .And. BA2->(FieldPos("BA2_CAMCOM")) > 0 .And. ! Empty(BA2->BA2_CAMCOM)
+             cCamComCad := BA2->BA2_CAMCOM
+          Endif
+   Endif
+Endif
+
+If ! Empty(cCamComCad)
+   BUO->(DbSetOrder(1))
+   If BUO->(DbSeek(xFilial("BUO")+cCamComCad)) .And. BUO->(FieldPos("BUO_CODEDI")) > 0 .And. ! Empty(BUO->BUO_CODEDI)
+      cCamComEDI := BUO->BUO_CODEDI
+   Endif
+Endif
+
+BA0->(DbSetOrder(nOrdBA0))
+BA0->(DbGoTo(nRecBA0))
+BA2->(DbSetOrder(nOrdBA2))
+BA2->(DbGoTo(nRecBA2))
+
+Return(cCamComEDI)
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Objeto     ³ PLSNOTXBDH ³ Autor ³ Tulio Cesar          ³ Data ³ 12.10.2005 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Atualiza dados da nota a partir de um determinado BDH         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Quando faturar ou cancelar o faturamento baseado no BDH       ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+
+O BDH DEVE ESTAR POSICIONADO!!!
+
+/*/
+Function PLSNOTXBDH(cStatus,cOpeFat,cNumFat,aNumSE1,lInterc,lAtuBDH,cTipCob,nPosIntTit)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Salva dados...                                                           ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+LOCAL nOrdBD6 := BD6->(IndexOrd())
+LOCAL nRecBD6 := BD6->(Recno())
+LOCAL nOrdBD5 := BD5->(IndexOrd())
+LOCAL nRecBD5 := BD5->(Recno())
+LOCAL nOrdBE4 := BE4->(IndexOrd())
+LOCAL nRecBE4 := BE4->(Recno())
+LOCAL nOrdBEA := BEA->(IndexOrd())
+Local nRecBEA := BEA->(Recno())
+
+LOCAL aCabUpt := {}
+LOCAL nPos
+LOCAL nFor
+LOCAL cPrefixo	:= aNumSe1[1]
+LOCAL cTitulo	:= aNumSe1[2]
+LOCAL cParcela	:= aNumSe1[3]
+LOCAL cTipoTit	:= aNumSe1[4]
+LOCAL cKeyBDH 	:= ""
+LOCAL cKeyBD6 	:= ""
+LOCAL cUpStatem	:= ""
+LOCAL nOrdem	:= 12
+LOCAL lFieldsNDC := BD6->(FieldPos("BD6_PRENDC")) > 0 .And. BD6->(FieldPos("BD6_NUMNDC")) > 0  .And. ;
+					BD6->(FieldPos("BD6_TIPNDC")) > 0 .And. BD6->(FieldPos("BD6_PARNDC")) > 0  .And. ;
+					BD5->(FieldPos("BD5_PRENDC")) > 0 .And. BD5->(FieldPos("BD5_NUMNDC")) > 0  .And. ;
+					BD5->(FieldPos("BD5_TIPNDC")) > 0 .And. BD5->(FieldPos("BD5_PARNDC")) > 0  .And. ;
+					BE4->(FieldPos("BE4_PRENDC")) > 0 .And. BE4->(FieldPos("BE4_NUMNDC")) > 0  .And. ;
+					BE4->(FieldPos("BE4_TIPNDC")) > 0 .And. BE4->(FieldPos("BE4_PARNDC")) > 0  .And. ;
+					BDH->(FieldPos("BDH_PRENDC")) > 0 .And. BDH->(FieldPos("BDH_NUMNDC")) > 0  .And. ;
+					BDH->(FieldPos("BDH_TIPNDC")) > 0 .And. BDH->(FieldPos("BDH_PARNDC")) > 0  .And. ;
+					BEA->(FieldPos("BEA_PRENDC")) > 0 .And. BEA->(FieldPos("BEA_NUMNDC")) > 0  .And. ;
+					BEA->(FieldPos("BEA_TIPNDC")) > 0 .And. BEA->(FieldPos("BEA_PARNDC")) > 0
+
+DEFAULT lAtuBDH := .T.
+DEFAULT cTipCob := ''
+DEFAULT nPosIntTit := 0
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Atualiza dados do BDH...                                                 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lAtuBDH
+	BDH->(RecLock("BDH",.F.))
+	BDH->BDH_STATUS := cStatus
+	BDH->BDH_OPEFAT := cOpeFat
+	BDH->BDH_NUMFAT := cNumFat
+	If ((cTipCob == '3' .And. nPosIntTit == 1) .Or. (cTipCob == '1'))  .And. lFieldsNDC
+		BDH->BDH_PRENDC := cPrefixo
+		BDH->BDH_NUMNDC := cTitulo
+		BDH->BDH_PARNDC := cParcela
+		BDH->BDH_TIPNDC := cTipoTit
+	Else
+		BDH->BDH_PREFIX := cPrefixo
+		BDH->BDH_NUMTIT := cTitulo
+		BDH->BDH_PARCEL := cParcela
+		BDH->BDH_TIPTIT := cTipoTit
+	EndIf
+	BDH->(MsUnLock())
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Atualiza dados de todos os BD6s relacionados a este BDH... (inclusive seu cabecalho que pode ser BD5 ou BE4) ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+SIX->( dbSetorder(01) )
+If cPaisLOC <> "BRA" .And. SIX->( dbSeek("BD6L") )
+	cKeyBDH := BDH->(BDH_CODINT+BDH_CODEMP+BDH_MATRIC+BDH_TIPREG+BDH_ANOFT+BDH_MESFT+BDH_LANCF+BDH_SEQPF)
+	cKeyBD6 := "BD6->(BD6_FILIAL+BD6_OPEUSR+BD6_CODEMP+BD6_MATRIC+BD6_TIPREG+BD6_ANOPAG+BD6_MESPAG+BD6_LANCF+BD6_SEQPF)"
+	nOrdem  := 21
+Else
+	cKeyBDH := BDH->(BDH_CODINT+BDH_CODEMP+BDH_MATRIC+BDH_TIPREG+BDH_ANOFT+BDH_MESFT+BDH_SEQPF)
+	cKeyBD6 := "BD6->(BD6_FILIAL+BD6_OPEUSR+BD6_CODEMP+BD6_MATRIC+BD6_TIPREG+BD6_ANOPAG+BD6_MESPAG+BD6_SEQPF)"
+	nOrdem  := 12
+EndIf
+
+BD6->(DbSetOrder(nOrdem))
+If BD6->(MsSeek(xFilial("BD6")+cKeyBDH))
+	While ! BD6->(Eof()) .And. &cKeyBD6 ==	xFilial("BD6") + cKeyBDH .And. BD6->BD6_SITUAC <> "3"
+		BD6->(RecLock("BD6",.F.))
+			BD6->BD6_STAFAT := cStatus
+			BD6->BD6_OPEFAT := cOpeFat
+			BD6->BD6_NUMFAT := cNumFat
+			If ((cTipCob == '3' .And. nPosIntTit == 1) .Or. (cTipCob == '1'))  .And. lFieldsNDC
+				BD6->BD6_PRENDC := cPrefixo
+				BD6->BD6_NUMNDC := cTitulo
+				BD6->BD6_PARNDC := cParcela
+				BD6->BD6_TIPNDC := cTipoTit
+			Else
+				BD6->BD6_PREFIX := cPrefixo
+				BD6->BD6_NUMTIT := cTitulo
+				BD6->BD6_PARCEL := cParcela
+				BD6->BD6_TIPTIT := cTipoTit
+			EndIf
+		BD6->(MsUnLock())
+
+		nPos := Ascan(aCabUpt,{|x| x[1] == BD6->(BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV)})
+
+		If nPos == 0
+			AaDd(aCabUpt,{BD6->(BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV),BD6->BD6_ORIMOV,BD6->(BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO)})
+		Endif
+
+		cUpStatem := " UPDATE " +RetSQLName("BEA")
+		If ((cTipCob == '3' .And. nPosIntTit == 1) .Or. (cTipCob == '1'))  .And. lFieldsNDC
+			cUpStatem += " Set	BEA_PRENDC = '" + cPrefixo	+ "',"
+			cUpStatem += "		BEA_NUMNDC = '" + cTitulo 	+ "',"
+			cUpStatem += "		BEA_PARNDC = '" + cParcela	+ "',"
+			cUpStatem += "		BEA_TIPNDC = '" + cTipoTit	+ "'"
+		Else
+			cUpStatem += " Set	BEA_PREFIX = '" + cPrefixo	+ "',"
+			cUpStatem += "		BEA_NUMTIT = '" + cTitulo 	+ "',"
+			cUpStatem += "		BEA_PARCEL = '" + cParcela	+ "',"
+			cUpStatem += "		BEA_TIPTIT = '" + cTipoTit	+ "'"
+		Endif
+		cUpStatem += " Where "
+		cUpStatem += "		BEA_FILIAL = '" + xFilial("BEA")  + "' And "
+		cUpStatem += "		BEA_OPEUSR = '" + BD6->BD6_OPEUSR + "' And "
+		cUpStatem += "		BEA_CODEMP = '" + BD6->BD6_CODEMP + "' And "
+		cUpStatem += "		BEA_MATRIC = '" + BD6->BD6_MATRIC + "' And "
+		cUpStatem += "		BEA_TIPREG = '" + BD6->BD6_TIPREG + "' And "
+		cUpStatem += "		BEA_ANOAUT = '" + BD6->BD6_ANOPAG + "' And "
+		cUpStatem += "		BEA_MESAUT = '" + BD6->BD6_MESPAG + "' And "
+		cUpStatem += "		BEA_NUMGUI = '" + BD6->BD6_NUMERO + "' And "
+		cUpStatem += "		BEA_DATPRO = '" + DTOS(BD6->BD6_DATPRO) + "' And "
+		cUpStatem += "		BEA_HORPRO = '" + BD6->BD6_HORPRO + "'"
+		TCSqlExec(cUpStatem)
+
+		BD6->(DbSkip())
+	Enddo
+Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Atualiza os cabecalhos...                                                                                    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+For nFor := 1 To Len(aCabUpt)
+	If aCabUpt[nFor,2] == "1" //Guia de consulta ou servico ou sejas BD5
+		BD5->(DbSetOrder(1))
+		If BD5->(DbSeek(xFilial("BD5")+aCabUpt[nFor,3]))
+			BD5->(RecLock("BD5",.F.))
+			BD5->BD5_STAFAT := cStatus
+			BD5->BD5_OPEFAT := cOpeFat
+			BD5->BD5_NUMFAT := cNumFat
+			If ((cTipCob == '3' .And. nPosIntTit == 1) .Or. (cTipCob == '1'))  .And. lFieldsNDC
+				BD5->BD5_PRENDC := cPrefixo
+				BD5->BD5_NUMNDC := cTitulo
+				BD5->BD5_PARNDC := cParcela
+				BD5->BD5_TIPNDC := cTipoTit
+			Else
+				BD5->BD5_PREFIX := cPrefixo
+				BD5->BD5_NUMTIT := cTitulo
+				BD5->BD5_PARCEL := cParcela
+				BD5->BD5_TIPTIT := cTipoTit
+			EndIf
+			BD5->(MsUnLock())
+		Else
+			Conout("PLSNOTXBDH - "+STR0175+" ["+aCabUpt[nFor,1]+"]") //"Falha ao localizar cabecalho da guia do BD5 chave do BD6"
+		Endif
+	Else
+		BE4->(DbSetOrder(1))
+		If BE4->(DbSeek(xFilial("BE4")+aCabUpt[nFor,3]))
+			BE4->(RecLock("BE4",.F.))
+			BE4->BE4_STAFAT := cStatus
+			BE4->BE4_OPEFAT := cOpeFat
+			BE4->BE4_NUMFAT := cNumFat
+			If ((cTipCob == '3' .And. nPosIntTit == 1) .Or. (cTipCob == '1'))  .And. lFieldsNDC
+				BE4->BE4_PRENDC := cPrefixo
+				BE4->BE4_NUMNDC := cTitulo
+				BE4->BE4_PARNDC := cParcela
+				BE4->BE4_TIPNDC := cTipoTit
+			Else
+				BE4->BE4_PREFIX := cPrefixo
+				BE4->BE4_NUMTIT := cTitulo
+				BE4->BE4_PARCEL := cParcela
+				BE4->BE4_TIPTIT := cTipoTit
+			EndIf
+			BE4->(MsUnLock())
+		Else
+			Conout("PLSNOTXBDH - "+STR0176+" ["+aCabUpt[nFor,1]+"]") //"Falha ao localizar cabecalho da guia do BE4 chave do BD6"
+		Endif
+	Endif
+Next
+
+If  ExistBlock("PLSPTXDH")
+	ExecBlock("PLSPTXDH",.F.,.F.,{cStatus,cOpeFat,cNumFat,cPrefixo+cTitulo+cParcela+cTipoTit,lInterc,lAtuBDH,aCabUpt})
+Endif
+
+BD6->(DbSetOrder(nOrdBD6))
+BD6->(DbGoTo(nRecBD6))
+
+BD5->(DbSetOrder(nOrdBD5))
+BD5->(DbGoTo(nRecBD5))
+
+BE4->(DbSetOrder(nOrdBE4))
+BE4->(DbGoTo(nRecBE4))
+
+BEA->(DbSetOrder(nOrdBEA))
+BEA->(DbGoTo(nRecBEA))
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fim da rotina...                                                                                             ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Return
+
+
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Funcao     ³ PLSATUFATA ³ Autor ³ Tulio Cesar          ³ Data ³ 13.10.2005 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Atualiza faturas ja geradas com novo conceito de apontar nas  ³±±
+±±³            ³ guias dados da fatura que antes somente existiam no BDH       ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Uso        ³ Programa batch para ser executado                             ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³             ATUALIZACOES SOFRIDAS DESDE A CONSTRU€AO INICIAL               ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Programador ³ Data   ³ BOPS ³  Motivo da Altera‡„o                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSATUFATA
+LOCAL aSays     := {}
+LOCAL aButtons  := {}
+LOCAL cCadastro := STR0052 //"Atualizacao em faturas geradas de dados faturados nas guias e eventos"
+
+aadd(aButtons, { 1,.T.,{|| MsAguarde({|| ProcBDHNota() }, cCadastro, "", .T.) , FechaBatch() }} )
+aadd(aButtons, { 2,.T.,{|| FechaBatch() }} )
+
+aadd(aSays,STR0053) //"Este programa processa faturas geradas e atualiza nas guias e eventos"
+aadd(aSays,STR0054) //"dados que eram somente atualizados no arquivo BDH."
+aadd(aSays,"")
+aadd(aSays,STR0055) //"Somente deve ser executado uma unica vez e preferencialmente"
+aadd(aSays,STR0056) //"ao final do expediente."
+
+FormBatch( cCadastro, aSays, aButtons,, 200 )
+
+Return
+
+Static Function ProcBDHNota()
+LOCAL nUltimo := BDH->(RecCount())
+
+BDH->(DbSetOrder(0))
+BDH->(DbGoBottom())
+While ! BDH->(Eof())
+
+      MsProcTXT(STR0057+AllTrim(Str(BDH->(Recno()),6))+" / "+AllTrim(Str(nUltimo,6))) //"Analisando registro "
+
+      If BDH->BDH_STATUS == "0" //Foi faturada...
+         PLSNOTXBDH(BDH->BDH_STATUS,BDH->BDH_OPEFAT,BDH->BDH_NUMFAT,{BDH->BDH_PREFIX,BDH->BDH_NUMTIT,BDH->BDH_PARCEL,BDH->BDH_TIPTIT},If(BDH->BDH_INTERC=="1",.T.,.F.),.F.)
+      Endif
+
+BDH->(DbSkip())
+Enddo
+
+MsgStop(STR0058) //"Processamento concluido."
+
+
+Return
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Funcao     ³ PLSAnaCM   ³ Autor ³ Tulio Cesar          ³ Data ³ 16.12.2005 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Analisa uma guia medica e procura por inconsistencias         ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSAnaCM(aSuperRecno,lLerGuia,lPosicione,cChaveGuia,cOriMov,aCriticas,lCorrigir)
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Define variaveis...                                                                                          ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+LOCAL nForItem
+LOCAL nForSubItem
+LOCAL cFase
+LOCAL cSituac
+LOCAL cChavePeg
+LOCAL cMatricUsr
+LOCAL cNumFat
+LOCAL cNumSe1
+LOCAL cTipPre
+LOCAL cSeqPF
+LOCAL cCodEsp
+LOCAL cCodOpe
+LOCAL cANOMES
+LOCAL nOrdBD5        := BD5->(IndexOrd())
+LOCAL nRecBD5        := BD5->(Recno())
+LOCAL nOrdBE4        := BE4->(IndexOrd())
+LOCAL nRecBE4        := BE4->(Recno())
+LOCAL nOrdBD6        := BD6->(IndexOrd())
+LOCAL nRecBD6        := BD6->(Recno())
+LOCAL nOrdBD7        := BD7->(IndexOrd())
+LOCAL nRecBD7        := BD7->(Recno())
+LOCAL nOrdBCI        := BCI->(IndexOrd())
+LOCAL nRecBCI        := BCI->(Recno())
+LOCAL nOrdBAG        := BAG->(IndexOrd())
+LOCAL nRecBAG        := BAG->(Recno())
+LOCAL nOrdBDH        := BDH->(IndexOrd())
+LOCAL nRecBDH        := BDH->(Recno())
+LOCAL nOrdBI3        := BI3->(IndexOrd())
+LOCAL nRecBI3        := BI3->(Recno())
+LOCAL nOrdBA0        := BA0->(IndexOrd())
+LOCAL nRecBA0        := BA0->(Recno())
+LOCAL cDigito        := ""
+
+LOCAL cClaINS
+
+LOCAL cAliasCab
+LOCAL aRetAnalise    := {}
+LOCAL bRest          := { || BD5->(DbGoTo(nRecBD5)), BD5->(DbSetOrder(nOrdBD5)), BE4->(DbGoTo(nRecBE4)), BE4->(DbSetOrder(nOrdBE4)), ;
+                           BD6->(DbGoTo(nRecBD6)), BD6->(DbSetOrder(nOrdBD6)), BD7->(DbGoTo(nRecBD7)), BD7->(DbSetOrder(nOrdBD7)) ,;
+                           BCI->(DbGoTo(nRecBCI)), BCI->(DbSetOrder(nOrdBCI)), BAG->(DbGoTo(nRecBAG)), BAG->(DbSetOrder(nOrdBAG)) ,;
+                           BDH->(DbGoTo(nRecBDH)), BDH->(DbSetOrder(nOrdBDH)), BI3->(DbGoTo(nRecBI3)), BI3->(DbSetOrder(nOrdBI3)) ,;
+                           BA0->(DbGoTo(nRecBA0)), BA0->(DbSetOrder(nOrdBA0)) }
+
+LOCAL lChkData       := .F.
+LOCAL lGerarLog  := GetNewPar("MV_PLSLGMF","0") == "1"
+LOCAL cArqLog    := "PLSLGMF.LOG"
+LOCAL lBQC_CLAINS := BQC->(FieldPos("BQC_CLAINS")) > 0
+LOCAL lBD7_CLAINS := BD7->(FieldPos("BD7_CLAINS")) > 0
+DEFAULT aSuperRecno  := {}
+DEFAULT lLerGuia     := .T.
+DEFAULT lPosicione   := .F.
+DEFAULT aCriticas    := {}
+DEFAULT lCorrigir    := .F.
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Caso tenha que ler a guia e monta a SuperRecnos... aconselhavel para programa bath da base toda              ³
+//³ No caso da mudanca de fase o aSuperRecno  ja vai vir com os dados para ganhar performance...                 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Analisa tipo de guia que pode ser consulta/servico ou GIH                                                    ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If     cOriMov == "1" .OR. cOriMov == "3"
+       cAliasCab := "BD5"
+       lChkData  := .T.
+ElseIf cOriMov == "2"
+       cAliasCab := "BE4"
+       lChkData  := .F.
+Else
+   //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+   //³ Guia invalida!!!                                                                                             ³
+   //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+   IncluiCritica(aCriticas,lLerGuia,STR0059,"","","","") //"O campo ORIMOV nao esta com o conteudo valido que seria 1 ou 2"
+   Return(aCriticas)
+Endif
+
+If lGerarLog
+   PlsLogFil(Space(03)+"-> "+STR0177+" 4             -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //"analise erro controlado"###" Segundo(s)"
+   nHorIni := Seconds()
+Endif
+
+
+If lLerGuia
+   //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+   //³ Posiciona ou nao na guia...                                                                                  ³
+   //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+   If lPosicione
+      &(cAliasCab)->(DbSetOrder(1))
+      lGuiaFound := &(cAliasCab)->(DbSeek(xFilial(cAliasCab)+cChaveGuia+cOriMov))
+   Else
+      lGuiaFound := .T.
+      cChaveGuia := &(cAliasCab+"->"+cAliasCab+"_CODOPE")+&(cAliasCab+"->"+cAliasCab+"_CODLDP")+&(cAliasCab+"->"+cAliasCab+"_CODPEG")+&(cAliasCab+"->"+cAliasCab+"_NUMERO")
+   Endif
+   //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+   //³ Se achou monta os dados...                                                                                   ³
+   //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+   If lGuiaFound
+
+      aSuperRecno := {cAliasCab,&(cAliasCab)->(Recno()),{},{}}
+
+      BD6->(DbSetOrder(1))
+      If BD6->(DbSeek(xFilial("BD6")+cChaveGuia+cOriMov))
+         While ! BD6->(Eof()) .And. BD6->(BD6_FILIAL+BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO+BD6_ORIMOV) == ;
+                                     xFilial("BD6")+cChaveGuia+cOriMov
+
+               aadd(aSuperRecno[3],BD6->(Recno()))
+
+               BD7->(DbSetOrder(1))
+               If BD7->(DbSeek(xFilial("BD7")+cChaveGuia+cOriMov+BD6->BD6_SEQUEN))
+                  While ! BD7->(Eof()) .And. BD7->(BD7_FILIAL+BD7_CODOPE+BD7_CODLDP+BD7_CODPEG+BD7_NUMERO+BD7_ORIMOV+BD7_SEQUEN) == ;
+                                              xFilial("BD7")+cChaveGuia+cOriMov+BD6->BD6_SEQUEN
+
+                        AaDd(aSuperRecno[4],BD7->(Recno()))
+
+                  BD7->(DbSkip())
+                  Enddo
+               Else
+                  //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+                  //³ Nao existem subitens para o evento da guia...                                                                ³
+                  //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+                  IncluiCritica(aCriticas,lLerGuia,STR0060,"","","","") //"SubItens (BD7) nao encontratos para o evento "
+               Endif
+
+         BD6->(DbSkip())
+         Enddo
+      Else
+         //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+         //³ Nao existem eventos para a guia                                                                              ³
+         //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+         IncluiCritica(aCriticas,lLerGuia,STR0061,"","","","") //"Eventos (BD6) nao encontratos para a guia "
+      Endif
+   Else
+      //ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+      //³ Guia invalida!!!                                                                                             ³
+      //ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+      IncluiCritica(aCriticas,lLerGuia,STR0062+STR0063,"","","","") //"Guia"###" invalida"
+   Endif
+Endif
+
+DbSelectArea(aSuperRecno[1])
+DbGoTo(aSuperRecno[2])
+
+If lGerarLog
+   PlsLogFil(Space(03)+"-> "+STR0177+" 5             -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //"analise erro controlado"###" Segundo(s)"
+   nHorIni := Seconds()
+Endif
+
+
+If ( cOriMov == "1" ) .Or. (cOriMov == "3") .OR.  ;
+   ( cOriMov == "2" .And. &(cAliasCab+"->"+cAliasCab+"_FASE") == "3" .And. ;
+     &(cAliasCab+"->"+cAliasCab+"_SITUAC") == "1" )
+   If Empty(&(cAliasCab+"->"+cAliasCab+"_DATPRO"))
+      IncluiCritica(aCriticas,lLerGuia,STR0064,"","","","") //"Data em branco na guia"
+   Endif
+Endif
+
+If Empty(&(cAliasCab+"->"+cAliasCab+"_ANOPAG"))
+   IncluiCritica(aCriticas,lLerGuia,STR0065,"","","","") //"ANOPAG em branco na guia"
+Endif
+
+If Empty(&(cAliasCab+"->"+cAliasCab+"_MESPAG"))
+   IncluiCritica(aCriticas,lLerGuia,STR0066,"","","","") //"MESPAG em branco na guia"
+Endif
+
+If ! &(cAliasCab+"->"+cAliasCab+"_TIPGUI") $ "01,02,03,04,05,06,10"
+   IncluiCritica(aCriticas,lLerGuia,STR0067+&(cAliasCab+"->"+cAliasCab+"_TIPGUI")+"]","","","","")           //"TIPGUI invalido na guia ["
+Endif
+
+cCodOpe := &(cAliasCab+"->"+cAliasCab+"_CODOPE")
+cFase   := &(cAliasCab+"->"+cAliasCab+"_FASE")
+cSituac := &(cAliasCab+"->"+cAliasCab+"_SITUAC")
+cTipPre := &(cAliasCab+"->"+cAliasCab+"_TIPPRE")
+cSeqPF  := &(cAliasCab+"->"+cAliasCab+"_SEQPF")
+cCodEsp := &(cAliasCab+"->"+cAliasCab+"_CODESP")
+
+BAQ->(DbSetOrder(1))
+If ! BAQ->(DbSeek(xFilial("BAQ")+cCodOpe+cCodEsp)) .AND. &(cAliasCab+"->"+cAliasCab+"_TIPGUI") <>"05"
+   IncluiCritica(aCriticas,lLerGuia,STR0068+cCodEsp+"]","","","","")               //"Especialidade da guia nao encontrada ["
+Endif
+
+If lGerarLog
+   PlsLogFil(Space(03)+"-> "+STR0177+" 6             -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //"analise erro controlado"###" Segundo(s)"
+   nHorIni := Seconds()
+Endif
+
+
+cMatricUsr := &(cAliasCab+"->"+cAliasCab+"_OPEUSR")+&(cAliasCab+"->"+cAliasCab+"_CODEMP")+&(cAliasCab+"->"+cAliasCab+"_MATRIC")+&(cAliasCab+"->"+cAliasCab+"_TIPREG")
+cDigito    := &(cAliasCab+"->"+cAliasCab+"_DIGITO")
+
+cNumFat := "" //NUMFAT
+cNumSe1 := "" //NUMSE1
+
+cANOMES := &(cAliasCab+"->"+cAliasCab+"_ANOPAG")+&(cAliasCab+"->"+cAliasCab+"_MESPAG")
+
+cChavePeg := &(cAliasCab+"->"+cAliasCab+"_CODOPE")+&(cAliasCab+"->"+cAliasCab+"_CODLDP")+&(cAliasCab+"->"+cAliasCab+"_CODPEG")
+BCI->(DbSetOrder(1))
+If ! BCI->(DbSeek(xFilial("BCI")+cChavePeg))
+   IncluiCritica(aCriticas,lLerGuia,STR0069,"","","","")               //"PEG nao existente para a guia"
+Endif
+
+If lGerarLog
+   PlsLogFil(Space(03)+"-> "+STR0177+" 7             -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //"analise erro controlado"###" Segundo(s)"
+   nHorIni := Seconds()
+Endif
+
+
+If ! cFase $ "1,2,3,4"
+   IncluiCritica(aCriticas,lLerGuia,STR0070+cFase+"]","","","","")              //"FASE invalido na guia ["
+Endif
+
+If ! cSituac $ "1,2,3,4"
+   IncluiCritica(aCriticas,lLerGuia,STR0071+cSituac+"]","","","","")              //"SITUAC invalido na guia ["
+Endif
+
+If lGerarLog
+   PlsLogFil(Space(03)+"-> "+STR0177+" 8             -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //"analise erro controlado"###" Segundo(s)"
+   nHorIni := Seconds()
+Endif
+
+BDH->(DbSetOrder(3))
+BI3->(DbSetOrder(1))
+BA0->(DbSetOrder(1))
+DbSelectArea("BD6")
+For nForItem := 1 To Len(aSuperRecno[3])
+
+    If lGerarLog
+       PlsLogFil(Space(03)+"-> BD6 Sequen. "+strzero(nForItem,3)+" 8.1                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+       nHorIni := Seconds()
+    Endif
+
+    DbGoTo(aSuperRecno[3,nForItem])
+
+    If cFase $ "1,2" .And. cFase <> BD6->BD6_FASE
+       IncluiCritica(aCriticas,lLerGuia,STR0072+BD6->BD6_FASE+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_FASE invalido diferente entre o cabecalho ["
+    Endif
+
+    If lGerarLog
+       PlsLogFil(Space(03)+"-> BD6 Sequen. "+strzero(nForItem,3)+" 8.2                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+       nHorIni := Seconds()
+    Endif
+
+    If cSeqPF <> BD6->BD6_SEQPF
+       IncluiCritica(aCriticas,lLerGuia,STR0073,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")     //"BD6_SEQPF diferente entre cabecalho e evento"
+    Endif
+
+    If cANOMES <> BD6->(BD6_ANOPAG+BD6_MESPAG)
+       IncluiCritica(aCriticas,lLerGuia,STR0075,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")         //"BD6_ANOPAG+BD6_MESPAG diferente entre cabecalho e evento"
+    Endif
+
+    If lGerarLog
+       PlsLogFil(Space(03)+"-> BD6 Sequen. "+strzero(nForItem,3)+" 8.3                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+       nHorIni := Seconds()
+    Endif
+
+    If ! Empty(BD6->BD6_SEQPF)
+       If ! BDH->(DbSeek(xFilial("BDH")+BD6->(BD6_OPEUSR+BD6_CODEMP+BD6_MATRIC+BD6_TIPREG+BD6_ANOPAG+BD6_MESPAG+BD6_SEQPF)))
+          IncluiCritica(aCriticas,lLerGuia,STR0076,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")            //"Evento consolidado com BDH nao existente "
+       Endif
+    Endif
+
+    If ! BD6->BD6_INTERC $ "1,0"
+       IncluiCritica(aCriticas,lLerGuia,STR0077+BD6->BD6_INTERC+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")            //"BD6_INTERC invalido ["
+    Endif
+
+    If ! BD6->BD6_TIPUSR $ "1,2,3"
+       IncluiCritica(aCriticas,lLerGuia,STR0078+BD6->BD6_TIPUSR+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")            //"BD6_TIPUSR invalido ["
+    Endif
+
+    If lGerarLog
+       PlsLogFil(Space(03)+"-> BD6 Sequen. "+strzero(nForItem,3)+" 8.4                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+       nHorIni := Seconds()
+    Endif
+
+    If ! BD6->BD6_MODCOB $ "1,2,9"
+       IncluiCritica(aCriticas,lLerGuia,STR0079+BD6->BD6_MODCOB+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")            //"BD6_MODCOB invalido ["
+    Endif
+
+    If ! BD6->BD6_TPPF $ " 1,2"
+       IncluiCritica(aCriticas,lLerGuia,STR0080+BD6->BD6_TPPF+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")            //"BD6_TPPF invalido ["
+    Endif
+
+    If cMatricUsr <> BD6->(BD6_OPEUSR+BD6_CODEMP+BD6_MATRIC+BD6_TIPREG)
+       IncluiCritica(aCriticas,lLerGuia,STR0081,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")     //"Matricula do usuario da guia diferente do evento"
+    Endif
+
+    If cDigito <> BD6->BD6_DIGITO
+       IncluiCritica(aCriticas,lLerGuia,STR0082,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")     //"Digito verificador (???_DIGITO) diferente entre cabecalho e evento"
+    Endif
+
+    If ! BI3->(DbSeek(xFilial("BI3")+BD6->(BD6_CODOPE+BD6_CODPLA)))
+       IncluiCritica(aCriticas,lLerGuia,STR0083+BD6->BD6_CODPLA+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")            //"BD6_CODPLA invalido ["
+    Endif
+
+	If ! BA0->(DbSeek(xFilial("BA0")+BD6->BD6_OPEORI))
+       IncluiCritica(aCriticas,lLerGuia,STR0084+BD6->BD6_OPEORI+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"")            //"BD6_OPEORI invalido ["
+    Endif
+
+    If cSituac <> BD6->BD6_SITUAC
+       IncluiCritica(aCriticas,lLerGuia,STR0085,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_SITUAC do evento diferente do evento"
+    Endif
+
+    If lGerarLog
+       PlsLogFil(Space(03)+"-> BD6 Sequen. "+strzero(nForItem,3)+" 8.5                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+       nHorIni := Seconds()
+    Endif
+
+    If ! BD6->BD6_FASE $ "1,2,3,4"
+       IncluiCritica(aCriticas,lLerGuia,STR0086+BD6->BD6_FASE+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_FASE invalido ["
+    Endif
+
+    If ! BD6->BD6_SITUAC $ "1,2,3"
+       IncluiCritica(aCriticas,lLerGuia,STR0087+BD6->BD6_SITUAC+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_SITUAC invalido ["
+    Endif
+
+    If ! BD6->BD6_TIPGUI $ "01,02,03,04,05,06,10"
+       IncluiCritica(aCriticas,lLerGuia,STR0088+BD6->BD6_TIPGUI+"]",BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_TIPGUI em branco ou invalido ["
+    Endif
+
+    If ( cOriMov == "1" ) .Or. ( cOriMov == "3" ) .OR.  ;
+       ( cOriMov == "2" .And. BD6->BD6_FASE == "3" .And. BD6->BD6_SITUAC == "1" )
+       If Empty(BD6->BD6_DATPRO)
+          IncluiCritica(aCriticas,lLerGuia,STR0089,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_DATPRO em branco"
+       Endif
+    Endif
+
+    If lGerarLog
+       PlsLogFil(Space(03)+"-> BD6 Sequen. "+strzero(nForItem,3)+" 8.6                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+       nHorIni := Seconds()
+    Endif
+
+    If Empty(BD6->BD6_ANOPAG)
+       IncluiCritica(aCriticas,lLerGuia,STR0090,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_ANOPAG em branco"
+    Endif
+
+    If Empty(BD6->BD6_MESPAG)
+       IncluiCritica(aCriticas,lLerGuia,STR0091,BD6->BD6_CODPAD,BD6->BD6_CODPRO,BD6->BD6_SEQUEN,"") //"BD6_MESPAG em branco"
+    Endif
+
+    If lBQC_CLAINS .And. lBD7_CLAINS .And. FindFunction("PLSCLAINS")
+       cClaINS := PLSCLAINS(.T.)
+    Else
+       cClaINS := ""
+    Endif
+
+    If lGerarLog
+       PlsLogFil(Space(03)+"-> BD6 Sequen. "+strzero(nForItem,3)+" 8.7                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+       nHorIni := Seconds()
+    Endif
+
+Next
+
+dbSelectArea("BD7")
+For nForSubItem := 1 To Len(aSuperRecno[4])
+
+	If lGerarLog
+		PlsLogFil(Space(03)+"-> BD6 SEQ2    "+strzero(nForSubItem,3)+" 8.8                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+		nHorIni := Seconds()
+	Endif
+
+	DbGoTo(aSuperRecno[4,nForSubItem])
+	//If BD7->BD7_VLRGLO > 0
+	//   BDX->(DbSetOrder(1))
+	//   If ! BDX->(DbSeek(xFilial("BDX")+BD7->(BD7_CODOPE+BD7_CODLDP+BD7_CODPEG+BD7_NUMERO+BD7_ORIMOV+BD7_CODPAD+BD7_CODPRO+BD7_SEQUEN)))
+	//      IncluiCritica(aCriticas,lLerGuia,"Subitem glosado porem sem criticas relacionadas (BDX)",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)
+	//   Endif
+	//Endif
+	//A critica acima sera reestabelecida apos uma analise melhor dos pontos que atualizam o BD7_VLRGLO
+
+	If lBQC_CLAINS .And. lBD7_CLAINS .And. FindFunction("PLSCLAINS")
+		If BD6->BD6_TIPUSR <> cClaINS .And. BD7->BD7_CLAINS <> cClaINS
+			IncluiCritica(aCriticas,lLerGuia,STR0092,BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)         //"BD7_CLAINS inconsistente a partir do subcontrato"
+		Endif
+	Endif
+
+	If lGerarLog
+		PlsLogFil(Space(03)+"-> BD6 SEQ2    "+strzero(nForSubItem,3)+" 8.9                   -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+		nHorIni := Seconds()
+	Endif
+
+	If cANOMES <> BD7->(BD7_ANOPAG+BD7_MESPAG)
+		IncluiCritica(aCriticas,lLerGuia,"BD7_ANOPAG+BD7_MESPAG diferente entre cabecalho e evento",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)
+	Endif
+
+	If cFase $ "1,2" .And. cFase <> BD7->BD7_FASE
+		IncluiCritica(aCriticas,lLerGuia,STR0093+BD7->BD7_FASE+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_FASE invalido diferente entre o cabecalho ["
+	Endif
+
+	If ! BD7->BD7_INTERC $ "1,0"
+		IncluiCritica(aCriticas,lLerGuia,STR0094+BD7->BD7_INTERC+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)            //"BD7_INTERC invalido ["
+	Endif
+
+	If ! BD7->BD7_TIPUSR $ "1,2,3"
+		IncluiCritica(aCriticas,lLerGuia,STR0095+BD7->BD7_TIPUSR+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)            //"BD7_TIPUSR invalido ["
+	Endif
+
+	If lGerarLog
+		PlsLogFil(Space(03)+"-> BD6 SEQ2    "+strzero(nForSubItem,3)+" 8.10                  -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+		nHorIni := Seconds()
+	Endif
+
+	If ! BD7->BD7_MODCOB $ "1,2,9"
+		IncluiCritica(aCriticas,lLerGuia,STR0096+BD7->BD7_MODCOB+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)            //"BD7_MODCOB invalido ["
+	Endif
+
+	If cMatricUsr <> BD7->(BD7_OPEUSR+BD7_CODEMP+BD7_MATRIC+BD7_TIPREG)
+		IncluiCritica(aCriticas,lLerGuia,STR0081,BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)     //"Matricula do usuario da guia diferente do evento"
+	Endif
+
+	If ! BI3->(DbSeek(xFilial("BI3")+BD7->(BD7_CODOPE+BD7_CODPLA)))
+		IncluiCritica(aCriticas,lLerGuia,STR0097+BD7->BD7_CODPLA+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM)            //"BD7_CODPLA invalido ["
+	Endif
+
+	If cSituac <> BD7->BD7_SITUAC
+		IncluiCritica(aCriticas,lLerGuia,STR0098,BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_SITUAC do evento diferente do evento"
+	Endif
+
+	If lGerarLog
+		PlsLogFil(Space(03)+"-> BD6 SEQ2    "+strzero(nForSubItem,3)+" 8.11                  -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+		nHorIni := Seconds()
+	Endif
+
+	If ! BD7->BD7_FASE $ "1,2,3,4"
+		IncluiCritica(aCriticas,lLerGuia,STR0099+BD7->BD7_FASE+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_FASE invalido ["
+	Endif
+
+	If ! BD7->BD7_SITUAC $ "1,2,3"
+		IncluiCritica(aCriticas,lLerGuia,STR0100+BD7->BD7_SITUAC+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_SITUAC invalido ["
+	Endif
+
+	If ! BD7->BD7_TIPGUI $ "01,02,03,04,05,06,10"
+		IncluiCritica(aCriticas,lLerGuia,STR0101+BD7->BD7_TIPGUI+"]",BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_TIPGUI em branco ou invalido ["
+	Endif
+
+	If ( cOriMov == "1" ) .Or. ( cOriMov == "3" ) .OR. ( cOriMov == "2" .And. BD7->BD7_FASE == "3" .And. BD7->BD7_SITUAC == "1" )
+		If Empty(BD7->BD7_DATPRO)
+			IncluiCritica(aCriticas,lLerGuia,STR0102,BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_DATPRO em branco"
+		Endif
+	Endif
+
+	If lGerarLog
+		PlsLogFil(Space(03)+"-> BD6 SEQ2    "+strzero(nForSubItem,3)+" 8.12                  -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+		nHorIni := Seconds()
+	Endif
+
+	If Empty(BD7->BD7_ANOPAG)
+		IncluiCritica(aCriticas,lLerGuia,STR0103,BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_ANOPAG em branco"
+	Endif
+
+	If Empty(BD7->BD7_MESPAG)
+		IncluiCritica(aCriticas,lLerGuia,STR0104,BD7->BD7_CODPAD,BD7->BD7_CODPRO,BD7->BD7_SEQUEN,BD7->BD7_CODUNM) //"BD7_MESPAG em branco"
+	Endif
+
+	If lGerarLog
+		PlsLogFil(Space(03)+"-> BD6 SEQ2    "+strzero(nForSubItem,3)+" 8.13                  -> "+AllTrim(Str(PlsHorIni(),10,3))+STR0178,cArqLog) //" Segundo(s)"
+		nHorIni := Seconds()
+	Endif
+
+Next //For nForSubItem := 1 To Len(aSuperRecno[4])
+
+Eval(bRest)
+
+Return(aCriticas)
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Funcao     ³ IncluiCritica³ Autor ³ Totvs              ³ Data ³ 14.07.2011 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Inclui critica												   ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Static Function IncluiCritica(aCriticas,lLerGuia,cMsg,cCodPad,cCodPro,cSequen,cUnidade)
+DEFAULT cUnidade := ""
+
+cMsg 	 := Subs(AllTrim(cMsg)+Space(090),1,60)
+cUnidade := Subs(AllTrim(cUnidade)+Space(3),1,3)
+cCodPro  := Subs(AllTrim(cCodPro)+Space(8),1,8)
+cCodPad  := Subs(AllTrim(cCodPad)+Space(2),1,2)
+cSequen  := Subs(AllTrim(cSequen)+Space(3),1,3)
+
+PLSPOSGLO(PLSINTPAD(),__aCdCri032[1],__aCdCri032[2],"1")
+aadd(aCriticas,{{__aCdCri032[1],cMsg,"",BCT->BCT_NIVEL,BCT->BCT_TIPO,cCodPad,cCodPro,cSequen,cUnidade}})
+Return
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³ Funcao     ³ PLSCLAINS    ³ Autor ³ Totvs              ³ Data ³ 14.07.2011 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³ Descri‡„o  ³ Considera o BD6 posicionado!!!								   ³±±
+±±ÀÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLSCLAINS(lField)
+LOCAL cRet      := BD6->BD6_TIPUSR
+LOCAL nRecBQC   := BQC->(Recno())
+LOCAL nOrdBQC   := BQC->(IndexOrd())
+LOCAL lPosBQC   := .F.
+LOCAL lFoundBQC := .F.
+DEFAULT lField    := BQC->(FieldPos("BQC_CLAINS")) > 0 .And. BD7->(FieldPos("BD7_CLAINS")) > 0
+
+If lField .And. BD6->BD6_TIPUSR == "2" //Somente PJ que tem a regra...
+   If BQC->(BQC_CODIGO+BQC_NUMCON+BQC_VERCON+BQC_SUBCON+BQC_VERSUB) <> BD6->(BD6_OPEUSR+BD6_CODEMP+BD6_CONEMP+BD6_VERCON+BD6_SUBCON+BD6_VERSUB)
+      lPosBQC := .T.
+      BQC->(DbSetOrder(1))
+      lFoundBQC := BQC->(DbSeek(xFilial("BQC")+BD6->(BD6_OPEUSR+BD6_CODEMP+BD6_CONEMP+BD6_VERCON+BD6_SUBCON+BD6_VERSUB)))
+   Else
+      lFoundBQC := .T.
+   Endif
+
+   If lFoundBQC
+      If ! Empty(BQC->BQC_CLAINS)
+         cRet := BQC->BQC_CLAINS
+      Endif
+   Else
+      Conout(STR0105+BD6->(BD6_CODOPE+BD6_CODLDP+BD6_CODPEG+BD6_NUMERO)+"]") //"SIGAPLS - Nao foi possivel obter subcontrato do evento ["
+   Endif
+Endif
+
+If lPosBQC
+   BQC->(DbSetOrder(nOrdBQC))
+   BQC->(DbGoTo(nRecBQC))
+Endif
+
+Return(cRet)
+
+
+Function PLSRETNCRI(cNivCri, cChaveNiv, cNivAut)
+
+LOCAL aNiveis := {}
+LOCAL nPos
+LOCAL cRet := ""
+Local cAliasCri
+DEFAULT cNivCri := ""
+DEFAULT cChaveNiv := ""
+DEFAULT cNivAut := ""
+
+
+If     ! Empty(cNivCri)
+	cAliasCri := cNivCri
+ElseIf ! Empty(cNivAut)
+	cAliasCri := cNivAut
+Else
+	Return(cRet)
+Endif
+
+// Somente busca nivel autorizacao/critica para niveis validos como tabelas do PLS - bops 95827
+If SubStr(cAliasCri, 1, 1) <> 'B' .And. cAliasCri <> "FOR" .And. cAliasCri <> "URG" .AND. cAliasCri <> "JUR"
+	Return(cRet)
+EndIf
+
+If ! Empty(cAliasCri)
+	aAdd(aNiveis, {"FOR", STR0195 }) //"Procedimento forçado."
+	aAdd(aNiveis, {"BA0", STR0106 }) //"Atualizacoes / Operadora / Operadora de Saude"
+	aAdd(aNiveis, {"BAQ", STR0107 }) //"Atualizacoes / Procedimento / Especialidade Med."
+	aAdd(aNiveis, {"BAU", STR0215 }) //"Atualizacoes / Rede Atendimento"
+	aAdd(aNiveis, {"BAX", STR0108 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Especialidades"
+	aAdd(aNiveis, {"BBF", "Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Especialidades" }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Especialidades"
+	aAdd(aNiveis, {"BB8", STR0109 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Local de Atendimento"
+	aAdd(aNiveis, {"BBI", STR0110 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Especialidades / Planos / Planos"
+	aAdd(aNiveis, {"BBM", STR0111 }) //"Atualizacoes / Procedimentos / Especialidade Med. --> Folder Tabela Padrao / Especialidade x Tabela Padrao"
+	aAdd(aNiveis, {"BC0", STR0108 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Especialidades / Procedimentos Autorizados"
+	aAdd(aNiveis, {"BC5", STR0112 }) //"Atualizacoes / Rede Atendimento / Rda x Tab. Preco"
+	aAdd(aNiveis, {"BC6", STR0113 }) //"Atualizacoes / Rede Atendimento / Rda x Tab. Preco --> Opcao Procedimentos"
+	aAdd(aNiveis, {"BCK", STR0114 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Local de Atendimento / Diferenciacao da Ref./U.S.por Unidade"
+	aAdd(aNiveis, {"BCW", STR0115 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Carencias / Tipo de Prestador"
+	aAdd(aNiveis, {"BD4", STR0116 }) //"Atualizacoes / Procedimento / Tb Dinamica Evento --> Folder Unidade de Saude"
+	aAdd(aNiveis, {"BE9", STR0117 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Especialidades / Planos / Procedimentos"
+	aAdd(aNiveis, {"BF5", STR0118 }) //"Atualizacoes / Produto Saude / Dif.vlr.filme.prod"
+	aAdd(aNiveis, {"BFC", STR0119 }) //"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Familia / Cobertura / Grupos de Cobertura"
+	aAdd(aNiveis, {"BFE", STR0120 }) //"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Usuario(s) / Cobertura / Grupos Determinados"
+	aAdd(aNiveis, {"BFM", STR0121 }) //"Atualizacoes / Pagamento da R.D.A. / Parametros do US"
+	aAdd(aNiveis, {"BG6", STR0122 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Diferenciacao do Valor do Filme"
+	aAdd(aNiveis, {"BGD", STR0123 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Carencias / Municipio de Atendimento"
+	aAdd(aNiveis, {"BGH", STR0124 }) //"Atualizacoes / Operadora / Grupo de Operadora --> Opcao Vigencias"
+	aAdd(aNiveis, {"BGI", STR0125 }) //"Atualizacoes / Operadora / Grupo de Operadora --> Opcao Vigencias / Selecionar"
+	aAdd(aNiveis, {"BGL", STR0126 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Municipio de Atendimento --> Botao Co-Participacao"
+	aAdd(aNiveis, {"BGS", STR0127 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Tipo Prestador --> Botao Co-Participacao"
+	aAdd(aNiveis, {"BH0", STR0128 }) //"Atualizacoes / Operadora / Operadora de Saude --> Opcao Complemento --> Tabelas de Pagamento e Recebimento"
+	aAdd(aNiveis, {"BHC", STR0129 }) //"Atualizacoes / Procedimento / Tabela Padrao --> Botao Co-Participacao"
+	aAdd(aNiveis, {"BHD", STR0130 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Carencias / Procedimentos / Co-Participacao"
+	aAdd(aNiveis, {"BHE", STR0131 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Coberturas / Procedimentos --> Botao Co-Participacao"
+	aAdd(aNiveis, {"BHF", STR0132 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Coberturas / Grupos Determinados --> Botao Co-Participacao"
+	aAdd(aNiveis, {"BHG", STR0133 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Co-Participacao"
+	aAdd(aNiveis, {"BHI", STR0134 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Carencias / Grupos Determinados "
+	aAdd(aNiveis, {"BHJ", STR0135 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Carencias / Co-Participacao"
+	aAdd(aNiveis, {"BKF", STR0136 }) //"Atualizacoes / Procedimento / Porte Anestesico"
+	aAdd(aNiveis, {"BLW", STR0137 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Coberturas / Procedimentos --> Botao CID"
+	aAdd(aNiveis, {"BLX", STR0138 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Coberturas / Procedimentos --> Botao Especialidade"
+	aAdd(aNiveis, {"BMB", STR0139 }) //"Atualizacoes / Operadora / Operadora de Saude --> Opcao Complemento --> Parametros para Pagamento"
+	aAdd(aNiveis, {"BMC", STR0139 }) //"Atualizacoes / Operadora / Operadora de Saude --> Opcao Complemento --> Parametros para Pagamento"
+	aAdd(aNiveis, {"BMD", STR0140 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Parametros Pagamento Rede Atendimento"
+	aAdd(aNiveis, {"BME", STR0140 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Parametros Pagamento Rede Atendimento"
+	aAdd(aNiveis, {"BMF", STR0141 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Parametro Pagamento Tipo Prestador"
+	aAdd(aNiveis, {"BMG", STR0141 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Parametro Pagamento Tipo Prestador"
+	aAdd(aNiveis, {"BMH", STR0142 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Parametro Pagamento Prestador"
+	aAdd(aNiveis, {"BMI", STR0142 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Parametro Pagamento Prestador"
+	aAdd(aNiveis, {"BML", STR0143 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Parametro Pagamento Especialidade"
+	aAdd(aNiveis, {"BMM", STR0143 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Parametro Pagamento Especialidade"
+	aAdd(aNiveis, {"BMQ", STR0144 }) //"Atualizacoes / Operadora / Grupo de Operadora --> Opcao Vigencias / Selecionar / Dif.p/unidade"
+	aAdd(aNiveis, {"BMT", STR0145 }) //"Atualizacoes / Operadora / Grupo de Operadora --> Opcao Vigencias / Selecionar / Dif.p/espec."
+	aAdd(aNiveis, {"BNZ", STR0146 }) //"Atualizacoes / Contrato/Familia / Subcontxco-part/Hr --> Folder Horarios x Co-Participacao"
+	aAdd(aNiveis, {"BP1", STR0147 }) //"Atualizacoes / Procedimento / Auxiliares"
+	aAdd(aNiveis, {"BP8", STR0148 }) //"Atualizacoes / Procedimento / Filme"
+	aAdd(aNiveis, {"BPI", STR0149 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Folder Local de Atendimento / Filme"
+	aAdd(aNiveis, {"BR8", STR0150 }) //"Atualizacoes / Procedimento / Tabela Padrao"
+	aAdd(aNiveis, {"BRV", STR0134 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Carencias / Grupos Determinados "
+	aAdd(aNiveis, {"BS0", STR0151 }) //"Atualizacoes / Produto Saude / Prodxdif.u.s Und. --> Folder Gerais"
+	aAdd(aNiveis, {"BS9", STR0152 }) //"Atualizacoes / Contrato/Familia / Subcontxdif.u.s"
+	aAdd(aNiveis, {"BSM", STR0153 }) //"Atualizacoes / Operadora / Grupo de Operadora --> Opcao Vigencias / Selecionar / Dif.p/produto"
+	aAdd(aNiveis, {"BSX", STR0154 }) //"Atualizacoes / Operadora / Grupo de Operadora --> Opcao Vigencias / Selecionar / Dif.p/produto / Dif.unidade"
+	aAdd(aNiveis, {"B7U", STR0233 }) //"Atualizacoes / Operadora / Grupo de Operadora --> Opcao Vigencias / Selecionar / Dif.p/Nivel Hosp"
+	aAdd(aNiveis, {"BSY", STR0155 }) //"Atualizacoes / Localidade / Local Atendimento --> Folder Co-Participacao"
+	aAdd(aNiveis, {"BTM", STR0156 }) //"Atualizacoes / Procedimento / Tempo Cirurgico"
+	aAdd(aNiveis, {"BT7", STR0157 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Coberturas / Grupos Determinados"
+	aAdd(aNiveis, {"BVC", STR0158 }) //"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Familia / Cobertura / Grupos de Cobertura / Co-Participacao: "
+	aAdd(aNiveis, {"BVJ", STR0159 }) //"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Usuarios / Grupos Determinados / Co-Participacao: "
+	aAdd(aNiveis, {"BW5", STR0160 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Coberturas / Grupo de Quantidades"
+	aAdd(aNiveis, {"BW7", STR0161 }) //"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Familia / Cobertura / Grupos de Quantidade"
+	aAdd(aNiveis, {"BW9", STR0162 }) //"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Usuarios / Grupos de Quantidades: "
+	aAdd(aNiveis, {"BWW", STR0163 }) //"Atualizacoes / Operadora / Oper.vlr.co-part."
+	aAdd(aNiveis, {"BYK", STR0164 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Carencias / Propriedades por Tipo de Internacao"
+	aAdd(aNiveis, {"BB2", STR0165 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Cobertura/Procedimentos"
+	aAdd(aNiveis, {"BI3", STR0166 }) //"Atualizacoes / Produto Saude / Produto Saude --> Folder Produto Saude - Alterar"
+	aAdd(aNiveis, {"BBN", STR0167 }) //"Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Opcao Complemento --> Folder Especialidades / Procedimentos nao Autorizados"
+	aAdd(aNiveis, {"BT8", STR0168 }) //"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produtos / Coberturas / Procedimentos"
+	aAdd(aNiveis, {"BYO", STR0190 })
+	aAdd(aNiveis, {"BFG", STR0191 })
+	aAdd(aNiveis, {"BFD", STR0192 })//"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Familia / Cobertura / Procedimentos"
+	aAdd(aNiveis, {"B05", STR0193 })//"Atualizacoes / Tabela Padrao --> Botao Odonto"
+	aAdd(aNiveis, {"BYL", STR0194 })//"Atualizacoes / Tabela Padrao --> Botao Odonto / Botao Period/Qtd"
+	aAdd(aNiveis, {"BHK", STR0196 })//"Atualizacoes / Produto Saude / Grupo de Cobertura / Procedimentos -> Botao Co-participacao"
+	aAdd(aNiveis, {"BVF", STR0197 })//"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Familia/Cobertura/Procedimentos/Co-Participação"
+	aAdd(aNiveis, {"BQC", STR0202 }) //"Atualizacoes / Contrato - Familia / Grupo - Empresa / Contrato / Sub-Contraro ----> Folder Dados do Sub Contrato - Alterar"
+	aAdd(aNiveis, {"B26", STR0203 }) //"Atualizacoes / Rede Atendimento / Folder Procedimentos Incompativeis
+	aAdd(aNiveis, {"BFP", STR0204 })//"Atualizacoes / Procedimento / Sub-Especialidade --> Botao Sub-especialidades / Folder Itens"
+	aAdd(aNiveis, {"B24", STR0206 })//"Atualizacoes / Rede Atendimento / Tabela de Preço --> Vinculado em Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Opcao Complemento --> Folder Local de Atendimento / Tabela de Preco"
+	aAdd(aNiveis, {"B30", STR0207 })//"Atualizacoes / Rede Atendimento / Tabela de Preço --> Vinculado em Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Opcao Complemento --> Folder RDA x Planos"
+	aAdd(aNiveis, {"B13", STR0208 })//"Atualizacoes / Localidade / Estados X TDE"
+	aAdd(aNiveis, {"B12", STR0208 })//"Atualizacoes / Localidade / Estados X TDE"
+	aAdd(aNiveis, {"B29", STR0209 })//"Atualizacoes / Rede Atendimento / Tabela de Preço --> Vinculado em Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Opcao Alterar --> Folder Tab. Preço "
+	aAdd(aNiveis, {"B85", STR0210 })//"Atualizacoes / Classe - Associação / Classe X Associação --> Vinculado em Atualizacoes / Rede Atendimento / R.D.A - Cadastro --> Opcao Alterar --> Folder Associação "
+	aAdd(aNiveis, {"BVM", STR0211 })//"Atualizacoes / Contrato/Familia / Familia/Usuario --> Folder Usuário / Cobertura / Procedimentos / Co-Participacao: "
+	aAdd(aNiveis, {"BOR", STR0212 })//"Atualizacoes / Contrato/Familia / Grupo/Empresa --> Opcao Contrato / SubContrato --> Folder Produto / Folder Rede Referenciada."
+	aAdd(aNiveis, {"B86", STR0213 })//"Atualizacoes / Produto Saúde / Produto Saúde --> Opcao Alterar/Incluir / Folder Folder Rede Referenciada --> Folder Rede Ref X Co-Part."})
+	aAdd(aNiveis, {"B51", STR0214 })//"Atualizacoes / Procedimento / Regra Sit. Adversas --> Opcao Alterar/Incluir / Folder Situação Adversa."
+	aAdd(aNiveis, {"BEA", STR0216 })
+	aAdd(aNiveis, {"BD6", STR0217})
+	aAdd(aNiveis, {"BD7", STR0218})
+	aAdd(aNiveis, {"BE4", STR0219})
+	aAdd(aNiveis, {"B44", STR0220})
+	aAdd(aNiveis, {"BT4", STR0221})
+	aAdd(aNiveis, {"BJ4", STR0222})
+	aAdd(aNiveis, {"BA9", STR0223})
+	aAdd(aNiveis, {"BF7", STR0224})
+	aAdd(aNiveis, {"BIA", STR0225})
+	aAdd(aNiveis, {"BA1", STR0226})
+	aAdd(aNiveis, {"BDT", STR0227})
+	aAdd(aNiveis, {"URG", STR0230})//"Atendimento de Urgência e Emergência"
+	aAdd(aNiveis, {"JUR", STR0234})//"Atendimento liberado por meio de Guia Juridica. Os dados a respeito do processo judicial deverão ser anotados no cabeçalho da guia."
+	aAdd(aNiveis, {"B08", STR0235})//"Atualizações / Procedimento / Tabela Padrão / Dente-Região / Proc. Incomp X Dente"
+	aAdd(aNiveis, {"B3Z", STR0236})//"Atualizações / Produto Saude / Produto Saude --> Exceções rede a400"
+	aAdd(aNiveis, {"B0G", STR0237})//"Atualizações / Rede Atendimento --> Rd. Atend."
+
+	nPos := aScan(aNiveis,{ |x| x[1] == cAliasCri })
+
+	If nPos > 0
+		cRet := aNiveis[nPos, 2] + IIf(Empty(cChaveNiv),"", Chr(13) )
+	Else
+		Conout(STR0179 + cAliasCri) //"SIGAPLS - PLSRETNCRI nao suportada retorno "
+	Endif
+
+EndIf
+
+cRet := PadR(cRet, 240)
+
+Return(cRet)
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³PlsRestOp ºAutor  ³Eduardo Motta       º Data ³  01/04/06   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     | Rotina para retornar filtro de acordo com operador         º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ PLS                                                        º±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function PlsRestOp(cTipo,lSql)
+Local cFiltro   := ""
+Local cOperad   := PLSRtCdUsr()
+Local cIntPad   := PlsIntPad()
+Local aEmpPls 	:= {}
+Local nI		:= 0
+Local nJ        := 0
+Local nLoop     := 0
+Local nL        := 0
+Local cAlias    := ""
+Local cSinal 	:= "="
+Local cAceEmp 	:= "0"
+Local cOr 		:= "or"
+Local cAnd 		:= "and"
+Local aPLEMPFIL := {}
+Local lPLEMPFIL := ExistBlock("PLEMPFIL")
+DEFAULT lSql 	:= .T.
+
+If !lSql
+   cOr := ".or."
+   cAnd := ".and."
+EndIf
+
+If cTipo == "A" // Auditoria
+   cAlias := "BE2"
+ElseIf cTipo == "L" // Liberacao/Autoriza SADT
+   cAlias := "BEA"
+ElseIf cTipo == "I" // Internacao
+   cAlias := "BE4"
+ElseIf cTipo == "U" // Usuario
+   cAlias := "BA1"
+ElseIf cTipo == "QR" // Anexos quimio radio opme
+   cAlias := "B4A"
+EndIf
+
+BX4->(DbSetOrder(1))
+If !BX4->(MsSeek(xFilial("BX4")+cOperad+cIntPad))
+   Return cFiltro
+EndIf
+If BX4->(FieldPos("BX4_ACEEMP")) > 0 .and. !Empty(BX4->BX4_ACEEMP)
+   aEmpPls := {}
+   If PLSALIASEX("BXR")
+      BXR->(DbSetOrder(1))
+      BXR->(DbSeek(xFilial()+BX4->BX4_CODOPE+BX4->BX4_CODINT))
+      While !BXR->(Eof()) .and. xFilial("BXR")+BX4->BX4_CODOPE+BX4->BX4_CODINT == BXR->BXR_FILIAL+BXR->BXR_CODOPE+BXR->BXR_CODINT
+			aadd(aEmpPls,{BXR->BXR_CODEMP,BXR->BXR_CONEMP,BXR->BXR_VERCON,BXR->BXR_SUBCON,BXR->BXR_VERSUB,BXR->BXR_ACEEMP })
+
+			If lPLEMPFIL
+				// campos a adicionar
+				aPLEMPFIL := ExecBlock("PLEMPFIL",.F.,.F.,{cTipo, cAlias})
+				If Valtype(aPLEMPFIL) == "A"  .And. Len(aPlEmpFil[1]) > 0
+					For nLoop := 1 to Len(aPlEmpFil[1][1])
+						aadd(aEmpPls[1], BXR->&(aPlEmpFil[1][1][nLoop]))
+					Next
+				EndIF
+			EndIf
+            BXR->(DbSkip())
+      EndDo
+   Endif
+EndIf
+
+If BX4->(FieldPos("BX4_ACEEMP")) > 0 .and. !Empty(BX4->BX4_ACEEMP)
+   If BX4->BX4_ACEEMP == "1"  // Operador tem acesso a todas as empresas, entao verifica restricoes
+      cSinal  := "<>"
+      cAceEmp := "0"
+   Else
+      cSinal := "="
+      cAceEmp := "1"
+   EndIf
+EndIf
+
+
+
+
+
+If BX4->(FieldPos("BX4_ACEEMP")) > 0 .and. !Empty(BX4->BX4_ACEEMP)
+   For nI := 1 to Len(aEmpPls)
+      If aEmpPls[nI,6] == cAceEmp
+         If ! Empty(cFiltro)  .and. BX4->BX4_ACEEMP == "1"
+            cFiltro+=" "+cAnd+" "
+         ElseIf ! Empty(cFiltro)  .and. BX4->BX4_ACEEMP == "0"
+            cFiltro+=" "+cOr+" "
+         Else
+            cFiltro += " ("
+         EndIf
+
+
+		 If 'MSSQL' $ AllTrim(TcGetDB())
+	         If !Empty(aEmpPls[nI,5])
+				cFiltro+= " ("+cAlias+"_CODEMP +"+cAlias+"_CONEMP +"+cAlias+"_VERCON +"+cAlias+"_SUBCON +"+cAlias+"_VERSUB "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+aEmpPls[nI,3]+aEmpPls[nI,4]+aEmpPls[nI,5]+"'"
+	         ElseIf !Empty(aEmpPls[nI,4])
+	            cFiltro+= " ("+cAlias+"_CODEMP +"+cAlias+"_CONEMP +"+cAlias+"_VERCON +"+cAlias+"_SUBCON "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+aEmpPls[nI,3]+aEmpPls[nI,4]+"'"
+	   		 ElseIf !Empty(aEmpPls[nI,3])
+	            cFiltro+= " ("+cAlias+"_CODEMP +"+cAlias+"_CONEMP +"+cAlias+"_VERCON "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+aEmpPls[nI,3]+"'"
+	         ElseIf !Empty(aEmpPls[nI,2])
+	            cFiltro+= " ("+cAlias+"_CODEMP +"+cAlias+"_CONEMP "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+"'"
+	 		 ElseIf !Empty(aEmpPls[nI,1])
+	    	    cFiltro+= " ("+cAlias+"_CODEMP "+cSinal+" '"+aEmpPls[nI,1]+"'"
+	         EndIf
+
+		Else
+	         If !Empty(aEmpPls[nI,5])
+				cFiltro+= " ("+cAlias+"_CODEMP ||"+cAlias+"_CONEMP ||"+cAlias+"_VERCON ||"+cAlias+"_SUBCON ||"+cAlias+"_VERSUB "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+aEmpPls[nI,3]+aEmpPls[nI,4]+aEmpPls[nI,5]+"'"
+	         ElseIf !Empty(aEmpPls[nI,4])
+	            cFiltro+= " ("+cAlias+"_CODEMP ||"+cAlias+"_CONEMP ||"+cAlias+"_VERCON ||"+cAlias+"_SUBCON "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+aEmpPls[nI,3]+aEmpPls[nI,4]+"'"
+	   		 ElseIf !Empty(aEmpPls[nI,3])
+	            cFiltro+= " ("+cAlias+"_CODEMP ||"+cAlias+"_CONEMP ||"+cAlias+"_VERCON "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+aEmpPls[nI,3]+"'"
+	         ElseIf !Empty(aEmpPls[nI,2])
+	            cFiltro+= " ("+cAlias+"_CODEMP ||"+cAlias+"_CONEMP "+cSinal+" '"+aEmpPls[nI,1]+aEmpPls[nI,2]+"'"
+	 		 ElseIf !Empty(aEmpPls[nI,1])
+	    	    cFiltro+= " ("+cAlias+"_CODEMP "+cSinal+" '"+aEmpPls[nI,1]+"'"
+	         EndIf
+
+		EndIf
+
+		 If lPLEMPFIL
+		   If len(aPLEmpFil[2]) > 0
+				For	nJ := 1 to Len(aPLEmpFil[2][1])
+			   		cFiltro += " "+cAnd+" "+aPLEmpFil[2][1][nJ]+cSinal+" '"+aEmpPls[nI,6+nJ]+"'"
+		   		Next
+		   Endif
+			If len(aPLEmpFil[3]) > 0
+			   For	nL := 1 to Len(aPLEmpFil[3][1])
+					cFiltro += aPlEmpFil[3][1][nL]
+			   Next
+			EndIf
+		 Endif
+         cFiltro += ")"
+      EndIf
+
+   Next
+
+   If !Empty(cFiltro)
+      cFiltro += ")"
+   EndIf
+EndIf
+
+Return cFiltro
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³RetCodEdi ºAutor  ³Alexander           º Data ³  20-09-06   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     | Retorna o codigo edi da critica							  º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ PLS                                                        º±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function RetCodEdi(cCod)
+LOCAL cRet    := "0000"
+LOCAL cCodOpe := PlsIntPad()
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Testa																	 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If Empty(cCod)
+   Return cRet
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Pega o codigo no BCT													 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+BCT->( DbSetOrder(1) ) //BCT_FILIAL + BCT_CODOPE + BCT_PROPRI + BCT_CODGLO
+If BCT->( MsSeek( xFilial()+cCodOpe+cCod ) ) .And. !Empty(BCT->BCT_CODED2)
+   cRet := BCT->BCT_CODED2
+EndIf
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fim da Rotina															 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Return cRet
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³ VldVlApr ºAutor  ³Helio F. R. Lecchi  º Data ³  26-12-06   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     | Verifica para nao deixar informar valor apresentado no BD6 º±±
+±±º		 	 ³	 e no BD7 simultaneamente							      º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ PLS                                                        º±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function VldVlApr()
+Local lRet		:= .T.
+LOCAL nI
+LOCAL nJ
+LOCAL cCampo 	:= ""
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Validacao dos campos, caso nao existam sera apresentada mensagem na tela ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+    If oBrwBD6:FieldPos("BD6_VLRAPR") == 0
+	    If SX3->(DbSeek("BD6_VLRAPR"))
+    	   cCampo := Trim(X3TITULO())
+	    Else
+			cCampo := ""
+	    Endif
+		cErro += cCampo + "(BD6_VLRAPR),"
+    Endif
+    If oBrwBD6:FieldPos("BD6_SEQUEN") == 0
+	    If SX3->(DbSeek("BD6_SEQUEN"))
+    	   cCampo := Trim(X3TITULO())
+	    Else
+			cCampo := ""
+	    Endif
+		cErro += cCampo + "(BD6_SEQUEN),"
+    Endif
+    If oBrwBD6:FieldPos("BD6_CODPRO") == 0
+	    If SX3->(DbSeek("BD6_CODPRO"))
+    	   cCampo := Trim(X3TITULO())
+	    Else
+			cCampo := ""
+	    Endif
+		cErro += cCampo + "(BD6_CODPRO),"
+    Endif
+    If oBrwBD7:FieldPos("BD7_VLRAPR") == 0
+	    If SX3->(DbSeek("BD7_VLRAPR"))
+    	   cCampo := Trim(X3TITULO())
+	    Else
+			cCampo := ""
+	    Endif
+		cErro += cCampo + "(BD7_VLRAPR),"
+    Endif
+    If oBrwBD7:FieldPos("BD7_SEQUEN") == 0
+	    If SX3->(DbSeek("BD7_SEQUEN"))
+    	   cCampo := Trim(X3TITULO())
+	    Else
+			cCampo := ""
+	    Endif
+		cErro += cCampo + "(BD7_SEQUEN),"
+    Endif
+    If oBrwBD7:FieldPos("BD7_CODUNM") == 0
+	    If SX3->(DbSeek("BD7_CODUNM"))
+    	   cCampo := Trim(X3TITULO())
+	    Else
+			cCampo := ""
+	    Endif
+		cErro += cCampo + "(BD7_CODUNM),"
+    Endif
+	If Alltrim(cCampo) <> ""
+		lRet := .F.
+		MsgAlert(STR0180 + cErro + chr(13) +  STR0181 ,STR0182)  //"Campos necessarios a esta rotina não encontrados: "###"Eles devem ser adicionados no layout para este tipo de guia atraves do cadastro tipos de guias (PLSA496)."###"Campos inexistentes."
+	Endif
+
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Verifica para nao deixar informar valor apresentado no BD6 e no BD7 ³
+//³ simultaneamente	- Helio 21/12/2006									³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+If lRet
+	For nI:=1 to Len(oBrwBD6:aCols)
+		If oBrwBD6:FieldGet("BD6_VLRAPR",nI) > 0
+
+			oBrwBD7:bFilter    := {|NLINE,ACOLS,AHEADER| OBRWBD6:FIELDGET("BD6_SEQUEN",OBRWBD6:LINHA(),OBRWBD6:AHEADER) == aCols[nLine,PLRETPOS("BD7_SEQUEN",aHeader)] }
+	        oBrwBD7:oPai 	   := oBrwBD6
+    	    oBrwBD7:aOrigem    := {"BD6_SEQUEN"}
+        	oBrwBD7:aRelac     := {"BD7_SEQUEN"}
+
+			For nJ:=1 to Len(oBrwBD7:aCols)
+		        If oBrwBD7:FieldGet("BD7_SEQUEN",nJ) == oBrwBD6:FieldGet("BD6_SEQUEN",nI)
+					If oBrwBD7:FieldGet("BD7_VLRAPR",nJ) > 0
+						MSGALERT (STR0183+" ("+ AllTrim(oBrwBD6:FieldGet("BD6_CODPRO",nI)) +") "+STR0184+" ("+ oBrwBD7:FieldGet("BD7_CODUNM",nJ) +")" ; //"Existe valor apresentado para o procedimento"###"e para a unidade de medida"
+								  + CHR(13) + STR0185,STR0186) //"Favor informar somente um valor apresentado, ou no procedimento ou na unidade de medida"###"Mensagem"
+						lRet := .F.
+						Exit
+					Endif
+        		Endif
+			Next
+		Endif
+	Next
+Endif
+//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+//³ Fim da Rotina															 ³
+//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+Return lRet
+
+/*ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÉÍÍÍÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍËÍÍÍÍÍÍÑÍÍÍÍÍÍÍÍÍÍÍÍÍ»±±
+±±ºPrograma  ³CheckBEAInºAutor  ³PLS-Team            º Data ³  16-11-10   º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÊÍÍÍÍÍÍÏÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºDesc.     | Verifica a existencia de um determinado indice no BEA.     º±±
+±±ÌÍÍÍÍÍÍÍÍÍÍØÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¹±±
+±±ºUso       ³ PLS                                                        º±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß*/
+Function CheckBEAIndex(cIndex)
+	Local lExite :=	.F.
+
+	SIX->(dbSetOrder(1))
+	If SIX->(dbSeek(cIndex))
+		lExite :=	.T.
+	Else
+		MsgInfo(STR0201,"" )
+	EndIf
+
+Return lExite
+/*/
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Funcao    ³PLPTGRVREN³ Autor ³ Microsiga             ³ Data ³ 26.10.11 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descricao ³ Grava montagem de uma transacao Ptu Online para            ³±±
+±±³          ³ posterior  reenvio                                         ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+/*/
+Function PLPTGRVREN(aCab,aIte,cNumSeq,cTpTran,cOpeSol,cOpeDes,cEnvRec,cNomUsr,aQuimio,aRadio)
+LOCAL nFor
+LOCAL nInd
+LOCAL aAux
+LOCAL cndConteu
+LOCAL cType
+LOCAL cNumArq  := "1"
+LOCAL cDesTran := ""
+LOCAL cChave   := ""
+DEFAULT aCab   := {}
+DEFAULT aIte   := {}
+DEFAULT aQuimio:= {}
+DEFAULT aRadio := {}
+
+cOpeSol := Strzero(Val(cOpeSol),4)
+cOpeDes := Strzero(Val(cOpeDes),4)
+
+If PLSALIASEX("B0S") .And. PLSALIASEX("B0T")
+	DbSelectArea("B0S")
+	DbSelectArea("B0T")
+	B0S->(DbSetOrder(1))//B0T_FILIAL+B0T_NUMSEQ+B0T_TIPTRA+B0T_OPESOL+B0T_IDENT+B0T_VARIAV
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Se existir registro para mesmo Cod Trans, Tipo Trans e Operadora nao grava ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	Do Case
+	   	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+      	//³ Transacoes Versao 3.5                                                      ³
+      	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	    Case cTpTran == "00500"
+	        cDesTran := "PEDIDO AUTORIZACAO"
+	    Case cTpTran == "00505"
+	        cDesTran := "COMPLEMENTO AUTORIZ"
+	    Case cTpTran == "00211"
+	        cDesTran := "CANCELAMENTO"
+	    Case cTpTran == "00202"
+	        cDesTran := "PEDIDO INSISTENCIA"
+	    Case cTpTran == "00304"
+	        cDesTran := "RESPOSTA AUDITORIA"
+	    Case cTpTran == "00506"
+	        cDesTran := "ORDEM DE SERVICO"
+   	   	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+      	//³ Transacoes Versao 4.0                                                      ³
+      	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+      	 Case cTpTran == "00600"
+	        cDesTran := "PEDIDO AUTORIZACAO"
+	    Case cTpTran == "00605"
+	        cDesTran := "COMPLEMENTO AUTORIZ"
+	    Case cTpTran == "00311"
+	        cDesTran := "CANCELAMENTO"
+	    Case cTpTran == "00302"
+	        cDesTran := "PEDIDO INSISTENCIA"
+	    Case cTpTran == "00404"
+	        cDesTran := "RESPOSTA AUDITORIA"
+	    Case cTpTran == "00606"
+	        cDesTran := "ORDEM DE SERVICO"
+	  	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+      	//³ Transacoes Versao 5.0                                                      ³
+      	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+      	Case cTpTran == "00806"
+	        cDesTran := "ORDEM DE SERVICO"
+        Case cTpTran == "00807"
+	        cDesTran := "RESPOSTA DE ORDEM DE SERVICO"
+        Case cTpTran == "00804"
+	        cDesTran := "AUTORIZACAO DE ORDEM DE SERVICO"
+		Case cTpTran == "00700"
+	        cDesTran := "COMUNICACAO DE DECURSO DE PRAZO"
+    EndCase
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+   	//³ Verifica a numeracao do arquivo a ser gravado                              ³
+   	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	If !B0S->(DbSeek(xFilial("B0S")+cNumSeq+Space( TamSX3("B0S_NUMSEQ")[1]-Len(cNumSeq) )+cTpTran+cOpeSol)) .And. B0S->(FieldPos("B0S_NUMARQ")) > 0
+	    cNumArq := "1"
+	Else
+	    cChave := B0S->(B0S_FILIAL+B0S_NUMSEQ+B0S_TIPTRA+B0S_OPESOL+B0S_ENVREC)
+	    While B0S->(B0S_FILIAL+B0S_NUMSEQ+B0S_TIPTRA+B0S_OPESOL+B0S_ENVREC) == cChave .And. !B0S->(Eof())
+	    	If Val(B0S->B0S_NUMARQ) > Val(cNumArq)
+	    	    cNumArq := B0S->B0S_NUMARQ
+	    	EndIf
+	    	B0S->(DbSkip())
+	    EndDo
+	    cNumArq := cValToChar(Val(cNumArq) + 1)
+	EndIf
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Grava cabecalho para posterior pesquisa									 ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	B0S->(RecLock("B0S",.T.))
+	B0S->B0S_FILIAL := xFilial("B0S")
+	B0S->B0S_TIPTRA := cTpTran
+	B0S->B0S_DESTRA := cDesTran
+	B0S->B0S_NUMSEQ := cNumSeq
+	B0S->B0S_OPESOL := cOpeSol
+	B0S->B0S_OPEDES := cOpeDes
+	B0S->B0S_ENVREC := cEnvRec
+	B0S->B0S_NOMUSR := cNomUsr
+	B0S->B0S_DATPRO := dDataBase
+	B0S->B0S_HORPRO := Substr(Left(Time(),5),1,2)+Substr(Left(Time(),5),4,2)
+    If B0S->(FieldPos("B0S_NUMARQ")) > 0
+    	B0S->B0S_NUMARQ := cNumArq
+    EndIf
+	B0S->(MsUnLock())
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Grava itens                          									 ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	For nFor := 1 To Len(aCab)
+		B0T->(RecLock("B0T",.T.))
+		B0T->B0T_FILIAL := xFilial("B0T")
+		B0T->B0T_TIPTRA := cTpTran
+		B0T->B0T_NUMSEQ := cNumSeq
+		B0T->B0T_OPESOL := cOpeSol
+		B0T->B0T_OPEDES := cOpeDes
+		B0T->B0T_IDENT  := "CAB"
+		B0T->B0T_VARIAV := aCab[nFor,1]
+		cType := ValType(aCab[nFor,2])
+		Do Case
+			Case cType == 'C'
+				cndConteu := aCab[nFor,2]
+			Case cType == 'D'
+				cndConteu := DToC(aCab[nFor,2])
+			Case cType == 'N'
+				cndConteu := AllTrim(Str(aCab[nFor,2]))
+			Case cType == 'L'
+			    IIf(aCab[nFor,2], cndConteu := ".T.",cndConteu := ".F.")
+		EndCase
+		B0T->B0T_CONTEU := cndConteu
+		If B0T->(FieldPos("B0T_NUMARQ")) > 0
+			B0T->B0T_NUMARQ := cNumArq
+		EndIf
+		B0T->(MsUnLock())
+	Next
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Grava registro de Quimio               									 ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	For nFor := 1 To Len(aQuimio)
+		B0T->(RecLock("B0T",.T.))
+		B0T->B0T_FILIAL := xFilial("B0T")
+		B0T->B0T_TIPTRA := cTpTran
+		B0T->B0T_NUMSEQ := cNumSeq
+		B0T->B0T_OPESOL := cOpeSol
+		B0T->B0T_OPEDES := cOpeDes
+		B0T->B0T_IDENT  := "QUI"
+		B0T->B0T_VARIAV := aQuimio[nFor,1]
+		cType := ValType(aQuimio[nFor,2])
+		Do Case
+			Case cType == 'C'
+				cndConteu := aQuimio[nFor,2]
+			Case cType == 'D'
+				cndConteu := DToC(aQuimio[nFor,2])
+			Case cType == 'N'
+				cndConteu := AllTrim(Str(aQuimio[nFor,2]))
+			Case cType == 'L'
+			    IIf(aQuimio[nFor,2], cndConteu := ".T.",cndConteu := ".F.")
+		EndCase
+		B0T->B0T_CONTEU := cndConteu
+		If B0T->(FieldPos("B0T_NUMARQ")) > 0
+			B0T->B0T_NUMARQ := cNumArq
+		EndIf
+		B0T->(MsUnLock())
+	Next
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Grava registro de Radio                									 ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	For nFor := 1 To Len(aRadio)
+		B0T->(RecLock("B0T",.T.))
+		B0T->B0T_FILIAL := xFilial("B0T")
+		B0T->B0T_TIPTRA := cTpTran
+		B0T->B0T_NUMSEQ := cNumSeq
+		B0T->B0T_OPESOL := cOpeSol
+		B0T->B0T_OPEDES := cOpeDes
+		B0T->B0T_IDENT  := "RAD"
+		B0T->B0T_VARIAV := aRadio[nFor,1]
+		cType := ValType(aRadio[nFor,2])
+		Do Case
+			Case cType == 'C'
+				cndConteu := aRadio[nFor,2]
+			Case cType == 'D'
+				cndConteu := DToC(aRadio[nFor,2])
+			Case cType == 'N'
+				cndConteu := AllTrim(Str(aRadio[nFor,2]))
+			Case cType == 'L'
+			    IIf(aRadio[nFor,2], cndConteu := ".T.",cndConteu := ".F.")
+		EndCase
+		B0T->B0T_CONTEU := cndConteu
+		If B0T->(FieldPos("B0T_NUMARQ")) > 0
+			B0T->B0T_NUMARQ := cNumArq
+		EndIf
+		B0T->(MsUnLock())
+	Next
+	//ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+	//³ Grava eventos                       									 ³
+	//ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+	For nFor := 1 To Len(aIte)
+		aAux := aClone(aIte[nFor])
+		For nInd := 1 To Len(aAux)
+			B0T->(RecLock("B0T",.T.))
+			B0T->B0T_FILIAL := xFilial("B0T")
+			B0T->B0T_NUMSEQ := cNumSeq
+			B0T->B0T_OPESOL := cOpeSol
+			B0T->B0T_OPEDES := cOpeDes
+			B0T->B0T_IDENT  := StrZero(nFor,3)
+			B0T->B0T_VARIAV := aAux[nInd,1]
+			B0T->B0T_TIPTRA := cTpTran
+
+			cType := ValType(aAux[nInd,2])
+			Do Case
+				Case cType == 'C'
+					cndConteu := aAux[nInd,2]
+				Case cType == 'D'
+					cndConteu := DToC(aAux[nInd,2])
+				Case cType == 'N'
+					cndConteu := AllTrim(Str(aAux[nInd,2]))
+			EndCase
+			B0T->B0T_CONTEU := cndConteu
+			If B0T->(FieldPos("B0T_NUMARQ")) > 0
+				B0T->B0T_NUMARQ := cNumArq
+			EndIf
+			B0T->(MsUnLock())
+		Next
+	Next
+
+EndIf
+
+Return
+
+/*
+ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+±±ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄ¿±±
+±±³Fun‡„o	 ³PlsGetB0T ³ Autor ³ Microsiga             ³ Data ³ 26/10/11 ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Descri‡„o ³ Carrega aCab e aIte de acordo com B0T					  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Sintaxe	 ³ PlsGetB0T(cNumSeq,cCodTra,cOpeInt,nInd)					  ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±³Parƒmetros³ cNumSeq - Numero da requisicao                             ³±±
+±±³          ³ cCodTra - Codigo da transacao                              ³±±
+±±³          ³ cOpeInt - Operadora                                        ³±±
+±±³          ³ nInd - Indice utilizado                                    ³±±
+±±ÃÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´±±
+±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+*/
+Function PlsGetB0T(cNumSeq,cCodTra,cOpeInt,nInd,cNumArq)
+Local aCab   := {}
+Local aIte   := {}
+Local aItem  := {}
+Local aQuimio:= {}
+Local aRadio := {}
+Local cItem  := ""
+Local nTam   := TamSX3("B0T_NUMSEQ")[1]
+Local cField := ""
+DEFAULT nInd := 1
+
+If Len(cNumSeq) < nTam
+	cNumSeq := cNumSeq + Space( nTam - Len(cNumSeq) )
+EndIf
+
+Iif(nInd == 1,cField := "B0T_OPESOL",cField := "B0T_OPEDES")
+
+B0T->(DbSetOrder(nInd))
+B0T->(MsSeek(xFilial()+cNumSeq+cCODTRA+cOpeInt+"CAB"))
+While !B0T->(Eof()) .and. xFilial("B0T")+cNumSeq+"CAB"+cCODTRA+cOpeInt == B0T->(B0T_FILIAL+B0T_NUMSEQ+B0T_IDENT+B0T_TIPTRA+&(cField))
+	If Alltrim(B0T->B0T_NUMARQ) == Alltrim(cNumArq)
+	    If Alltrim(B0T->B0T_CONTEU) == ".T."
+	        aadd(aCab,{B0T->B0T_VARIAV,.T.})
+	    ElseIf Alltrim(B0T->B0T_CONTEU) == ".F."
+	  		aadd(aCab,{B0T->B0T_VARIAV,.F.})
+	    Else
+	    	aadd(aCab,{B0T->B0T_VARIAV,RTrim(B0T->B0T_CONTEU)})
+	    Endif
+	EndIf
+	B0T->(DbSkip())
+EndDo
+
+B0T->(MsSeek(xFilial()+cNumSeq+cCODTRA+cOpeInt+"QUI"))
+While !B0T->(Eof()) .and. xFilial("B0T")+cNumSeq+"QUI"+cCODTRA+cOpeInt == B0T->(B0T_FILIAL+B0T_NUMSEQ+B0T_IDENT+B0T_TIPTRA+&(cField))
+	If Alltrim(B0T->B0T_NUMARQ) == Alltrim(cNumArq)
+	    If Alltrim(B0T->B0T_CONTEU) == ".T."
+	        aadd(aQuimio,{B0T->B0T_VARIAV,.T.})
+	    ElseIf Alltrim(B0T->B0T_CONTEU) == ".F."
+	  		aadd(aQuimio,{B0T->B0T_VARIAV,.F.})
+	    Else
+	    	aadd(aQuimio,{B0T->B0T_VARIAV,RTrim(B0T->B0T_CONTEU)})
+	    Endif
+	EndIf
+	B0T->(DbSkip())
+EndDo
+
+B0T->(MsSeek(xFilial()+cNumSeq+cCODTRA+cOpeInt+"RAD"))
+While !B0T->(Eof()) .and. xFilial("B0T")+cNumSeq+"RAD"+cCODTRA+cOpeInt == B0T->(B0T_FILIAL+B0T_NUMSEQ+B0T_IDENT+B0T_TIPTRA+&(cField))
+	If Alltrim(B0T->B0T_NUMARQ) == Alltrim(cNumArq)
+	    If Alltrim(B0T->B0T_CONTEU) == ".T."
+	        aadd(aRadio,{B0T->B0T_VARIAV,.T.})
+	    ElseIf Alltrim(B0T->B0T_CONTEU) == ".F."
+	  		aadd(aRadio,{B0T->B0T_VARIAV,.F.})
+	    Else
+	    	aadd(aRadio,{B0T->B0T_VARIAV,RTrim(B0T->B0T_CONTEU)})
+	    Endif
+	EndIf
+	B0T->(DbSkip())
+EndDo
+
+B0T->(MsSeek(xFilial()+cNumSeq+cCODTRA+cOpeInt))
+While !B0T->(Eof()) .and. xFilial("B0T")+cNumSeq+cCODTRA+cOpeInt == B0T->(B0T_FILIAL+B0T_NUMSEQ+B0T_TIPTRA+&(cField))
+	If !B0T->B0T_IDENT$"CAB-QUI-RAD"
+		cItem := B0T->B0T_IDENT
+		aItem := {}
+		B0T->(MsSeek(xFilial()+cNumSeq+cCODTRA+cOpeInt+cItem))
+		While !B0T->(Eof()) .and. xFilial("B0T")+cNumSeq+cItem+cCODTRA+cOpeInt == B0T->(B0T_FILIAL+B0T_NUMSEQ+B0T_IDENT+B0T_TIPTRA+&(cField))
+			If Alltrim(B0T->B0T_NUMARQ) == Alltrim(cNumArq)
+				aadd(aItem,{B0T->B0T_VARIAV,RTrim(B0T->B0T_CONTEU)})
+			EndIf
+			B0T->(DbSkip())
+		EndDo
+		If Len(aItem) > 0
+			aadd(aIte,aClone(aItem))
+		EndIf
+	Else
+		B0T->(DbSkip())
+	EndIf
+EndDo
+
+Return {aCab,aIte,aQuimio,aRadio}

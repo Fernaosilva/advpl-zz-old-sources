@@ -1,0 +1,7 @@
+#INCLUDE "PROTHEUS.CH".() JANELA .
+
+//ALTERADO MLOBO 10/02/09 AS 13H39
+
+User Function TstMlobo()
+
+Return

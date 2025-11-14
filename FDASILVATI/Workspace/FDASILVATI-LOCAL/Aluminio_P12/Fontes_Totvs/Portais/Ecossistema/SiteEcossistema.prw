@@ -1,0 +1,216 @@
+#INCLUDE "PROTHEUS.CH"
+#INCLUDE "APWEBEX.CH"
+
+/*************************************************************************************/
+Web Function SiteEcossistema()
+
+Local cHtml	:= ""
+Local aTemp	:= {}
+Local aSite	:= {}
+Local oObj
+Local nI := 0
+
+WEB EXTENDED INIT cHtml
+
+If !Empty( HttpGet->cHardLock )
+	oObj := WSPARTNERECOSYSTEM():New()
+	WsChgUrl( @oObj, "PARTNERECOSYSTEM.apw" )
+	
+	If Empty( HttpSession->oObjEco )
+		If File( "aSite" + HttpGet->cHardLock + HttpGet->cFederalID )
+			Ft_FUse( "aSite" + HttpGet->cHardLock + HttpGet->cFederalID )
+			Ft_FGoTop()
+			
+			While !Ft_FEof()
+				aTemp := Separa( Ft_FReadLn(), ";" )
+				
+				If Len( aTemp ) > 0
+					aAdd( aSite, aTemp )
+				Else
+					aAdd( aSite, { "" } )
+				EndIf
+
+				Ft_FSkip()
+			EndDo
+			
+			Ft_FUse()
+
+			oObj:oWSCOMPANY := PARTNERECOSYSTEM_COMPANYVIEW():New()
+			
+			oObj:oWSCOMPANY:cBRANCH 	:= aSite[1][1]
+			oObj:oWSCOMPANY:cCODE 		:= aSite[2][1]
+			oObj:oWSCOMPANY:cFEDERALID 	:= aSite[3][1]
+			oObj:oWSCOMPANY:cNAME 		:= aSite[4][1]
+			oObj:oWSCOMPANY:cNICKNAME 	:= aSite[5][1]
+			oObj:oWSCOMPANY:cSTATEID 	:= aSite[6][1]
+			
+			oObj:oWSCOMPANY:oWSADDRESSES := PARTNERECOSYSTEM_ARRAYOFADDRESSVIEW():New()
+			
+			aadd( oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW, PARTNERECOSYSTEM_ADDRESSVIEW():New() )
+			aadd( oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW, PARTNERECOSYSTEM_ADDRESSVIEW():New() )
+			
+			For nI := 1 To 2
+				oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[nI]:cADDRESS 		:= aSite[nI + 6][1]
+				oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[nI]:cADDRESSNUMBER 	:= aSite[nI + 6][2]
+				oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[nI]:cDISTRICT 		:= aSite[nI + 6][3]
+				oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[nI]:cSTATE 			:= aSite[nI + 6][4]
+				oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[nI]:cTYPEOFADDRESS 	:= aSite[nI + 6][5]
+				oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[nI]:cZIPCODE 		:= aSite[nI + 6][6]
+				oObj:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[nI]:cZONE 			:= aSite[nI + 6][7]
+			Next
+			
+			oObj:oWSCOMPANY:oWSPHONES := PARTNERECOSYSTEM_ARRAYOFPHONEVIEW():New()
+			
+			aadd( oObj:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW, PARTNERECOSYSTEM_PHONEVIEW():New() )
+			aadd( oObj:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW, PARTNERECOSYSTEM_PHONEVIEW():New() )
+			
+			For nI := 1 To 2
+				oObj:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[nI]:cCOUNTRYAREACODE		:= aSite[nI + 8][1]
+				oObj:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[nI]:cLOCALAREACODE 		:= aSite[nI + 8][2]
+				oObj:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[nI]:cPHONENUMBER 		:= aSite[nI + 8][3]
+				oObj:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[nI]:cTYPEOFPHONE 		:= aSite[nI + 8][4]
+			Next
+			
+			oObj:oWSCONTACT := PARTNERECOSYSTEM_COMPANYUSERVIEW():New()
+			
+			//oWSCONTACT
+			oObj:oWSCONTACT:cUSERID				 	:= aSite[11][1]
+			oObj:oWSCONTACT:cDEPARTMENTDESCRIPTION 	:= aSite[12][1]
+			oObj:oWSCONTACT:cEMAIL 					:= aSite[13][1]
+			oObj:oWSCONTACT:cFEDERALID 				:= aSite[14][1]
+			oObj:oWSCONTACT:cGROUPDESCRIPTION 		:= aSite[15][1]
+			oObj:oWSCONTACT:cNAME 					:= aSite[16][1]
+			oObj:oWSCONTACT:cPOSITIONDESCRIPTION 	:= aSite[17][1]
+			
+			oObj:oWSCONTACT:oWSADDRESSES := PARTNERECOSYSTEM_ARRAYOFADDRESSVIEW():New()
+			
+			aadd( oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW, PARTNERECOSYSTEM_ADDRESSVIEW():New() )
+			aadd( oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW, PARTNERECOSYSTEM_ADDRESSVIEW():New() )
+			
+			For nI := 1 To 2
+				oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[nI]:cADDRESS 		:= aSite[nI + 17][1]
+				oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[nI]:cADDRESSNUMBER 	:= aSite[nI + 17][2]
+				oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[nI]:cDISTRICT 		:= aSite[nI + 17][3]
+				oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[nI]:cSTATE 			:= aSite[nI + 17][4]
+				oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[nI]:cTYPEOFADDRESS 	:= aSite[nI + 17][5]
+				oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[nI]:cZIPCODE 		:= aSite[nI + 17][6]
+				oObj:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[nI]:cZONE 			:= aSite[nI + 17][7]
+			Next
+			
+			oObj:oWSCONTACT:oWSPHONES := PARTNERECOSYSTEM_ARRAYOFPHONEVIEW():New()
+			
+			aadd( oObj:oWSCONTACT:oWSPHONES:oWSPHONEVIEW, PARTNERECOSYSTEM_PHONEVIEW():New() )
+			aadd( oObj:oWSCONTACT:oWSPHONES:oWSPHONEVIEW, PARTNERECOSYSTEM_PHONEVIEW():New() )
+			
+			For nI := 1 To 2
+				oObj:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[nI]:cCOUNTRYAREACODE		:= aSite[nI + 19][1]
+				oObj:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[nI]:cLOCALAREACODE 		:= aSite[nI + 19][2]
+				oObj:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[nI]:cPHONENUMBER 		:= aSite[nI + 19][3]
+				oObj:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[nI]:cTYPEOFPHONE 		:= aSite[nI + 19][4]
+			Next
+		EndIf
+		
+		HttpSession->oObjEco := { oObj }
+	EndIf
+EndIf
+
+cHtml := ExecInPage( "SITE000" )
+
+WEB EXTENDED END
+
+Return cHtml
+
+/*************************************************************************************/
+Web Function PartnerEco()
+
+Local cHtml := ""
+Local oObjEco
+Local oObjPartner
+
+DEFAULT HttpPost->cHardLock := ""
+
+WEB EXTENDED INIT cHtml
+
+oObjEco := WSMSECOSYSTEM():New()
+oObjPartner := WSPARTNERECOSYSTEM():New()
+WsChgUrl( @oObjEco, "MSECOSYSTEM.apw" )
+WsChgUrl( @oObjPartner, "PARTNERECOSYSTEM.apw" )
+
+//cPARTNERID
+If oObjEco:GETPARTNERS( Upper( HttpPost->cPartnerID ) )
+	
+	oObjPartner:_URL 		:= oObjEco:oWSGETPARTNERSRESULT:oWSECOPARTNERSVIEW[1]:cURLLOCATION
+	oObjPartner:cUSERID 	:= oObjEco:oWSGETPARTNERSRESULT:oWSECOPARTNERSVIEW[1]:cUSERID
+	oObjPartner:cPASSWORD 	:= oObjEco:oWSGETPARTNERSRESULT:oWSECOPARTNERSVIEW[1]:cPASSWORD
+	
+	If HttpPost->cServiceID == "E-FINANCIAL"
+		oObjPartner:cSERVICEID 	:= ""
+	Else
+		oObjPartner:cSERVICEID 	:= HttpPost->cServiceID
+	EndIf
+
+	If !Empty(HttpPost->cHardLock)
+		oObjPartner:cHARDLOCK 	:= HttpPost->cHardLock
+		oObjPartner:oWSCOMPANY	:= HttpSession->oObjEco[1]:oWSCOMPANY
+		oObjPartner:oWSCONTACT	:= HttpSession->oObjEco[1]:oWSCONTACT
+	Else
+		oObjPartner:cHARDLOCK 	:= ""
+		oObjPartner:oWSCOMPANY:cBRANCH 	:= ""
+		oObjPartner:oWSCOMPANY:cCODE 		:= ""
+		oObjPartner:oWSCOMPANY:cFEDERALID 	:= ""
+		oObjPartner:oWSCOMPANY:cNAME 		:= ""
+		oObjPartner:oWSCOMPANY:cNICKNAME 	:= ""
+		oObjPartner:oWSCOMPANY:cSTATEID 	:= ""			
+		oObjPartner:oWSCOMPANY:oWSADDRESSES := PARTNERECOSYSTEM_ARRAYOFADDRESSVIEW():New()			
+		aadd( oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW, PARTNERECOSYSTEM_ADDRESSVIEW():New() )			
+		oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[1]:cADDRESS 		    := ""
+		oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[1]:cADDRESSNUMBER 	:= ""
+		oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[1]:cDISTRICT 		:= ""
+		oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[1]:cSTATE 			:= ""
+		oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[1]:cTYPEOFADDRESS 	:= ""
+		oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[1]:cZIPCODE 		    := ""
+		oObjPartner:oWSCOMPANY:oWSADDRESSES:oWSADDRESSVIEW[1]:cZONE 			:= ""			
+		oObjPartner:oWSCOMPANY:oWSPHONES := PARTNERECOSYSTEM_ARRAYOFPHONEVIEW():New()
+		aadd( oObjPartner:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW, PARTNERECOSYSTEM_PHONEVIEW():New() )			
+		oObjPartner:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[1]:cCOUNTRYAREACODE	:= ""
+		oObjPartner:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[1]:cLOCALAREACODE 	:= ""
+		oObjPartner:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[1]:cPHONENUMBER 		:= ""
+		oObjPartner:oWSCOMPANY:oWSPHONES:oWSPHONEVIEW[1]:cTYPEOFPHONE 		:= ""
+
+		oObjPartner:oWSCONTACT:cUSERID				 	:= ""
+		oObjPartner:oWSCONTACT:cDEPARTMENTDESCRIPTION 	:= ""
+		oObjPartner:oWSCONTACT:cEMAIL 					:= ""
+		oObjPartner:oWSCONTACT:cFEDERALID 				:= ""
+		oObjPartner:oWSCONTACT:cGROUPDESCRIPTION 		:= ""
+		oObjPartner:oWSCONTACT:cNAME 					:= ""
+		oObjPartner:oWSCONTACT:cPOSITIONDESCRIPTION 	:= ""			
+		oObjPartner:oWSCONTACT:oWSADDRESSES := PARTNERECOSYSTEM_ARRAYOFADDRESSVIEW():New()
+		aadd( oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW, PARTNERECOSYSTEM_ADDRESSVIEW():New() )
+		oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[1]:cADDRESS 		    := ""
+		oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[1]:cADDRESSNUMBER 	:= ""
+		oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[1]:cDISTRICT 		:= ""
+		oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[1]:cSTATE 			:= ""
+		oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[1]:cTYPEOFADDRESS 	:= ""
+		oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[1]:cZIPCODE 		    := ""
+		oObjPartner:oWSCONTACT:oWSADDRESSES:oWSADDRESSVIEW[1]:cZONE 			:= ""
+		oObjPartner:oWSCONTACT:oWSPHONES := PARTNERECOSYSTEM_ARRAYOFPHONEVIEW():New()
+		aadd( oObjPartner:oWSCONTACT:oWSPHONES:oWSPHONEVIEW, PARTNERECOSYSTEM_PHONEVIEW():New() )
+		oObjPartner:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[1]:cCOUNTRYAREACODE		:= ""
+		oObjPartner:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[1]:cLOCALAREACODE 		:= ""
+		oObjPartner:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[1]:cPHONENUMBER 		    := ""
+		oObjPartner:oWSCONTACT:oWSPHONES:oWSPHONEVIEW[1]:cTYPEOFPHONE 		    := ""
+	EndIf
+	
+	WSSetcAction( oObjEco:oWSGETPARTNERSRESULT:oWSECOPARTNERSVIEW[1]:cURLSOAPACTION + "GETPARTNERWEB" )
+	
+	If oObjPartner:GETPARTNERWEB()
+		Return "<script>window.location='" + oObjPartner:cGETPARTNERWEBRESULT + "';</script>"
+	EndIf
+Else
+	
+	conout( GetWsCError() )
+EndIf
+
+WEB EXTENDED END
+
+Return cHtml
